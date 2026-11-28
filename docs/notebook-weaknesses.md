@@ -4,8 +4,8 @@ Bu liste `notebooks/` altındaki defterler yazılırken görülen zayıflıklar�
 korunmayan yerler, sınanmadan söylenen cümleler ve gösterim eksikleri. Hiçbiri sayıları yanlış yapmaz; her biri bir
 sonucun ne kadar güvenle okunabileceğini ya da bir değişikliğin fark edilmeden geçip geçemeyeceğini söyler.
 
-- **Kapsam:** `1_data_and_cleaning`, `2_what_drives_price`, `3_price_model` ve `4_errors_and_interval`. Sonraki defterler yazıldıkça eklenir.
-- **Tarih:** 2026-11-24. 1. defterin maddeleri 2026-11-25'te tek tek gözden geçirildi; 3. defterin maddeleri 2026-11-25'te eklendi; 2. defterin maddeleri 2026-11-26'da gerçek veride ölçülüp gözden geçirildi; 4. defterin maddeleri 2026-11-28'de eklendi.
+- **Kapsam:** `1_data_and_cleaning`, `2_what_drives_price`, `3_price_model`, `4_errors_and_interval` ve `5_shap`.
+- **Tarih:** 2026-11-24. 1. defterin maddeleri 2026-11-25'te tek tek gözden geçirildi; 3. defterin maddeleri 2026-11-25'te eklendi; 2. defterin maddeleri 2026-11-26'da gerçek veride ölçülüp gözden geçirildi; 4. ve 5. defterin maddeleri 2026-11-28'de eklendi.
 - **Durum:** "açık" olanlara dokunulmadı; "bilerek" bir karardır, "bilinen sınır" veriden ya da koddan çözülemeyen yerdir; yöntem eski zincirdekiyle aynı tutuldu. Yöntemi değiştiren bir düzeltme
   sayıları oynatır ve başlık sayılarının (`tests/baselines/`) yeniden kabul edilmesini gerektirir.
 
@@ -162,3 +162,52 @@ koşum) önbellekten okunuyor; 3. defterin hiçbir kaydı yeniden üretilmiyor.
 | Çalışma sırasında durma denetimleri | Eski kodun `assert` ve "örnekler değişti" denetimleri: `interval.conformal_quantile` artık `ValueError` veriyor; (araç modeli, yaş) = (araç modeli, model yılı) denetimi ve "test ilanları ilan tablosunda aynı fiyatla" denetimi test oldu (`tests/lib/test_interval.py`, `tests/lib/test_forward.py`). Defterde tek `raise` kaldı: "görülmemiş kategori" örneğinin yakıt değeri veride görülmüşse. |
 | İleri testte çeyrek başına ölçek kolu (6.2) | Eski kayıt çeyrek başına yalnız tek pay ve bant kollarını veriyordu; defter ölçek kolunu da ekliyor (yeni sayı, eski kayıtta karşılığı yok). |
 | Çıkarılanlar | Bant başına q (Mondrian) kolu ve kabul aralığı (sahibin kararı); son taramanın ilanlarında kapsama (tarama, yani dönem gruplaması); `08_large_errors`'ın elle seçilmiş üç örnek ilanı (anahtarları gözlenen değerler kaydında olmayan araç modeli adları, notları ilan metni okunarak yazılmıştı); model başına medyan fiyat (yalnız site figürünü besliyordu). Karşılaştırmadaki 39 "hesaplanmıyor" bunlar. |
+
+## 5. defter: SHAP
+
+Yöntem eski zincirdekiyle aynı (`shap/02_oof_shap`, `shap/03_what_sets_price`, `shap/04_variants`,
+`shap/06_one_listing`); kod `lib/shap_tools.py` (ağır hesap: kat dışı SHAP ve üç son tahmin modelinin SHAP'i) ve
+`lib/shap_summary.py` (gruplar, özetler, iki grafik) ile yeniden yazıldı. İkisi ayrı modül: bir grafikte ya da özette
+yapılan değişiklik ağır kayıtları geçersiz kılmasın diye. İlk yazımda eski kayıtlarla karşılaştırılan 465 sayının 316'sı
+aynı, 149'u bilerek hesaplanmıyor (aşağıda "çıkarılanlar"), farklı çıkan yok. Aynı çıkanların 13'ü eski örnek ilana
+ait; defter başka bir kuralla başka bir ilanı gösterdiği için bunlar depo dışında eski kuralla yeniden üretilerek
+karşılaştırıldı.
+
+### Yöntem zayıflıkları
+
+| konu | ne | durum |
+|---|---|---|
+| Kendi metin işleyişli CatBoost'un SHAP'i (5.2) | Bu tahmin modelinde kategorik ve metin kolonlarının katkıları kendi kolonlarını izlemiyor: dokuz kategorik kalemin hiçbirinin katkısı kendi kolonunun değerleriyle açıklanmıyor (en çok 0,11), "seri adı" diye etiketlenen katkıyı en çok kaput durumu açıklıyor (0,92). Ayrıca aynı eğitim ayrı süreçlerde iki ayrı atıf veriyor, tahminler bit bit aynı kalırken (13 süreçte iki durum da görüldü; tek iş parçacığında eğitim ve `PYTHONHASHSEED` durumu sabitlemiyor; depo dışında ölçüldü). Sayısal kalemler iki durumda da kendi kolonlarını izliyor ve ortalama \|katkıları\| dört haneye kadar aynı. Defter bu tahmin modelinden yalnız yaş, km ve motoru kullanıyor, paylarını vermiyor; başlık sayılarında bu tahmin modelinin hiçbir sayısı yok. Eski raporun bu sütunu (kasa tipi %2,9, marka %1,1, segment %0,1, ad %16,7, hasar %5,5) bu etiketlerle kurulmuştu. Nedeni CatBoost'un (1.2.10) içinde; bulunmadı. | bilinen sınır |
+| Önbellekteki durum | Kendi metin işleyişli CatBoost'un kaydı iki durumdan hangisinde yazıldıysa o okunuyor. Kayıt geçersiz olunca (kod, veri ya da paket değişince) öteki duruma düşebilir: 5.2'deki tablonun o sütunu ve 5.4'teki satırı son hanelerde oynar. Metin iki durumda da doğru; başlık sayıları etkilenmez. | bilinen sınır |
+| Ağaç yolu kipi (1.1) | Katkılar `tree_path_dependent` kipinde: bir özniteliğin "bilinmemesi" ağacın eğitim ilanlarını dallara bölüş oranıyla tanımlı. Birlikte değişen özniteliklerde (yaş ile km, ad ile segment, güç ile ad) paylar bu tanıma ve ağacın yapısına bağlı. Ayrı bir arka plan verisiyle (`interventional`) hesap yapılmadı. | açık |
+| Yaş ile km'nin ayrı payları (3, 4) | 5.4 payın yaş ile km arasındaki bölüşümünün tahmin modeline bağlı olduğunu gösteriyor (ilk km adımı LightGBM'de 8,7, CatBoost'ta 17,6; aynı km bandında yaşa göre işaret CatBoost'ta ters; toplamın ilan başına korelasyonu 0,997, ayrı ayrı 0,987 ve 0,963). Defter yine de yaşı ve km'yi ayrı satırlarda gösteriyor ve başlık sayılarında ikisinin ayrı payları var; metin her yerde bunun bu tahmin modelinin bölüşümü olduğunu söylüyor. | bilerek |
+| Tek koşum, aralık yok | Her tahmin modeli tek tohumla, bir kez eğitiliyor; payların, Spearman'ların ve km adımlarının bir güven aralığı yok. Kattan kata oynama (3.4) kaba bir gösterge. | açık |
+| Erken durdurma açıklanan katta (1.2) | Kat modellerinin ağaç sayısını açıkladıkları katın kendisi seçiyor (3. defter, 1.3); açıklanan tahmin modeli o katın fiyatlarını durma turu üzerinden görmüş oluyor. Etkisi ölçülmedi. | bilinen sınır |
+| CatBoost'ların kat dışı SHAP'i yok (5.1) | `model.oof_catboost` kat modellerini döndürmüyor ve `model.py`'ye dokunulmadı; üç tahmin modeli son hâlleriyle karşılaştırılıyor. Son LightGBM ile kat dışı LightGBM arasındaki en büyük pay farkı 1,36 puan; CatBoost'ta aynı fark ölçülmedi. | bilinen sınır |
+| "Kendi kolonunu izleme" ölçüsü (5.2) | Katkının kendi kolonunun değerleriyle açıklanan varyans payı (eta kare; sayısal kolonlar 20 dilimde) sezgisel bir ölçü. Katkısı çok küçük kalemlerde (marka, çekiş, tampon) ve bilgisini paylaşan kalemlerde (hacim) düşük çıkması beklenen; araç modeli adı sınanamıyor. Veri testindeki eşikler (0,5; 0,2; 0,8) değerler görüldükten sonra kondu. | açık |
+| Aynı matrisli CatBoost'un kategorik katkıları | Kendi kolonlarını izliyorlar (kategoriklerde 0,64–0,99), ama CatBoost'un kategorik kombinasyonlarının (CTR) katkısını tek tek kolonlara nasıl dağıttığı bu ölçünün ötesinde sınanmadı. | açık |
+| Eski zincirin sınırları (4.2, 4.4) | 0–2 ve 18+ yaş, güç bantları, km pencereleri, 150–250 bin km bandı ve 10 yaş sınırı eski zincirden; aranmadı. Km adımları pencerelere bağlı. | bilerek |
+| Tek örnek ilan (2) | Kural \|artığın\| alt medyanı. ₺ hatasına göre bir kural başka bir ilan seçerdi (eski kural 118i'yi seçiyordu; aşağıda). Bir ilanın dökümü yalnız örnek. | bilerek |
+
+### Otomatik korunmayan yerler
+
+| konu | ne | durum |
+|---|---|---|
+| Nitel cümleler | Bir veri testi (`tests/lib/test_real_data_shap.py`) metnin nitel cümlelerinin çoğunu sınıyor: bit bit eşitlik ve toplanabilirlik, son LightGBM'in taban değeri, örnek ilanda yaşın ilk dokuzda olmaması ve ₺ hatasının yeri, yön işaretleri, güç bantlarının artması, km adımlarının biçimi, yaşın V biçimi, tek bölmenin yaş olması, aynı km bandında işaretin LightGBM ile CatBoost'larda ters olması, toplamın korelasyonunun ayrı ayrı korelasyonlardan yüksek olması ve kendi metin işleyişli CatBoost'un etiket sorunu. Sınanmayanlar: "hasar kalemlerinden en büyükleri kaput ve ağır hasar", "hasar, kasa tipi, vites ve yakıtta aşağı iten yarının altında", "bir katta ad ile km yer değiştiriyor, o katta segment daha az", "ilk üç grup iki tahmin modelinde de aynı", "taban değerler birbirine çok yakın", arı kovanı ve bağımlılık grafiklerinin tarifleri. Başlık sayıları (39) bir kısmını dolaylı koruyor. | açık |
+| İki atıf durumu | Kendi metin işleyişli CatBoost'un iki durum arasında gidip gelmesi bir testle sınanamıyor (hangi durumun geleceği rastgele). Yalnız docstring ve bu not söylüyor. | bilinen sınır |
+| shap kütüphanesiyle eşitlik | `TreeExplainer` ile kendi TreeSHAP'in aynı sayıları verdiği uydurma ilanlarda sınanıyor (erken durdurulmuş bir LightGBM kat modeli; 50 turluk, metin kolonsuz bir CatBoost). Gerçek kat modellerinde ve metin kolonlu CatBoost'ta sınanmadı. `shap` yalnız testlerde import ediliyor; önbellek anahtarının paket listesinde yok, lib onu kullanmadığı için gerek de yok. | bilinen sınır |
+| Eski kayıtlarla karşılaştırma | 465 sayının karşılaştırması depo dışında yapıldı; depoda eski sayıları koruyan test yok (plan gereği). | bilerek |
+| Başka makine | Yeni ağır adımlar bu makinede iki ayrı süreçte bit bit aynı (kendi metin işleyişli CatBoost'un kategorik ve metin kalemleri dışında). Başka işlemcide ya da BLAS'ta sınanmadı. | açık |
+
+### Yazım sırasında giderilenler ve çıkarılanlar
+
+| konu | ne yapıldı |
+|---|---|
+| Örnek ilanın kuralı (2) | Eski kural (\|₺ hatası\| medyana en yakın ilan) raporda yazmıyordu ve eşitliği satır sırası bozuyordu: ilan sayısı çift olduğu için ortadaki iki ilan medyana aynı uzaklıkta; satır sırası 118i Standart'ı seçiyordu (yüzde hatası %12,66, 87. yüzdelik), öteki aday bir A6'ydı (%2,89; `backlog/ideas.md`, 2026-11-23). Yeni kural defterde yazıyor: \|artığın\| alt medyanı; aynı değeri taşıyan ikinci bir ilan olursa `shap_summary.median_listing` durur. Seçilen ilanın \|artığı\| medyanın kendisi, ₺ hatası ilanların ortasında. |
+| Toplanabilirlik doğru modelden (1.2, 5.1) | Eski rapor kat dışı SHAP için son tahmin modelinin toplanabilirlik hatasını yazıyordu. Defter kat dışı hatayı `oof_shap`'tan, son tahmin modellerininkini ayrı ayrı yazıyor; hata eşiği aşarsa lib durur. |
+| `km_flat` | Adı tersti (True "düz değil" demekti). Bayrak yok; adımlar yazdırılıyor, biçimini veri testi sınıyor. |
+| Yaş ve km'nin ayrı "bedeli" (3.2, 4.2, 5.4) | Eski rapor km'nin "100 bin km başına bedelini" ve "yaşlı araçta km daha az düşürür" cümlesini veriden okunur gibi yazıyordu (`backlog/ideas.md`, 2026-11-23). Defter yaş + km toplamını veriyor, ayrı sayıların bu tahmin modelinin bölüşümü olduğunu söylüyor ve 5.4'te bunu üç tahmin modeliyle gösteriyor. |
+| Kendi metin işleyişli CatBoost | Etiket sorunu bu defterin yazımında bulundu; bu tahmin modelinin kategorik ve metin katkıları kullanılmıyor (yukarıda). |
+| Kapılar | Eski "₺1 / 0,01 MAPE" kapısı yerine bit bit eşitlik: `shap_tools.oof_shap` farkta durur. Eski yön kapısı (işaret dönerse rapor üretilmez) veri testine ve başlık sayılarına geçti. Eski `assert`'ler (katlarda kolon sırası, toplanabilirlik) lib'de `ValueError`. |
+| Grafikler ve iki grup | shap kütüphanesinin grafikleri yerine Türkçe etiketli kendi arı kovanı ve şelale grafiği (`shap_summary`). shap'in `cohorts`'u yerine aynı algoritma doğrudan scikit-learn'le (tek bölmeli karar ağacı, tohum 42, yalnız sayısal girdiler); bölme ve iki grubun değerleri eski kayıtla aynı. |
+| Çıkarılanlar | Üye toplamıyla (Σ ortalama \|katkı\|) payların tamamı (sahibin kararı: yalnız parça sayısının etkisini gösteren 3.3 ve 5.5 tabloları duruyor); son tahmin modellerinde motor ve hasar için üye toplamı; kendi metin işleyişli CatBoost'un sayısal olmayan bütün sayıları ve payları; sitenin `domain.shap` dosyası ve PNG'leri (dışa aktarım, 6. aşama); figür listeleri; eski örnek ilanın etiketleri. Karşılaştırmadaki 149 "hesaplanmıyor" bunlar. |

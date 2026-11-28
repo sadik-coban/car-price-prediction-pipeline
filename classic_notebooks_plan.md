@@ -1,7 +1,7 @@
-> **Durum (2026-11-28): uygulanıyor.** 0.–3. aşama commit'lendi ve gönderildi (son: 853fe69). 1. ve 2. defterin
-> bilinen zayıflıkları tek tek gözden geçirildi (`docs/notebook-weaknesses.md`); 3. aşama (`3_price_model`) yazıldı.
-> 4. aşama (`4_errors_and_interval`) yazıldı, commit'lenmedi; sırada 5. aşama (`5_shap`) var.
-> Dört defter de okumanı bekliyor. Dal: `classic-notebooks`
+> **Durum (2026-11-28): uygulanıyor.** 0.–4. aşama commit'lendi ve gönderildi (son: b3546fa). 1. ve 2. defterin
+> bilinen zayıflıkları tek tek gözden geçirildi (`docs/notebook-weaknesses.md`).
+> 5. aşama (`5_shap`) yazıldı, commit'lenmedi: analizin tamamı yeni yapıda. Sırada 6. aşama (dışa aktarım) var.
+> Beş defter de okumanı bekliyor. Dal: `classic-notebooks`
 > (`simple-notebooks` be8644a'dan açıldı). Dördüncü sürüm: yapı sıfırdan kurulur, fonksiyon klasörünün adı `lib`,
 > defterlerin kaynağı jupytext ile düz Python dosyasıdır.
 
@@ -38,7 +38,7 @@ notebooks/                        her defter iki dosya: <ad>.py (kaynak) ve <ad>
     cleaning.py  missing.py  association.py  market.py  hedonic.py
     folds.py  spec_rule.py        ortak beş kat; motor tutarlılık kuralı (2. ve 4. defter)
     model.py                      matrisler, LightGBM, taban
-    errors.py  interval.py  forward.py  free_text.py  shap_tools.py  plots.py
+    errors.py  interval.py  forward.py  free_text.py  shap_tools.py  shap_summary.py  plots.py
     cache.py                      ağır adımlar için "varsa oku, yoksa koş"
 db/                               veritabanı kolu; mantığı değişmez, yalnız db/lib → db/dblib adı değişir
 tests/                            bütün kontroller burada; defterlerde kontrol hücresi yok
@@ -161,7 +161,7 @@ sonradan istenirse aynı deftere, her Türkçe açıklama hücresinin altına ek
 | 2 | `2_what_drives_price` (**yazıldı**; `lib`: association, market, hedonic, folds, spec_rule, plots; 39 başlık sayısı eski kayıtlarla aynı, ilk referans onayınla kaydedildi; 2026-11-26'da zayıflık maddeleri işlendi: 40 başlık sayısı, silhouette bütün ilanlarda) | Hafif analizlerin hepsi defterde |
 | 3 | `3_price_model` (**yazıldı**; `lib`: model, cache, errors; eski kayıtlarla karşılaştırılabilen 318 sayı aynı, son tahmin modeli bugünkü servis dosyasıyla bayt bayt aynı; 37 başlık sayısı; metin bayrağı bölümü 2026-11-28'de senin kararınla kaldırıldı: regex bayrağının isabeti bilinmiyordu, sonuç hiçbir kararı beslemiyordu). Ağır adımlar bir kez koşar (`data/cache/`; kayıtsız yaklaşık 12 dakika, kayıtlıyken saniyeler). Eski zincirde olmayan bir ek (2026-11-25, senin kararın): tahmin modeline girmeyen dört ham kolon (`kb_color`, `kb_seller_type`, `kb_trade_available`, `gb_warranty_status`) LOFO'nun yanında (4.2), aynı katlar ve aynı ölçüyle tek tek eklenip sınanır; sonuç ne çıkarsa çıksın tahmin modeline eklenmezler. Her kolonun karıştırılmış bir kopyası da karşılaştırma olarak eklenir ve fark ilanlar üzerinde eşli bootstrap aralığıyla verilir. Sonuç: satıcı tipi, takas ve garanti kat dışı hatayı ölçülebilir biçimde değiştirmiyor; renk küçük ama ölçülebilir bir katkı veriyor, bilerek eklenmiyor. `1_data_and_cleaning` 4.5 buna göre düzeltildi (sınıf "kurala uymuyor, eklenmedi", metin sınamaya atıf yapıyor) | Modelleme defterde |
 | 4 | `4_errors_and_interval` (**yazıldı**; `lib`: interval, forward, free_text, `errors`'a iki fonksiyon; eski kayıtlarla karşılaştırılan 665 sayının 623'ü aynı, 39'u bilerek hesaplanmıyor (bant başına q kolu, dönem gruplaması, elle seçilmiş örnek ilanlar), 3'ü boş değer gruplarının düzeltmesi; 46 başlık sayısı, ilk referans onayınla kaydedildi). Bölümler: artıklar, büyük hatalar, %90 aralık (tek pay ve ölçek modeli), isabet olasılığı, servis edilen aralık, ileri test, serbest metin. Dört yeni ağır adım önbellekte (kayıtsız 89 saniye, kayıtlıyken 11 saniye); 3. defterin kayıtları yeniden üretilmiyor | Hata ve aralık defterde |
-| 5 | `5_shap` | Analizin tamamı yeni yapıda |
+| 5 | `5_shap` (**yazıldı**; `lib`: shap_tools, shap_summary; eski dört SHAP kaydıyla karşılaştırılan 465 sayının 316'sı aynı, 149'u bilerek hesaplanmıyor, farklı çıkan yok; 39 başlık sayısı, ilk referans onayınla kaydedildi). Bölümler: kat dışı SHAP, bir ilanın tahmini, tahmin modeli neye dayanıyor, yön ve biçim, üç tahmin modeli. Dört yeni ağır adım önbellekte (kayıtsız 162 saniye, kayıtlıyken 12 saniye). **Bulgu:** kendi metin işleyişli CatBoost'un SHAP çıktısında kategorik ve metin kolonlarının katkıları kendi kolonlarını izlemiyor ve aynı eğitim ayrı süreçlerde iki ayrı dağılım veriyor (tahminler aynı); defter bu modelden yalnız sayısal kalemleri kullanıyor. Eski raporun ve sitenin o sütunu bu değerlerden kurulmuştu: 6. aşamada o tablo ve grafik olduğu gibi dışa aktarılmamalı | Analizin tamamı yeni yapıda |
 | 6 | Dışa aktarım: servis paketi ve site verisi `lib` üzerinden, önce ayrı bir yola; bugünkü dosyalarla parite | API ve site eski zincire muhtaç değil |
 | 7 | README, kurallar, `main`'e birleştirme kararı | Tek yapı |
 
