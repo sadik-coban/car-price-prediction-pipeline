@@ -10,16 +10,18 @@ defterle aynı çağrılarla önbellekten okunur, kayıt yoksa koşar (birkaç d
     araçların oranı her hücre kovasında yüksek, F/S'nin farkı kovalar içinde daralır ama kapanmaz; en büyük 100 ₺
     hatasındaki eksik tahmin sayısı simetrik karşılaştırmanın aralığında; motor kuralı.
   - 3: iki kol bütün ilanlarda hedefte; tek pay ucuz çeyrekte ve emsalsizde kaçırır; ölçek modeli her çeyrekte, her
-    emsal kovasında ve her araç türünde hedefe yakın; gruplarda kapsama; payın dağılımı; s emsal arttıkça azalır;
-    fiyat kayınca dar aralık önce eskir; erken durdurmanın aralığa etkisi yok denecek kadar küçük.
+    emsal kovasında ve her araç türünde hedefe yakın; gruplarda kapsama ve binom aralıkları (tek payın sapmaları
+    rastlantıdan büyük; ölçek modeli görmediği eksenlerde büyük açıkları daraltır, kapatmaz); payın dağılımı; s emsal
+    arttıkça azalır; fiyat kayınca dar aralık önce eskir; erken durdurmanın aralığa etkisi yok denecek kadar küçük.
   - 4: isabet olasılığı her dilimde kalibre; "10'da N"de gerçekleşen N ile artar ve N/10'un üstünde.
   - 5: işlenmiş örnekler.
   - 6: ileri testte hata, aralık ve isabet olasılığı.
-  - 7: açıklamalı koşum.
+  - 7: açıklamalı koşum; MAPE farkının bootstrap aralığı sıfırı dışlar, RMSE farkınınki içerir.
 """
 import numpy as np
 import pandas as pd
 import pytest
+from statsmodels.stats.proportion import proportion_confint
 
 from lib import cache, data, early_stop, errors, folds, forward, free_text, interval, model, spec_rule
 
@@ -95,15 +97,24 @@ def size_bins(listings):
     return pd.cut(cell_size, SIZE_EDGES, labels=SIZE_BINS).astype(str)
 
 
-def group_coverage(axes, covered, min_group=200):
-    """Her eksenin en az min_group ilanlı her grubunda iki kolun kapsaması (%) (3.4)."""
-    out = {}
+def group_coverage(axes, covered, min_group=200, joint=0.95):
+    """
+    Her eksenin en az min_group ilanlı her grubunda iki kolun kapsaması (%) ve Wilson aralığının iki ucu (3.4).
+    Aralığın düzeyi 1 - (1 - joint) / grup sayısı: grupların aralıkları birlikte joint güvenle tutar.
+    """
+    masks = {}
     for axis, groups in axes.items():
         groups = np.asarray(groups, dtype=str)
         for value in pd.unique(groups):
-            mask = groups == value
-            if mask.sum() >= min_group:
-                out[axis, value] = {"n": mask.sum(), **{arm: 100 * covered[arm][mask].mean() for arm in ARMS}}
+            if (groups == value).sum() >= min_group:
+                masks[axis, value] = groups == value
+    out = {}
+    for key, mask in masks.items():
+        out[key] = {"n": mask.sum()}
+        for arm in ARMS:
+            low, high = proportion_confint(covered[arm][mask].sum(), mask.sum(), alpha=(1 - joint) / len(masks),
+                                           method="wilson")
+            out[key].update({arm: 100 * covered[arm][mask].mean(), f"{arm}_low": 100 * low, f"{arm}_high": 100 * high})
     return pd.DataFrame(out).T
 
 
@@ -222,15 +233,29 @@ def test_scale_model_holds_where_the_single_margin_misses(run):
     far = deviation["scale"].sort_values(ascending=False).index[:2]
     assert {("segment", "F")} <= set(far) and all(axis in ("segment", "changed_parts") for axis, _ in far)
     assert in_groups.loc[list(far), "n"].max() < 1000                                     # ikisi de küçük
+    outside = pd.DataFrame({arm: (in_groups[f"{arm}_low"] > TARGET) | (in_groups[f"{arm}_high"] < TARGET)
+                            for arm in ARMS})
+    assert outside.loc[deviation["single"] >= 5, "single"].all()          # tek payın sapmaları rastlantı değil
+    assert not outside["scale"].any()                                     # ölçekte hiçbir grubun aralığı dışlamıyor
     below = out_groups[ARMS] - arms["coverage"]
     counts = (below <= -3).sum()
-    assert (counts >= 1).all() and (counts <= 10).all() and abs(counts["single"] - counts["scale"]) <= 3
+    assert (counts >= 1).all() and (counts <= 10).all() and counts["scale"] < counts["single"]
+    interval_below = pd.DataFrame({arm: out_groups[f"{arm}_high"] < arms.at[arm, "coverage"] for arm in ARMS})
+    assert interval_below.loc[below["single"] <= -3, "single"].all()      # tek payda hepsinin aralığı da altta
+    large = [("seller_type", "Sahibinden"), ("warranty", "missing"), ("trade_in", "missing")]
+    assert (below.loc[large, "single"] <= -3).all() and out_groups.loc[large, "n"].min() > 5000
+    scale_low = below.index[below["scale"] <= -3]
+    assert out_groups.loc[scale_low, "n"].max() < 1000                    # ölçekte altta kalanların hepsi küçük
+    sure = set(scale_low[interval_below.loc[scale_low, "scale"]])
+    assert sure == {("first_owner", "True"), ("colour", "Kırmızı")} and len(sure) < len(scale_low)
+    assert not interval_below.loc[list(sure), "single"].any()             # bu ikisi tek payda altta değil
     worst = below.idxmin()
     assert worst["single"][0] == "colour" and worst["scale"] == ("first_owner", "True")
+    assert interval_below.at[worst["single"], "single"] and interval_below.at[worst["scale"], "scale"]
     assert out_groups.loc[[worst["single"], worst["scale"]], "n"].max() < 500 and len(out_groups) > 30
-    for axis in ["warranty", "trade_in"]:
-        assert out_groups.at[(axis, "missing"), "single"] < TARGET - 2
-        assert out_groups.at[(axis, "missing"), "scale"] > TARGET - 2
+    assert (below.loc[large, "scale"] > 0.5 * below.loc[large, "single"]).all()           # açık belirgin daralıyor
+    assert (below.loc[large, "scale"] < 0).all()                                          # ama kapanmıyor
+    assert interval_below.loc[large[:2], "scale"].all() and not interval_below.at[large[2], "scale"]
 
 
 @pytest.mark.data
@@ -394,5 +419,9 @@ def test_description_run_gains_a_little(run):
     for _, valid in run["cv"]:
         assert (model.price_metrics(price[valid], np.expm1(text_run["pred_log"][valid]))["mape"]
                 < model.price_metrics(price[valid], np.expm1(base_log[valid]))["mape"])
+    boot = model.paired_bootstrap(price, np.expm1(base_log), {"text": np.expm1(text_run["pred_log"])}, 2000, SEED)
+    assert np.percentile(boot["text"]["mape"], 97.5) < 0                                  # MAPE: aralık sıfırı dışlar
+    rmse_low, rmse_high = np.percentile(boot["text"]["rmse"], [2.5, 97.5])
+    assert rmse_low < 0 < rmse_high and text["rmse"] < base["rmse"]                       # RMSE: aralık sıfırı içerir
     base_trees = cache.load_or_run(model.oof_lightgbm, run["table"], run["cv"])["trees"]
     assert sum(t > b for t, b in zip(text_run["trees"], base_trees)) >= 3                 # çoğu katta daha geç

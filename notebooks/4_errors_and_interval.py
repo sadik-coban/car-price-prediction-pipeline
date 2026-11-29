@@ -65,6 +65,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from statsmodels.stats.proportion import proportion_confint
 
 from lib import cache, data, early_stop, errors, folds, forward, free_text, interval, model, spec_rule
 
@@ -594,9 +595,19 @@ plt.show()
 #
 # Özet: girdi eksenlerinde hedeften (%90) 5 puan ya da daha çok sapan grup sayısı ve en büyük sapma; görülmeyen
 # eksenlerde kolun kendi genel kapsamasının 3 puan ya da daha çok altında kalan grup sayısı ve en kötü grup.
+#
+# **Binom aralığı.** Bir grubun kapsaması o gruptaki ilanların "aralık tuttu / tutmadı" oranı; küçük grupta birkaç puan
+# rastlantıyla oynar. Bu yüzden her grubun kapsamasına bir aralık eşlik ediyor (Wilson aralığı, `proportion_confint`).
+# Onlarca gruba birden bakılınca birkaçı yalnız rastlantıyla sınırı aşar; bunu saymamak için aralıklar geniş tutuluyor:
+# bir eksen türünün bütün gruplarının aralıkları birlikte %95 güvenle tutacak şekilde (Bonferroni: grup başına düzey
+# 1 − 0,05 / grup sayısı). Bir sapmayı ancak aralığı da hedefin (görülmeyen eksenlerde kolun genel kapsamasının)
+# dışında kalıyorsa rastlantıdan büyük sayıyoruz. Aralık yalnız grubun ilan sayısından gelen oynamayı sayar: ilanları
+# birbirinden bağımsız sayar (aynı araç modelinin ilanları tam bağımsız değil) ve payın öteki katlardan kurulmasının
+# oynamasını içermez.
 
 # %%
 MIN_GROUP = 200
+JOINT = 0.95   # bir eksen türünün bütün gruplarının aralıkları birlikte bu güvenle tutar
 
 
 def fifths(values):
@@ -627,14 +638,23 @@ unseen_axes = {"seller_type": labelled(listings["kb_seller_type"]),
 
 
 def group_coverage(axes_):
-    """Her eksenin en az MIN_GROUP ilanlı her grubunda iki kolun kapsaması (%); (eksen, grup) satırlı tablo."""
-    out = {}
+    """
+    Her eksenin en az MIN_GROUP ilanlı her grubunda iki kolun kapsaması (%) ve Wilson aralığının iki ucu
+    (<kol>_low, <kol>_high); (eksen, grup) satırlı tablo. Aralığın düzeyi 1 - (1 - JOINT) / grup sayısı.
+    """
+    masks = {}
     for axis, groups in axes_.items():
         groups = np.asarray(groups, dtype=str)
         for value in pd.unique(groups):
-            mask = groups == value
-            if mask.sum() >= MIN_GROUP:
-                out[axis, value] = {"n": mask.sum(), **{arm: 100 * covered[arm][mask].mean() for arm in ARMS_TR}}
+            if (groups == value).sum() >= MIN_GROUP:
+                masks[axis, value] = groups == value
+    out = {}
+    for key, mask in masks.items():
+        out[key] = {"n": mask.sum()}
+        for arm in ARMS_TR:
+            low, high = proportion_confint(covered[arm][mask].sum(), mask.sum(), alpha=(1 - JOINT) / len(masks),
+                                           method="wilson")
+            out[key].update({arm: 100 * covered[arm][mask].mean(), f"{arm}_low": 100 * low, f"{arm}_high": 100 * high})
     return pd.DataFrame(out).T
 
 
@@ -647,24 +667,52 @@ VALUE_TR = {"True": "evet", "False": "hayır", "missing": "boş", "rest": "ötek
 
 in_groups, out_groups = group_coverage(input_axes), group_coverage(unseen_axes)
 axis_summary, worst_group = {}, {}
+TARGET = 100 * interval.LEVEL
+unseen_below = {}   # görülmeyen eksenlerde: 3 puan ve üstü altta olan gruplar ve aralığı da altta olanlar
 for arm in ARMS_TR:
-    deviation = (in_groups[arm] - 100 * interval.LEVEL).abs()
+    deviation = (in_groups[arm] - TARGET).abs()
+    outside = (in_groups[f"{arm}_low"] > TARGET) | (in_groups[f"{arm}_high"] < TARGET)
     below = out_groups[arm] - arms.loc[arm, "coverage"]
+    interval_below = out_groups[f"{arm}_high"] < arms.loc[arm, "coverage"]
+    unseen_below[arm] = {"below_3": below <= -3, "interval_below": interval_below}
     worst_group[arm] = below.idxmin()
     axis, value = worst_group[arm]
     axis_summary[arm] = {"input_groups": len(in_groups), "input_off_5": (deviation >= 5).sum(),
+                         "input_off_5_outside": ((deviation >= 5) & outside).sum(), "input_outside": outside.sum(),
                          "input_max_dev": deviation.max(), "unseen_groups": len(out_groups),
                          "unseen_below_3": (below <= -3).sum(),
+                         "unseen_below_3_interval": ((below <= -3) & interval_below).sum(),
                          "unseen_worst": f"{AXIS_TR[axis]}: {VALUE_TR.get(value, value)}",
                          "unseen_worst_n": int(out_groups.loc[worst_group[arm], "n"]), "unseen_worst_gap": below.min()}
 axis_summary = pd.DataFrame(axis_summary).T.infer_objects()
 
-axis_summary.rename(index=ARMS_TR, columns={
+axis_summary.round(1).rename(index=ARMS_TR, columns={
     "input_groups": "girdi: grup", "input_off_5": "girdi: 5 puan ve üstü sapan",
-    "input_max_dev": "girdi: en büyük sapma", "unseen_groups": "görülmeyen: grup",
-    "unseen_below_3": "görülmeyen: 3 puan ve üstü altta", "unseen_worst": "görülmeyen: en kötü grup",
-    "unseen_worst_n": "en kötü grubun ilanı", "unseen_worst_gap": "en kötü grubun farkı (puan)"}).rename_axis(
-    "kol").round(1)
+    "input_off_5_outside": "girdi: bunlardan aralığı hedefi dışlayan",
+    "input_outside": "girdi: aralığı hedefi dışlayan (sapması kaç puan olursa olsun)",
+    "input_max_dev": "girdi: en büyük sapma (puan)", "unseen_groups": "görülmeyen: grup",
+    "unseen_below_3": "görülmeyen: 3 puan ve üstü altta",
+    "unseen_below_3_interval": "görülmeyen: bunlardan aralığı da altta", "unseen_worst": "görülmeyen: en kötü grup",
+    "unseen_worst_n": "en kötü grubun ilanı", "unseen_worst_gap": "en kötü grubun farkı (puan)"}).T.rename_axis(
+    columns="kol")
+
+# %% [markdown]
+# s'nin görmediği eksenlerde, iki koldan birinde 3 puan ya da daha çok altta kalan ya da aralığı kolun genel
+# kapsamasının altında kalan gruplar, aralıklarıyla (tek payın kapsamasına göre sıralı):
+
+# %%
+listed = pd.concat([flag for flags in unseen_below.values() for flag in flags.values()], axis=1).any(axis=1)
+unseen_detail = out_groups[listed].sort_values("single")
+for arm in ARMS_TR:
+    unseen_detail[f"{arm}_below"] = unseen_below[arm]["interval_below"][listed].map({True: "evet", False: "hayır"})
+unseen_detail.index = [f"{AXIS_TR[axis]}: {VALUE_TR.get(value, value)}" for axis, value in unseen_detail.index]
+print("Genel kapsama:", {ARMS_TR[arm]: round(float(arms.loc[arm, "coverage"]), 2) for arm in ARMS_TR})
+
+unseen_detail.astype({"n": int}).round(1)[
+    ["n"] + [f"{arm}{suffix}" for arm in ARMS_TR for suffix in ["", "_low", "_high", "_below"]]].rename(columns={
+        "n": "ilan", "single": "tek pay: kapsama (%)", "single_low": "tek pay: alt", "single_high": "tek pay: üst",
+        "single_below": "tek pay: aralığı altta", "scale": "ölçek: kapsama (%)", "scale_low": "ölçek: alt",
+        "scale_high": "ölçek: üst", "scale_below": "ölçek: aralığı altta"}).rename_axis("grup")
 
 # %% [markdown]
 # Bütün gruplar tek grafikte: her satır bir eksen, her nokta bir grup.
@@ -677,7 +725,7 @@ for ax, groups, title in [(axes[0], in_groups, "s'nin girdisi olan eksenler"),
     axis_row = np.array([names.index(axis) for axis in groups.index.get_level_values(0)])
     for offset, arm, marker in [(-0.15, "single", "o"), (0.15, "scale", "s")]:
         ax.scatter(groups[arm], axis_row + offset, s=14, marker=marker, label=ARMS_TR[arm], alpha=0.8)
-    ax.axvline(100 * interval.LEVEL, color="black", ls="--", lw=0.8)
+    ax.axvline(TARGET, color="black", ls="--", lw=0.8)
     ax.set_yticks(range(len(names)), [AXIS_TR[name] for name in names])
     ax.invert_yaxis()
     ax.set_xlabel("kapsama (%)")
@@ -690,13 +738,20 @@ plt.show()
 # %% [markdown]
 # **Ne görüyoruz.** Girdi eksenlerinde tek payın gruplarının önemli bir kısmı hedeften 5 puandan fazla sapıyor: yeni,
 # km'si az ve hibrit araçlarda aralık gereğinden geniş; yaşlı, km'si çok, LPG'li, düz vitesli, F segmentli, ağır hasar
-# kayıtlı, çok parçası değişmiş ve az ilanlı serilerdeki araçlarda dar. Ölçek modelinde bu eksenlerin hiçbir grubu 5
-# puandan fazla sapmıyor; en uzak gruplar F segmenti ve çok parçası değişmiş araçlar, ikisi de küçük. Bu düzelmenin bir
-# kısmı tasarım gereği: s bu bilgiyi görüyor. s'nin görmediği eksenlerde iki kol arasında açık bir fark yok: ikisinde de
-# birkaç grup kendi genel kapsamasının 3 puandan fazla altında. En kötü grup tek payda bir renk (gümüş gri), ölçek
-# modelinde ilk sahibinden araçlar; ikisi de küçük ve otuzdan fazla grup arasından seçilmiş, rastlantı olabilir. Garanti
-# ve takas bilgisi boş ilanlar tek payda hedefin altında kalıyor, ölçek modelinde kalmıyor. s'nin bilmediği bir bilgi
-# (satıcı, il, renk, ilandaki bir kusur) aralığı düzeltemez; ölçek modeli bu eksenlerde tek paydan ne iyi ne kötü.
+# kayıtlı, çok parçası değişmiş ve az ilanlı serilerdeki araçlarda dar. Bu sapmaların hepsinin aralığı hedefi dışlıyor:
+# rastlantı değiller. Ölçek modelinde bu eksenlerin hiçbir grubu 5 puandan fazla sapmıyor ve hiçbirinin aralığı hedefi
+# dışlamıyor; en uzak gruplar F segmenti ve çok parçası değişmiş araçlar, ikisi de küçük. Bu düzelmenin bir kısmı
+# tasarım gereği: s bu bilgiyi görüyor.
+#
+# s'nin görmediği eksenlerde iki kolda da kendi genel kapsamasının 3 puandan fazla altında kalan gruplar var, ama
+# okunuşları farklı. Tek payda bu grupların hepsinin aralığı da altta ve aralarında büyük gruplar var: sahibinden
+# ilanlar, garanti ve takas bilgisi boş ilanlar. Ölçek modelinde altta kalan gruplar daha az ve hepsi küçük; bir
+# kısmının (ilk sahibinden araçlar, kırmızı araçlar) aralığı da altta, kalanınki kolun genel kapsamasını içeriyor, yani
+# rastlantı olabilir. En kötü grup tek payda bir renk (gümüş gri), ölçek modelinde ilk sahibinden araçlar; ikisinin de
+# aralığı altta. Tek payın büyük gruplarındaki açık ölçek modelinde belirgin daralıyor, ama sahibinden ilanlarda ve
+# garantisi boş ilanlarda tümüyle kapanmıyor: fark küçük, aralığı yine de altta. s'nin bilmediği bir bilgiyle (satıcı,
+# il, renk, ilandaki bir kusur) ilgili açığı ölçek modeli tümüyle kapatamaz; bu eksenlerde tek payın büyük açıklarını
+# daraltıyor, ama tek payda altta olmayan birkaç küçük grupta kendisi altta.
 #
 # ### 3.5 Payın dağılımı
 #
@@ -1232,9 +1287,26 @@ text_by_fold = pd.Series({k: model.price_metrics(price[valid], np.expm1(text_run
 text_by_fold.round(3).rename_axis("kat").rename("ΔMAPE (puan)").to_frame().T
 
 # %% [markdown]
-# **Ne görüyoruz.** Açıklama eklenince üç ölçü de biraz iyileşiyor ve MAPE beş katın beşinde düşüyor. Kazanç küçük:
-# temel koşumun açıklayamadığı log varyansın küçük bir kısmı. Açıklamalı koşumda erken durdurma çoğu katta daha geç
-# duruyor.
+# Farkın belirsizliği eşli bootstrap ile (`model.paired_bootstrap`; 3. defter, 4.2): ilanlar 2.000 kez yerine koyarak
+# çekilir (tohum 42), her çekilişte iki koşumun RMSE'si ve MAPE'si aynı ilanlarda hesaplanır ve fark alınır. %95 aralık
+# bu farkların 2,5 ve 97,5 yüzdelikleri. Tahminler sabit tutulur, tahmin modelleri yeniden kurulmaz.
+
+# %%
+N_RESAMPLES = 2000
+text_boot = model.paired_bootstrap(price, np.expm1(base_log), {"text": np.expm1(text_run["pred_log"])}, N_RESAMPLES,
+                                   SEED)["text"]
+text_diff = pd.DataFrame({name: {"difference": text_metrics["text"][name] - text_metrics["base"][name],
+                                 "low": np.percentile(text_boot[name], 2.5),
+                                 "high": np.percentile(text_boot[name], 97.5)} for name in ["rmse", "mape"]}).T
+
+text_diff.round(3).rename(index={"rmse": "RMSE (₺)", "mape": "MAPE (puan)"},
+                          columns={"difference": "fark (açıklamalı − temel)", "low": "%95 alt", "high": "%95 üst"})
+
+# %% [markdown]
+# **Ne görüyoruz.** Açıklama eklenince üç ölçü de biraz iyileşiyor ve MAPE beş katın beşinde düşüyor. MAPE'deki farkın
+# aralığı sıfırı dışlıyor: kazanç ilanların örneklenmesinden gelen oynamayı aşıyor. RMSE'deki farkın aralığı sıfırı
+# içeriyor; RMSE birkaç büyük ₺ hatasına duyarlı ve aralığı geniş. Kazanç küçük: temel koşumun açıklayamadığı log
+# varyansın küçük bir kısmı. Açıklamalı koşumda erken durdurma çoğu katta daha geç duruyor.
 #
 # **Ne gösterebilir, ne gösteremez.**
 #
@@ -1243,7 +1315,8 @@ text_by_fold.round(3).rename_axis("kat").rename("ΔMAPE (puan)").to_frame().T
 # - Aynı araç başka bir ilan numarasıyla ve aynı açıklamayla yeniden yayımlanmışsa (1. defter, 1.5) ikizlerden biri
 #   eğitimde, öteki doğrulamada olabilir; açıklamalı koşum o ilanı ikizinin metninden tanıyabilir. Kazancın bir kısmı
 #   buradan gelebilir; bu defterde ölçülmedi.
-# - Tek koşum, tek tohum; kat farkları küçük ama hep aynı yönde.
+# - Tek koşum, tek tohum. Aralık ilanların örneklenmesini sayar; tahmin modelini başka bir tohumla ya da başka
+#   katlarla yeniden kurmanın oynamasını saymaz. Kat farkları küçük ama hep aynı yönde.
 #
 # Servis edilen tahmin modeli açıklama almıyor; bu bölüm yalnız dışarıda kalanın ne kadar olduğunu ölçüyor.
 
@@ -1257,16 +1330,17 @@ text_by_fold.round(3).rename_axis("kat").rename("ΔMAPE (puan)").to_frame().T
 #   birbirinden ayrılmadı. En büyük ₺ hatalarının eksik tahminde toplanması ₺ ölçeğinin sonucu. Motor değeri tutarsız
 #   az sayıda ilan büyük hatanın açıklanabilir bir kaynağı.
 # - **%90 aralık (3):** tek pay genelde tutuyor ama gruplarda tutmuyor: yeni araçta geniş, yaşlı, ucuz ve emsalsiz
-#   araçta dar. Ölçek modeli payı araca göre ayarlıyor; gördüğü eksenlerin her grubunda hedefe yakın, görmediği
-#   eksenlerde tek paydan ne iyi ne kötü; aralığı çoğu ilanda daha dar ve aralık skoru daha iyi. Kalibrasyon erken
-#   durdurmanın iyimserliğinden ölçülebilir biçimde etkilenmiyor (3.8).
+#   araçta dar; gruplardaki sapmalar rastlantıdan büyük. Ölçek modeli payı araca göre ayarlıyor; gördüğü eksenlerin
+#   her grubunda hedefe yakın. Görmediği eksenlerde tek payın büyük açıklarını daraltıyor ama kapatmıyor, birkaç küçük
+#   grupta kendisi altta. Aralığı çoğu ilanda daha dar ve aralık skoru daha iyi. Kalibrasyon erken durdurmanın
+#   iyimserliğinden ölçülebilir biçimde etkilenmiyor (3.8).
 # - **İsabet olasılığı (4):** "fiyat tahminin ±%10 yakınında" olasılığı kat dışında kalibre ve araçları ayırıyor.
 # - **Servis edilen aralık (5):** aynı tarif, s ve emsal bütün ilanlardan; emsal bulunamazsa pay genişliyor.
 # - **İleri test (6):** sonradan gelen ilanlarda hata biraz büyüyor; farkın bir kısmı o ilanların kendisinden, daha
 #   büyük kısmı ileri kurulumdan. Aralık %90'ın birkaç puan altında, isabet olasılığı birkaç puan iyimser; ölçek modeli
 #   emsalsiz ilanlarda yine hedefe yakın.
-# - **Serbest metin (7):** açıklama tahmin modeline verilince hata biraz düşüyor; kazanç küçük ve servis edilen tahmin
-#   modelinde yok.
+# - **Serbest metin (7):** açıklama tahmin modeline verilince hata biraz düşüyor; MAPE'deki kazanç küçük ama
+#   örnekleme oynamasını aşıyor, RMSE'deki aşmıyor. Servis edilen tahmin modelinde yok.
 #
 # **Bu sayılar nasıl okunmalı.** %90 yaklaşık tutar ve yalnız aynı dönemin ilanları için: sonradan gelen ilanlarda
 # birkaç puan düşük (6). Ölçek modelinin yöntemi, ayarları, monotonluk kısıtı, alt sınırı ve ±%10 toleransı sonuçlar
@@ -1321,6 +1395,14 @@ rows = [
      "tek pay: girdi eksenlerinde 5 puan sapan grup", "3.4"),
     ("scale_input_groups_off_5", int(axis_summary.loc["scale", "input_off_5"]),
      "ölçek: girdi eksenlerinde 5 puan sapan grup", "3.4"),
+    ("single_input_groups_outside", int(axis_summary.loc["single", "input_outside"]),
+     "tek pay: girdi eksenlerinde aralığı hedefi dışlayan grup", "3.4"),
+    ("scale_input_groups_outside", int(axis_summary.loc["scale", "input_outside"]),
+     "ölçek: girdi eksenlerinde aralığı hedefi dışlayan grup", "3.4"),
+    ("single_unseen_groups_below", int(axis_summary.loc["single", "unseen_below_3_interval"]),
+     "tek pay: görülmeyen eksenlerde 3 puan altta ve aralığı da altta olan grup", "3.4"),
+    ("scale_unseen_groups_below", int(axis_summary.loc["scale", "unseen_below_3_interval"]),
+     "ölçek: görülmeyen eksenlerde 3 puan altta ve aralığı da altta olan grup", "3.4"),
     ("narrow_fifth_scale_coverage_at_5pct_pct", float(round(shifted.loc[5, "narrow_scale"], 2)),
      "fiyatlar %5 yüksek olsaydı: en dar beşte birde ölçek kapsaması (%)", "3.7"),
     ("recalibrated_scale_k", float(round(stop_check.loc["recalibrated", "k"], 4)),
@@ -1353,6 +1435,12 @@ rows = [
      "ileri test: isabet, gerçekleşen (%)", "6.3"),
     ("text_r2_log", float(round(text_table.loc["text", "r2_log"], 4)), "açıklamalı koşum: R² (log fiyat)", "7"),
     ("text_mape", float(round(text_table.loc["text", "mape"], 2)), "açıklamalı koşum: MAPE (%)", "7"),
+    ("text_mape_difference", float(round(text_diff.loc["mape", "difference"], 3)),
+     "açıklamalı eksi temel koşum: MAPE (puan)", "7"),
+    ("text_mape_difference_low", float(round(text_diff.loc["mape", "low"], 3)),
+     "açıklamalı eksi temel koşum: MAPE farkının %95 alt sınırı", "7"),
+    ("text_mape_difference_high", float(round(text_diff.loc["mape", "high"], 3)),
+     "açıklamalı eksi temel koşum: MAPE farkının %95 üst sınırı", "7"),
 ]
 headline = {key: value for key, value, _, _ in rows}
 
