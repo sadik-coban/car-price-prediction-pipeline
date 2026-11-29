@@ -919,17 +919,19 @@ plt.show()
 
 # %% [markdown]
 # **Ne görüyoruz.** Boş kolonların çoğu birkaç blokta toplanıyor ve bir bloğun kolonları neredeyse her zaman birlikte
-# boş. Bunlar rastgele eksik veri değil, katalog eşleşmesinin tutmadığı ilanlar: standart araç modelleri eşleşir, niş
-# varyantlar eşleşmez ve bütün teknik özellik listesi birden boşalır. Boşluk sistematik olduğu için güvenilir bir
-# doldurma yok; bu kolonlar atıldı. Blok dışındaki boş kolonlar başka sebeplerle boş; her biri aşağıda kendi sınıfında
-# atılıyor.
+# boş. Bunlar rastgele eksik veri değil, katalog eşleşmesinin tutmadığı ilanlar: eşleşme tutmayınca bütün teknik
+# özellik listesi birden boşalır. Aynı araç modeli, model yılı ve motordaki ilanlar neredeyse hep birlikte dolu ya da
+# birlikte boş; boşluk seyrek görülen varyantlarda daha sık, ama en yaygın araç modellerinde de var
+# (`tests/lib/test_real_data_cleaning_sentences.py` sınıyor; bu defterde tablosu yok). Boşluk sistematik olduğu için
+# güvenilir bir doldurma yok; bu kolonlar atıldı. Blok dışındaki boş kolonlar başka sebeplerle boş; her biri aşağıda
+# kendi sınıfında atılıyor.
 #
 # ### 4.4 kb/gb ikizleri
 #
 # İlan sayfasında aynı bilgi iki bölümde yer alabiliyor: `kb_` kısa bilgi, `gb_` genel bakış. Önce tahmin modelinin
-# öznitelikleri hangi ham kolonlardan geliyor, onu topluyoruz. Çoğu doğrudan bir ham kolon. Türetilenlerin kaynağı:
-# yaş `gb_year` ve `search_date`, güç iki sınır, hacim üst sınır, segment seri ve araç modeli; hasar öznitelikleri 39
-# parça bayrağından.
+# öznitelikleri hangi ham kolonlardan geliyor, onu topluyoruz. Hasar dışındakilerin çoğu doğrudan bir ham kolon.
+# Türetilenlerin kaynağı: yaş `gb_year` ve `search_date`, güç iki sınır, hacim üst sınır, segment seri ve araç modeli;
+# hasar öznitelikleri 39 parça bayrağından.
 
 # %%
 FEATURE_SOURCES = {"vehicle_age": ["gb_year", "search_date"], "power_hp_val": ["power_hp_low", "power_hp_up"],

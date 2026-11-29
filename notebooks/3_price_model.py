@@ -271,9 +271,9 @@ nested_diff.round(3).rename(index={"rmse": "RMSE (₺)", "mape": "MAPE (puan)"},
 # %% [markdown]
 # **Ne görüyoruz.** Kata bakılmadan seçilen ağaç sayıları çoğu katta katın kendi seçtiğinden küçük ve iç koşumlar
 # arasında geniş oynuyor. Buna karşın hata ölçüleri neredeyse aynı. MAE, RMSE ve MAPE'de fark beklenen yönde (temel
-# koşum biraz daha iyi) ve aralığı sıfırı dışlıyor, ama MAPE'de tablolarda gösterilen son hanenin büyüklüğünde; MedAE
-# ters yönde oynuyor. Doğrulama hatası durma noktasının çevresinde düz: ağaç sayısı onlarca oynasa da hata fiilen
-# değişmiyor.
+# koşum biraz daha iyi); RMSE ve MAPE'de farkın aralığı sıfırı dışlıyor, ama MAPE'de fark tablolarda gösterilen son
+# hanenin büyüklüğünde; MedAE ters yönde oynuyor. Doğrulama hatası durma noktasının çevresinde düz: ağaç sayısı onlarca
+# oynasa da hata fiilen değişmiyor.
 #
 # Fark iki şeyi birlikte taşıyor: durma turunun katın dışından seçilmesi ve ağaç sayısının daha küçük bir eğitim
 # kümesinden gelmesi. İkisi ayrılmadı; toplamı küçük. Buradan iki sonuç çıkıyor. Defterdeki kat dışı hata sayıları
@@ -326,8 +326,8 @@ rungs[["n", "share", "mape", "mae", "r2"]].round({"share": 2, "mape": 2, "mae": 
 # %% [markdown]
 # **Ne görüyoruz.** İki taban da tahmin modelinin çok gerisinde; araç modeli + yıl medyanı seri + yıl medyanından biraz
 # iyi. Araç modeli + yıl medyanı ilanların çok büyük kısmını kendi hücresinden tahmin ediyor. Merdiven her indiğinde
-# hata katlanıyor; en alt basamakta R² eksi, yani bu ilanlarda bütün eğitim ilanlarının medyanı, bu ilanların kendi
-# ortalamasını tahmin etmekten de kötü. Emsali olmayan araçta taban zaten zayıf.
+# hata belirgin büyüyor; en alt basamakta R² eksi, yani bu ilanlarda bütün eğitim ilanlarının medyanı, bu ilanların
+# kendi ortalamasını tahmin etmekten de kötü. Emsali olmayan araçta taban zaten zayıf.
 #
 # ### 2.3 Emsal
 #
@@ -692,9 +692,9 @@ plt.show()
 #
 # **Ne görüyoruz.**
 #
-# - **Plasebolar** hatayı büyütüyor: dördünün de noktası iki ölçüde artıda; aralıkların MAPE'de çoğu, RMSE'de bir
-#   kısmı sıfırın üstünde. Bilgisi olmayan bir kategorik kolon tahmin modeline gürültü katıyor ve bunun küçük bir
-#   bedeli var.
+# - **Plasebolar** hatayı büyütüyor: dördünün de noktası iki ölçüde artıda; aralıkların MAPE'de dördü de (biri
+#   sınırda), RMSE'de bir kısmı sıfırın üstünde. Bilgisi olmayan bir kategorik kolon tahmin modeline gürültü katıyor
+#   ve bunun küçük bir bedeli var.
 # - **Renk** MAPE'yi düşürüyor: aralık sıfırın altında, düşüş beş katın beşinde, plasebosu ise ters yönde. RMSE'de
 #   ölçülebilir bir değişiklik yok: aralık sıfırı içeriyor, katlar iki yöne dağılıyor. Renk yüzde hatayı biraz
 #   küçültüyor, büyük ₺ hatalarını (RMSE'yi belirleyenler) değiştirmiyor. Kazanç temel koşumun hatasının yanında küçük.

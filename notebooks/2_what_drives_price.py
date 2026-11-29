@@ -287,7 +287,7 @@ plt.show()
 # **Ne görüyoruz.** Seriler çoğunlukla tek bir segmentte; yalnız performans aileleri birden çok hücreye yayılıyor ve
 # B dışında her segmentte en pahalı hücre bir performans ailesinin. Aynı segmentin içinde seriler arasında belirgin
 # fiyat farkı var: segment fiyatın yalnız kaba bir göstergesi. Performans ailelerinin bazı hücreleri tek bir ilan; o
-# hücrenin medyanı bir ilanın fiyatı.
+# hücrenin medyanı bir ilanın fiyatı, ve en pahalı hücrelerin bir kısmı böyle.
 
 # %% [markdown]
 # ## 3. Hedef: fiyat
@@ -732,15 +732,16 @@ identity_link.drop(columns="contains_zero").round(4).rename(index=TERM_TR, colum
 
 # %% [markdown]
 # **Ne görüyoruz.** Yaş, km, ağır hasar, boyalı ve değişen parça üç sütunda da fiyatla eksi yönde ilişkili ve
-# aralıkları dar. Kimlik sabitlenince birkaç terim örnekleme hatasından fazla değişiyor; etki tablosunda en belirgin
-# değişen iki terim km ve +100 hp. **Km** kimlik olmadan daha zayıf görünüyor ve son tablo nedenini gösteriyor: km'nin
-# kimlik bileşeniyle ilişkisi artıda. Yaşı, hasarı ve motoru aynı ilanlar arasında km'si yüksek olanlar ortalamada
-# fiyatı daha yüksek araç modellerinden; kimliksiz katsayı bunu da taşıdığı için km'nin fiyatla ilişkisini küçük
-# gösteriyor. **+100 hp** ise kimlik olmadan çok daha büyük: log ölçekte kimliksiz etkinin yarıdan fazlası segment,
+# aralıkları dar. Kimlik sabitlenince birkaç terim örnekleme hatasından fazla değişiyor; bunlardan etki tablosunda en
+# belirgin değişen ikisi km ve +100 hp. +1 litre de kayıyor, ama farkı örnekleme hatasının içinde. **Km** kimlik
+# olmadan daha zayıf görünüyor ve son tablo nedenini gösteriyor: km'nin kimlik bileşeniyle ilişkisi artıda. Yaşı,
+# hasarı ve motoru aynı ilanlar arasında km'si yüksek olanlar ortalamada fiyatı daha yüksek araç modellerinden;
+# kimliksiz katsayı bunu da taşıdığı için km'nin fiyatla ilişkisini küçük gösteriyor. **+100 hp** ise kimlik olmadan çok daha büyük: log ölçekte kimliksiz etkinin yarıdan fazlası segment,
 # marka, yakıt ve vites girince gidiyor; büyük kısmı motorun kendisi değil, aracın sınıfı. Yaşta, boyalı ve değişen
-# parçada da fark sıfırdan ayrılıyor ama etki tablosunda küçük. Motor terimlerinin aralıkları araç modeli kontrolünde
-# segment kontrolündekinden geniş: araç modelinin adı motoru büyük ölçüde belirlediği için orada güç ve hacim yalnız
-# aynı araç modelinin ilanları arasındaki farktan ölçülüyor (5.9).
+# parçada da fark sıfırdan ayrılıyor ama etki tablosunda küçük. +100 hp'nin aralığı araç modeli kontrolünde segment
+# kontrolündekinden belirgin geniş: araç modelinin adı motoru büyük ölçüde belirlediği için orada güç yalnız aynı araç
+# modelinin ilanları arasındaki farktan ölçülüyor (5.9). +1 litre'nin aralığı ise üç sütunda da geniş ve iki kontrollü
+# sütunda neredeyse aynı.
 #
 # ### 5.5 Güven aralıkları ve sütunların farkı
 #
@@ -976,8 +977,9 @@ print("Güç ile hacmin Pearson korelasyonu:", round(reg_table["power_hp_val"].c
 
 # %% [markdown]
 # **Ne görüyoruz.** Güç araç modellerinin ancak yarısına yakınında ilanlar arasında değişiyor ve araç modeli içindeki
-# yayılımı genel yayılımın küçük bir kesri: araç modeli kontrolünde motor terimleri ince bir farktan ölçülüyor, bu
-# yüzden aralıkları geniş. Bu farkın bir kısmı katalog hatası: motor değeri tutarsız az sayıda ilan çıkarılınca +100
+# yayılımı genel yayılımın küçük bir kesri: araç modeli kontrolünde motor terimleri ince bir farktan ölçülüyor,
+# aralıkları geniş (+100 hp'ninki bu yüzden; +1 litre'ninki kimlik olmadan da geniş, 5.4). Bu farkın bir kısmı katalog
+# hatası: motor değeri tutarsız az sayıda ilan çıkarılınca +100
 # hp'nin noktası belirgin kayıyor, aralığı yine geniş. Kayma oranın seçimine bağlı değil: işaretlenen ilan sayısı
 # orana göre çok değişiyor, ama +100 hp'nin noktası üç oranda da aynı yere gidiyor; kaymayı en uçtaki birkaç ilan
 # yapıyor. Güç ve hacim güçlü biçimde bağlı: hacmin etkisi güç sabitken kalan kısım; iki katsayı birlikte okunmalı,
@@ -1033,8 +1035,8 @@ pd.concat(damage_effects).round(2).rename(index=COLUMNS_TR, level=0).rename(colu
 #   Aynı araç modeli içinde yaş, km, ağır hasar, boyalı ve değişen parça fiyatla eksi yönde ilişkili. Yaşın yıllık
 #   etkisi yaşa göre değişiyor; ilk boyalı parça sonrakilerden çok düşürüyor, değişen parça doğrusala yakın. Kimlik
 #   olmadan bakınca km zayıf, güç büyük görünüyor: km'si yüksek ilanlar daha pahalı araç modellerinden. Motor
-#   terimleri araç modeli içinde ince bir farktan ölçüldüğü için belirsiz. Ağır hasar kaydı belirtilmemiş ilanlar,
-#   kimlik sabitken, kaydı olmayanlardan neredeyse ayrılmıyor.
+#   terimleri belirsiz: güç araç modeli içinde ince bir farktan ölçülüyor, hacmin aralığı her sütunda geniş. Ağır hasar
+#   kaydı belirtilmemiş ilanlar, kimlik sabitken, kaydı olmayanlardan neredeyse ayrılmıyor.
 
 # %% [markdown]
 # ## Başlık sayıları
