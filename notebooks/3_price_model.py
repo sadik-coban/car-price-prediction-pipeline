@@ -13,9 +13,8 @@
 #
 # **Bu defter.** Tahmin modeli nasıl kuruldu ve ne kadar iyi? Önce tahmin modelinin girdisini, eğitimini ve görmediği
 # ilanlardaki hatasını kuruyoruz. Sonra onu iki basit medyan kuralıyla ve başka bir algoritmayla (CatBoost) aynı
-# katlarda karşılaştırıyoruz. Ardından tahmin modelinin neyi kullandığına bakıyoruz: marka bir şey katıyor mu, bir
-# öznitelik çıkınca hata ne kadar büyüyor, tahmin modelinde olmayan dört ham kolon eklense ne olurdu. Son bölüm
-# servis edilen son tahmin modeline ayrılmış.
+# katlarda karşılaştırıyoruz. Ardından tahmin modelinin neyi kullandığına bakıyoruz: marka bir şey katıyor mu ve bir
+# öznitelik çıkınca hata ne kadar büyüyor (LOFO). Son bölüm servis edilen son tahmin modeline ayrılmış.
 #
 # | bölüm | soru |
 # |---|---|
@@ -23,7 +22,7 @@
 # | 1. Tahmin modeli | Neye bakıyor, nasıl eğitiliyor, görmediği ilanlarda ne kadar yanılıyor? |
 # | 2. Tabanlar ve karşılaştırma | Araç modeli + yıl medyanına ve CatBoost'a göre nerede? |
 # | 3. Marka ablasyonu | Seri ve araç modeli bilinince marka bir şey katıyor mu? |
-# | 4. Hangi öznitelik ne kadar taşıyor | Bir öznitelik çıkınca hata ne kadar büyüyor; dört ham kolon eklenseydi? |
+# | 4. Öznitelik katkısı: LOFO | Bir öznitelik çıkınca hata ne kadar büyüyor? |
 # | 5. Son tahmin modeli | Servis edilen tahmin modeli nasıl eğitiliyor? |
 # | Özet | Defterin gösterdikleri |
 # | Başlık sayıları | Defterin sayıları, hesaplandıkları bölümle, tek tabloda |
@@ -49,15 +48,14 @@
 #
 # İlk hücre kütüphaneleri ve `lib` klasöründen bu defterin modüllerini yükler: `data` (veriyi okuma ve türetilen
 # kolonlar; 1. defter), `folds` (ortak beş kat; 2. defter), `model` (kat matrisleri, LightGBM ve CatBoost koşumları,
-# hata ölçüleri, medyan tabanı), `early_stop` (ağaç sayısı kata bakılmadan seçilen koşum; 1.5) ve `cache` (önbellek).
-# Her modülün ne yaptığı kullanıldığı yerde anlatılıyor.
+# hata ölçüleri, medyan tabanı) ve `cache` (önbellek). Her modülün ne yaptığı kullanıldığı yerde anlatılıyor.
 
 # %%
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from lib import cache, data, early_stop, folds, model
+from lib import cache, data, folds, model
 
 pd.set_option("display.max_colwidth", None)   # uzun etiketler tablolarda kesilmesin
 
@@ -190,42 +188,9 @@ metric_table({"lightgbm": base_price}).rename(index={"lightgbm": "tahmin modeli 
 # **Ne görüyoruz.** Tipik ilanın hatası (MedAE) ortalama hatadan (MAE) belirgin küçük, RMSE ise MAE'den de büyük:
 # hataların çoğu küçük, bir kısmı büyük, ve RMSE büyükleri ağır tartıyor. Hata fiyatın yüzdesi olarak tek haneli; R²,
 # ₺ fiyatın ilanlar arasındaki değişiminin neredeyse tamamının açıklandığını söylüyor. Erken durdurma katlar arasında
-# farklı turlarda duruyor; son tahmin modeli bu sayıların medyanıyla eğitiliyor (5. bölüm).
-
-# %% [markdown]
-# ### 1.5 Erken durdurma ne kadar iyimser?
-#
-# Erken durdurmada durma turunu puanlanan katın kendisi seçtiği için kat dışı hata biraz iyimser olabilir.
-# `early_stop.nested_oof` aynı katlarda her katın ağaç sayısını o kata hiç bakmadan seçer: öteki dört kat kendi
-# içinde çapraz koşulur, dört ağaç sayısının medyanıyla dört katın tamamı erken durdurmasız eğitilir. İki koşumun
-# farkı eşli bootstrap ile (`model.paired_bootstrap`, 2.000 çekiliş, tohum 42) sınanıyor.
-
-# %%
-SEED = 42
-N_RESAMPLES = 2000
-nested = cache.load_or_run(early_stop.nested_oof, model_table, cv_folds)
-nested_price = np.expm1(nested["pred_log"])
-nested_metrics = model.price_metrics(price, nested_price)
-nested_boot = model.paired_bootstrap(price, base_price, {"nested": nested_price}, N_RESAMPLES, SEED)["nested"]
-nested_diff = pd.DataFrame({name: {"difference": nested_metrics[name] - base_metrics[name],
-                                   "low": np.percentile(nested_boot[name], 2.5),
-                                   "high": np.percentile(nested_boot[name], 97.5)} for name in ["rmse", "mape"]}).T
-
-print("Ağaç (katın kendisi seçince):", base["trees"], "| (kata bakılmadan):", nested["trees"])
-print("RMSE farkı (₺):", int(round(nested_diff.loc["rmse", "difference"])),
-      f"[{nested_diff.loc['rmse', 'low']:.0f}, {nested_diff.loc['rmse', 'high']:.0f}]",
-      "| MAPE farkı (puan):", round(nested_diff.loc["mape", "difference"], 3),
-      f"[{nested_diff.loc['mape', 'low']:.3f}, {nested_diff.loc['mape', 'high']:.3f}]")
-
-metric_table({"lightgbm": base_price, "nested": nested_price}).rename(
-    index={"lightgbm": "temel koşum (katın kendisi seçiyor)", "nested": "ağaç sayısı kata bakılmadan"},
-    columns=METRIC_TR)
-
-# %% [markdown]
-# **Ne görüyoruz.** Kata bakılmadan seçilen ağaç sayıları çoğu katta katın kendi seçtiğinden küçük; buna karşın
-# hata ölçüleri neredeyse aynı. Doğrulama hatası durma noktasının çevresinde düz, bu yüzden defterdeki kat dışı
-# hata sayıları erken durdurma yüzünden anlamlı ölçüde iyimser değil. Son tahmin modelinin kuralı da (ağaç sayısını
-# daha küçük bir eğitim kümesinden almak; 5. bölüm) bir basamak aşağıda çok küçük bir fark getiriyor.
+# farklı turlarda duruyor; son tahmin modeli bu sayıların medyanıyla eğitiliyor (5. bölüm). *(Erken durdurma turunun
+# puanlanan kattan seçilmesinin kat dışı MAPE'ye etkisi 0,01 puandan küçüktür; `clean-notebooks` dalında iç içe
+# çapraz doğrulamayla ölçülmüştür.)*
 
 # %% [markdown]
 # ## 2. Tabanlar ve karşılaştırma
@@ -404,19 +369,18 @@ arm_table.rename(index=ARMS_TR, columns={**METRIC_TR, "trees": "ağaç, kat kat"
 # tanımı: her seri tek bir markaya ait (2. defter, 1.1), marka seriden okunabiliyor.
 
 # %% [markdown]
-# ## 4. Hangi öznitelik ne kadar taşıyor
-#
-# ### 4.1 Bir öznitelik çıkınca: LOFO
+# ## 4. Öznitelik katkısı: LOFO
 #
 # **Soru.** Bir öznitelik (ya da bir öznitelik grubu) çıkarılıp tahmin modeli aynı katlar ve ayarlarla yeniden
 # kurulunca kat dışı hata ne kadar büyüyor? Bu yöntemin adı LOFO (leave one feature out). Ölçtüğü şey, o öznitelik
 # yokken geri kalanların telafi edemediği kısım; özniteliğin tahmin modelinde ne kadar kullanıldığı değil. Ana ölçü
 # RMSE farkı (₺), yanında MAPE farkı (puan); ikisi de "çıkarılmış eksi temel koşum", artı işaret hatanın büyüdüğü demek.
 #
-# Çıkarılanlar sırasıyla: her sayısal öznitelik tek başına; grupların öteki üyeleri tek başına (tavan, kaput ve bagaj
-# durumu, araç modeli, seri); sonra üç grup bütün olarak. Bir grubu ve üyelerini ayrı ayrı çıkarmak, özniteliklerin
-# birbirinin yerini tutup tutmadığını gösterir. Altı kategorik öznitelik (marka, kasa tipi, çekiş, segment, vites,
-# yakıt) tek tek çıkarılmıyor (2026-09-25 kararı); markanın katkısı 3. bölümde.
+# Altı kategorik öznitelik (marka, kasa tipi, çekiş, segment, vites, yakıt) tek tek çıkarılmıyor (2026-09-25 kararı);
+# markanın katkısı 3. bölümde. Öteki taraftan tahmin modelinde olmayan dört ham kolon (`kb_color`, `kb_seller_type`,
+# `kb_trade_available`, `gb_warranty_status`) `clean-notebooks` dalında plasebo kontrollü ekleme sınamasıyla
+# ölçüldü: son üçü hatayı ölçülebilir biçimde değiştirmedi, renk MAPE'yi ~0,04 puan iyileştirdi; servis edilen
+# tahmin modelinden ayrılmamak için dört kolon da eklenmedi.
 
 # %%
 GROUPS = {"engine": ["power_hp_val", "engine_cc_val"],
@@ -429,12 +393,7 @@ REMOVALS = {column: [column] for column in data.NUM}
 for members in GROUPS.values():
     REMOVALS.update({column: [column] for column in members if column not in REMOVALS})
 REMOVALS.update(GROUPS)
-print(len(REMOVALS), "çıkarma:", len(REMOVALS) - len(GROUPS), "tek öznitelik,", len(GROUPS), "grup")
 
-# %% [markdown]
-# Her çıkarma bir kat dışı koşum (`drop`), önbellekten:
-
-# %%
 lofo = {name: cache.load_or_run(model.oof_lightgbm, model_table, cv_folds, drop=drop)
         for name, drop in REMOVALS.items()}
 
@@ -443,18 +402,13 @@ for name, run in lofo.items():
     removed = model.price_metrics(price, np.expm1(run["pred_log"]))
     lofo_rows[name] = {"kind": "group" if name in GROUPS else "single",
                        "d_rmse": removed["rmse"] - base_metrics["rmse"],
-                       "d_mape": removed["mape"] - base_metrics["mape"], "trees": " ".join(map(str, run["trees"]))}
+                       "d_mape": removed["mape"] - base_metrics["mape"]}
 lofo_table = pd.DataFrame(lofo_rows).T.sort_values("d_rmse", ascending=False)
 
 damage_singles = lofo_table.loc[GROUPS["damage"], ["d_rmse", "d_mape"]].astype(float).sum()
 print(f"Hasar kolonları tek tek çıkınca artışların toplamı: ΔRMSE {damage_singles['d_rmse']:,.0f} ₺, "
       f"ΔMAPE {damage_singles['d_mape']:.3f} puan")
 
-# %% [markdown]
-# Tablo büyükten küçüğe RMSE farkına göre; son kolon her katta erken durdurmanın seçtiği ağaç sayısı (temel koşumunki
-# 1.4'te).
-
-# %%
 REMOVAL_TR = {"vehicle_age": "yaş", "gb_mileage": "km", "power_hp_val": "güç", "engine_cc_val": "hacim",
               "door_changed": "kapı değişen", "door_painted": "kapı boyalı", "door_local": "kapı lokal",
               "fender_changed": "çamurluk değişen", "fender_painted": "çamurluk boyalı",
@@ -464,19 +418,16 @@ REMOVAL_TR = {"vehicle_age": "yaş", "gb_mileage": "km", "power_hp_val": "güç"
               "series": "seri adı", "engine": "motor grubu (güç + hacim)", "damage": "hasar grubu (13 kolon)",
               "model_series": "araç modeli + seri adı"}   # çıkarma kimliği -> gösterilen ad
 
-shown = lofo_table.assign(d_rmse=lofo_table["d_rmse"].astype(float).round().astype(int),
-                          d_mape=lofo_table["d_mape"].astype(float).round(3),
-                          kind=lofo_table["kind"].map({"single": "tek", "group": "grup"}))
-shown.rename(index=REMOVAL_TR, columns={"kind": "tür", "d_rmse": "ΔRMSE (₺)", "d_mape": "ΔMAPE (puan)",
-                                        "trees": "ağaç, kat kat"}).rename_axis("çıkarılan")
-
-# %% [markdown]
-# Grafik yalnız birbiriyle çakışmayan beş çıkarmayı çiziyor: km, yaş ve üç grup. Gruplar tek özniteliklerin de bir
-# kısmını içerdiği için hepsini aynı eksene koymak aynı bilgiyi iki kez saymak olurdu.
+FLAT = ["gb_mileage", "vehicle_age", "damage", "model_series", "engine"]
+SHOWN_LOFO = FLAT + ["is_heavy_damaged", "model", "series", "power_hp_val"]
+shown = lofo_table.loc[SHOWN_LOFO].assign(
+    d_rmse=lofo_table.loc[SHOWN_LOFO, "d_rmse"].astype(float).round().astype(int),
+    d_mape=lofo_table.loc[SHOWN_LOFO, "d_mape"].astype(float).round(3),
+    kind=lofo_table.loc[SHOWN_LOFO, "kind"].map({"single": "tek", "group": "grup"}))
+shown.rename(index=REMOVAL_TR, columns={"kind": "tür", "d_rmse": "ΔRMSE (₺)", "d_mape": "ΔMAPE (puan)"}).rename_axis(
+    "çıkarılan")
 
 # %%
-FLAT = ["gb_mileage", "vehicle_age", "damage", "model_series", "engine"]
-
 fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.0), sharey=True)
 labels = [REMOVAL_TR[name] for name in FLAT]
 axes[0].barh(labels, lofo_table.loc[FLAT, "d_rmse"].astype(float) / 1e3)
@@ -491,150 +442,10 @@ plt.show()
 # %% [markdown]
 # **Ne görüyoruz.** Km ve yaş çıkınca hata en çok büyüyor, iki ölçüde de: onların bilgisini başka hiçbir öznitelik
 # taşımıyor. Hasar grubu bütün olarak çıkınca hata, hasar kolonları tek tek çıkarıldığında görülen artışların
-# toplamından (tablodan önce yazdırılan satır) fazla büyüyor: hasar kolonları birbirinin yerini kısmen tutuyor (boyalı
-# kapı ile boyalı çamurluk gibi); tek başına en çok taşıyanı ağır hasar kaydı. Araç modeli adı tek başına çıkınca hata
-# belirgin büyüyor, seri adı tek başına çıkınca az: seri araç modelinin kaba hâli, araç modeli adı onu büyük ölçüde
-# telafi ediyor (2. defter, 1.1). İkisi birlikte çıkınca kayıp, tek tek kayıplarının toplamından büyük. Motor grubu
-# çıkınca RMSE çok az büyüyor, MAPE biraz düşüyor; güç tek başına çıkınca iki ölçüde de hata küçülüyor: motor bilgisi
-# büyük ölçüde araç modelinin adında. Tablonun alt yarısındaki küçük farklar 4.2'deki plaseboların farklarıyla aynı
-# büyüklükte; bunlar bilgi kaybından çok yeniden eğitimin oynaması gibi okunmalı.
-#
-# ### 4.2 Tahmin modelinde olmayan dört ham kolon: ekleme sınaması
-#
-# **Soru.** Dört ham kolon tahmin modeline girmiyor: renk (`kb_color`), satıcı tipi (`kb_seller_type`), takas
-# (`kb_trade_available`) ve garanti (`gb_warranty_status`). 1. defterdeki eleme kurallarının hiçbirine uymuyorlar
-# (1. defter, 4.5); öznitelik listesi kurulurken hiç denenmemişlerdi. Eklenselerdi kat dışı hata değişir miydi?
-#
-# Sınama LOFO'nun tersi (2026-11-25 kararı): her kolon temel koşumun bütün özniteliklerine tek başına eklenir; katlar,
-# ayarlar ve hata ölçüleri aynı. Eklenen kolon öteki kategorikler gibi kodlanır: kodlar eğitim kısmından, eğitimde
-# görülmemiş değer −1; boş değer kendi kategorisi (`missing`). Kolon matrisin en sonuna eklenir.
-#
-# **Plasebo.** Her kolonun bir de karıştırılmış kopyası aynı biçimde eklenir: aynı değerler, ama ilanlara rastgele
-# dağıtılmış. Her kolon kendi permütasyonuyla karıştırılır (tohumu 42 olan tek üreteçten sırayla çekilir); böylece dört
-# plasebo birbirinden bağımsızdır. Kopya kolonun dağılımını korur, araçla ve fiyatla her bağını kaybeder. Plasebonun
-# gösterdiği şey, anlamsız bir kategorik kolon eklemenin kendisinin kat dışı hatayı ne kadar oynattığı. Bir varyant da
-# dört kolonu birlikte ekler.
-
-# %%
-ADDED = ["kb_color", "kb_seller_type", "kb_trade_available", "gb_warranty_status"]
-ADDED_TR = {"kb_color": "renk", "kb_seller_type": "satıcı tipi", "kb_trade_available": "takas",
-            "gb_warranty_status": "garanti"}
-
-extra = listings[ADDED].astype("string").fillna("missing")
-rng = np.random.default_rng(SEED)
-for column in ADDED:
-    extra[f"{column}_shuffled"] = extra[column].to_numpy()[rng.permutation(len(listings))]
-with_extra = model_table.join(extra)
-
-pd.DataFrame({"n_values": extra[ADDED].nunique(), "missing_pct": 100 * (extra[ADDED] == "missing").mean()}).round(
-    1).rename(index=ADDED_TR, columns={"n_values": "farklı değer (boş dahil)", "missing_pct": "boş (%)"})
-
-# %% [markdown]
-# Varyantlar: her kolon, onun plasebosu ve dördü birlikte. `model.oof_lightgbm`'in `added` argümanı eklenen kolonlar;
-# tabloda olmayan ya da zaten öznitelik olan bir ad verilirse durur. Dokuz kat dışı koşum, önbellekten:
-
-# %%
-VARIANTS = {}
-for column in ADDED:
-    VARIANTS[column] = [column]
-    VARIANTS[f"{column}_shuffled"] = [f"{column}_shuffled"]
-VARIANTS["all_four"] = ADDED
-
-added_runs = {name: cache.load_or_run(model.oof_lightgbm, with_extra, cv_folds, added=columns)
-              for name, columns in VARIANTS.items()}
-added_price = {name: np.expm1(run["pred_log"]) for name, run in added_runs.items()}
-
-# %% [markdown]
-# **Aralık.** Farkın belirsizliği eşli bootstrap ile: `model.paired_bootstrap` ilanları yerine koyarak 2.000 kez yeniden
-# çeker (tohum 42); her çekilişte temel koşumun ve her varyantın RMSE'si ve MAPE'si aynı ilanlarda hesaplanır ve fark
-# alınır. %95 aralık, bu 2.000 farkın 2,5 ve 97,5 yüzdelikleri. Eşli olması önemli: iki koşum aynı ilanlarda
-# karşılaştırıldığı için ilanların zorluğundan gelen değişkenlik farktan düşer. Önbellekten:
-
-# %%
-boot = cache.load_or_run(model.paired_bootstrap, price, base_price, added_price, n_resamples=N_RESAMPLES, seed=SEED)
-
-add_rows = {}
-for name, pred in added_price.items():
-    metrics = model.price_metrics(price, pred)
-    rmse_lo, rmse_hi = np.percentile(boot[name]["rmse"], [2.5, 97.5])
-    mape_lo, mape_hi = np.percentile(boot[name]["mape"], [2.5, 97.5])
-    add_rows[name] = {"rmse": metrics["rmse"], "mape": metrics["mape"],
-                      "d_rmse": metrics["rmse"] - base_metrics["rmse"], "d_rmse_lo": rmse_lo, "d_rmse_hi": rmse_hi,
-                      "d_mape": metrics["mape"] - base_metrics["mape"], "d_mape_lo": mape_lo, "d_mape_hi": mape_hi}
-add_table = pd.DataFrame(add_rows).T
-
-# %% [markdown]
-# Tablo: her varyantın RMSE'si ve MAPE'si, temel koşuma göre farkları ve %95 aralıkları. ₺ tam sayıya, MAPE ve farkı üç
-# haneye yuvarlandı. Eksi fark hatanın düştüğü demek.
-
-# %%
-VARIANT_NAMES = {**{c: ADDED_TR[c] for c in ADDED}, **{f"{c}_shuffled": f"{ADDED_TR[c]}, plasebo" for c in ADDED},
-                 "all_four": "dördü birlikte"}   # varyant kimliği -> gösterilen ad
-TL_COLUMNS = ["rmse", "d_rmse", "d_rmse_lo", "d_rmse_hi"]
-HEADER = {"rmse": ("RMSE (₺)", ""), "mape": ("MAPE (%)", ""), "d_rmse": ("ΔRMSE (₺)", "fark"),
-          "d_rmse_lo": ("ΔRMSE (₺)", "alt"), "d_rmse_hi": ("ΔRMSE (₺)", "üst"), "d_mape": ("ΔMAPE (puan)", "fark"),
-          "d_mape_lo": ("ΔMAPE (puan)", "alt"), "d_mape_hi": ("ΔMAPE (puan)", "üst")}
-
-shown = add_table.round({**dict.fromkeys(TL_COLUMNS, 0), "mape": 3, "d_mape": 3, "d_mape_lo": 3, "d_mape_hi": 3})
-shown = shown.astype(dict.fromkeys(TL_COLUMNS, int)).rename(index=VARIANT_NAMES).rename_axis("eklenen")
-shown.set_axis(pd.MultiIndex.from_tuples([HEADER[c] for c in shown.columns]), axis=1)
-
-# %% [markdown]
-# Aynı farkların beş katta yönü (kaç katta MAPE düştü):
-
-# %%
-for name, pred in added_price.items():
-    improved = sum(model.price_metrics(price[valid], pred[valid])["mape"]
-                   < model.price_metrics(price[valid], base_price[valid])["mape"] for _, valid in cv_folds)
-    print(f"{VARIANT_NAMES[name]}: {improved}/{folds.N_FOLDS} katta MAPE düştü")
-
-# %%
-plotted = ADDED + ["all_four"]
-fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
-for ax, measure, scale, unit in [(axes[0], "rmse", 1e3, "ΔRMSE (bin ₺)"), (axes[1], "mape", 1, "ΔMAPE (puan)")]:
-    for offset, suffix, marker, label in [(-0.15, "", "o", "kolon"), (0.15, "_shuffled", "s", "plasebo")]:
-        kept = [name for name in plotted if f"{name}{suffix}" in add_table.index]
-        part = add_table.loc[[f"{name}{suffix}" for name in kept], [f"d_{measure}{end}" for end in ("", "_lo", "_hi")]]
-        point, low_end, high_end = (part[column].to_numpy() / scale for column in part.columns)
-        ax.errorbar(point, [plotted.index(name) + offset for name in kept], xerr=[point - low_end, high_end - point],
-                    fmt=marker, ms=5, capsize=3, lw=1, label=label, mfc="white" if suffix else None)
-    ax.axvline(0, color="grey", ls="--", lw=0.8)
-    ax.set_xlabel(unit)
-axes[0].set_yticks(range(len(plotted)), [VARIANT_NAMES[name] for name in plotted])
-axes[0].invert_yaxis()
-axes[1].legend(frameon=False, fontsize=9)
-fig.suptitle("Ekleme sınaması: temel koşuma göre fark ve eşli bootstrap %95 aralığı", fontsize=11)
-fig.tight_layout()
-plt.show()
-
-# %% [markdown]
-# **Ne gösterebilir, ne gösteremez.**
-#
-# - **Tek tohum, katta tek eğitim.** Her varyant her katta bir kez, tohum 42 ile eğitiliyor. İki koşumun farkı yalnız
-#   eklenen kolonun bilgisi değil: kolon eklenince ağaçlar başka bölünmelerle büyüyor, erken durdurma başka bir turda
-#   duruyor. Plasebo bu oynamanın bilgisi olmayan bir kolonda ne kadar olduğunu gösteriyor; bir kolonun farkı ancak
-#   plasebosununkiyle yan yana okunur.
-# - **Bootstrap aralığı neyi kapsıyor.** Aralık, eğitilmiş tahmin modelleri sabitken ilanların örneklenmesinden gelen
-#   belirsizlik: aynı türden başka ilanlarda fark ne kadar oynardı. Tahmin modelini yeniden kurmaktan (başka bir tohum,
-#   başka katlar) gelen belirsizliği kapsamıyor. Kat kat farklar bunun kaba bir göstergesi.
-# - **Karar.** Sonuç ne çıkarsa çıksın bu kolonlar tahmin modeline eklenmiyor; servis edilen tahmin modeli olduğu gibi
-#   kalıyor. Sınama yalnız neyin dışarıda kaldığını ve bunun ne kadara mal olduğunu kaydediyor.
-#
-# **Ne görüyoruz.**
-#
-# - **Plasebolar** hatayı büyütüyor: dördünün de noktası iki ölçüde artıda; aralıkların MAPE'de dördü de (biri
-#   sınırda), RMSE'de bir kısmı sıfırın üstünde. Bilgisi olmayan bir kategorik kolon tahmin modeline gürültü katıyor
-#   ve bunun küçük bir bedeli var.
-# - **Renk** MAPE'yi düşürüyor: aralık sıfırın altında, düşüş beş katın beşinde, plasebosu ise ters yönde. RMSE'de
-#   ölçülebilir bir değişiklik yok: aralık sıfırı içeriyor, katlar iki yöne dağılıyor. Renk yüzde hatayı biraz
-#   küçültüyor, büyük ₺ hatalarını (RMSE'yi belirleyenler) değiştirmiyor. Kazanç temel koşumun hatasının yanında küçük.
-# - **Satıcı tipi, takas ve garanti**: farkın aralığı iki ölçüde de sıfırı içeriyor; bu sınamada kat dışı hatayı
-#   ölçülebilir biçimde değiştirmiyorlar. Takasın MAPE farkı her katta, küçük de olsa, artıda. Bir kolonla plasebosunun
-#   farkı burada ayrıca sınanmadı.
-# - **Dördü birlikte** eklenince sonuç yalnız rengin eklendiği hâle çok yakın.
-#
-# Karar değişmiyor: dört kolon da tahmin modeline eklenmiyor. Renk küçük ama ölçülebilir bir katkı veriyor; karşılığında
-# servis edilen tahmin modelinden ayrılmak gerekirdi.
+# toplamından fazla büyüyor: hasar kolonları birbirinin yerini kısmen tutuyor (tek başına en çok taşıyanı ağır hasar
+# kaydı). Araç modeli adı tek başına çıkınca hata belirgin büyüyor, seri adı tek başına çıkınca az: seri araç
+# modelinin kaba hâli. Motor grubu ve güç tek başına çıktığında fark gürültü düzeyinde kalıyor: motor bilgisi büyük
+# ölçüde araç modelinin adında.
 
 # %% [markdown]
 # ## 5. Son tahmin modeli
@@ -644,9 +455,7 @@ plt.show()
 # Son tahmin modeli bütün ilanlarla eğitiliyor. Matris bir katınkiyle aynı biçimde kuruluyor, yalnız kategori kodları ve
 # TF-IDF + SVD bütün ilanlardan öğreniliyor. Ayarlar aynı; tek fark ağaç sayısı. Bütün ilanlar eğitimde olduğu için
 # erken durdurmanın bakacağı bir doğrulama kısmı yok; ağaç sayısı, 1.4'teki beş katta erken durdurmanın seçtiği ağaç
-# sayılarının medyanı. Böylece servis edilen tahmin modeli, hatası ölçülen ayarla eğitilmiş oluyor. Ağaç sayısı
-# ilanların beşte dördüyle eğitilen koşumlarda seçilip bütün ilanlarda kullanılıyor; aynı kuralın bir basamak aşağısı
-# 1.5'te ölçüldü. `model.fit_final` bunu yapar; önbellekten:
+# sayılarının medyanı. `model.fit_final` bunu yapar; önbellekten:
 
 # %%
 final_trees = int(np.median(base["trees"]))
@@ -663,34 +472,27 @@ column_kinds(final.feature_name_, categorical).rename(KIND_TR).rename_axis("kolo
 # SVD kolonu; yalnız kodlar ve SVD bütün ilanlardan öğrenildi.
 #
 # Bu tahmin modelini servis dosyasına yazmak bu defterin işi değil, dışa aktarım aşamasının; bu defter hiçbir servis
-# dosyası yazmaz. Aynı ilanlarla eğitilen iki CatBoost da dışa aktarım aşamasına bırakıldı. Aracın tahmin aralığı,
-# isabet olasılığı ve emsal tablosu 4. defterde.
+# dosyası yazmaz. Aracın tahmin aralığı, isabet olasılığı ve emsal tablosu 4. defterde.
 
 # %% [markdown]
 # ## Özet
 #
 # - **Tahmin modeli (1):** LightGBM, log fiyat üzerinde, ortak beş katta. Kategorik kodlar ve araç modeli ile seri
 #   adının TF-IDF + SVD'si her katta yalnız eğitim kısmından kuruluyor; ağaçlar erken durdurmayla. Kat dışı hata
-#   tipik ilanda küçük; birkaç büyük hata RMSE'yi büyütüyor. Durma turunu puanlanan katın seçmesi hatayı ölçülebilir
-#   ama çok küçük bir miktar iyimser gösteriyor (1.5).
+#   tipik ilanda küçük; birkaç büyük hata RMSE'yi büyütüyor.
 # - **Tabanlar ve karşılaştırma (2):** araç modeli + yıl medyanı tahmin modelinin çok gerisinde, kendi hücresini bulduğu
 #   ilanlarda da; emsal yoksa taban çöküyor. Aynı matrislerdeki CatBoost pratikte eşit, kendi metin işleyişiyle biraz
 #   geride.
 # - **Marka (3):** seri ve araç modeli bilinince marka bir şey katmıyor; yalnız marka çok daha kötü.
-# - **LOFO (4.1):** en çok km ve yaş taşıyor, sonra hasar grubu ve araç modelinin adı. Hasar kolonları birbirinin
+# - **LOFO (4):** en çok km ve yaş taşıyor, sonra hasar grubu ve araç modelinin adı. Hasar kolonları birbirinin
 #   yerini kısmen tutuyor; motor bilgisi büyük ölçüde araç modelinin adında.
-# - **Dört ham kolon (4.2):** renk MAPE'yi biraz düşürüyor, RMSE'yi değiştirmiyor; satıcı tipi, takas ve garanti
-#   ölçülebilir bir şey katmıyor; bilgisiz bir kolon eklemek hatayı biraz büyütüyor. Kolonlar tahmin modeline
-#   eklenmiyor.
 # - **Son tahmin modeli (5):** bütün ilanlarla, katlarda seçilen ağaç sayılarının medyanıyla, erken durdurmasız.
 
 # %% [markdown]
 # ## Başlık sayıları
 #
-# Defterin sayıları tek tabloda, her biri hesaplandığı bölümle. Tablo iki iş görüyor: sonuçları bir arada gösteriyor ve
-# defter yeniden çalıştırıldığında sayıların değişip değişmediği bu tablodan denetleniyor; bu yüzden kısa tutulmadı.
-# Anahtarlar kod adı olduğu için İngilizce; sayılar yukarıdaki tablolardaki gibi yuvarlandı. ₺ sayıları tam ₺, MAPE
-# iki, MAPE farkları üç hane.
+# Defterin sayıları tek tabloda, her biri hesaplandığı bölümle. Anahtarlar kod adı olduğu için İngilizce; sayılar
+# yukarıdaki tablolardaki gibi yuvarlandı. ₺ sayıları tam ₺, MAPE iki hane.
 
 # %%
 rows = [
@@ -699,12 +501,6 @@ rows = [
     ("lightgbm_mape", float(comparison.loc["lightgbm", "mape"]), "tahmin modeli: MAPE (%)", "1.4"),
     ("lightgbm_r2", float(comparison.loc["lightgbm", "r2"]), "tahmin modeli: R²", "1.4"),
     ("cv_trees", " ".join(map(str, base["trees"])), "erken durdurmanın seçtiği ağaç, kat kat", "1.4"),
-    ("nested_trees", " ".join(map(str, nested["trees"])), "kata bakılmadan seçilen ağaç, kat kat", "1.5"),
-    ("nested_mape", float(round(nested_metrics["mape"], 2)), "ağaç sayısı kata bakılmadan: MAPE (%)", "1.5"),
-    ("nested_d_mape", float(round(nested_diff.loc["mape", "difference"], 3)),
-     "kata bakılmadan − temel koşum: ΔMAPE (puan)", "1.5"),
-    ("nested_d_rmse", int(round(nested_diff.loc["rmse", "difference"])),
-     "kata bakılmadan − temel koşum: ΔRMSE (₺)", "1.5"),
     ("series_year_mape", float(comparison.loc["series_year", "mape"]), "seri + yıl medyanı: MAPE (%)", "2.1"),
     ("model_year_mae", int(comparison.loc["model_year", "mae"]), "araç modeli + yıl medyanı: MAE (₺)", "2.1"),
     ("model_year_mape", float(comparison.loc["model_year", "mape"]), "araç modeli + yıl medyanı: MAPE (%)", "2.1"),
@@ -721,13 +517,7 @@ rows = [
     ("series_model_mae", int(arm_table.loc["series_model", "mae"]), "seri + araç modeli: MAE (₺)", "3"),
 ]
 rows += [(f"lofo_d_rmse_{name}", int(round(float(lofo_table.loc[name, "d_rmse"]))),
-          f"LOFO, {REMOVAL_TR[name]} çıkınca: ΔRMSE (₺)", "4.1") for name in FLAT]
-for name in VARIANTS:
-    if not name.endswith("_shuffled"):
-        rows.append((f"add_{name}_d_rmse", int(round(add_table.loc[name, "d_rmse"])),
-                     f"{VARIANT_NAMES[name]} eklenince: ΔRMSE (₺)", "4.2"))
-    rows.append((f"add_{name}_d_mape", float(round(add_table.loc[name, "d_mape"], 3)),
-                 f"{VARIANT_NAMES[name]} eklenince: ΔMAPE (puan)", "4.2"))
+          f"LOFO, {REMOVAL_TR[name]} çıkınca: ΔRMSE (₺)", "4") for name in FLAT]
 rows += [
     ("final_trees", final_trees, "son tahmin modelinin ağaç sayısı", "5"),
 ]

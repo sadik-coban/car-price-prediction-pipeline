@@ -16,7 +16,7 @@
 # bakıyoruz. Sonra tahmin etrafındaki %90 aralığı kuruyoruz: herkese aynı pay ile araca göre pay (ölçek modeli) yan
 # yana, gruplarda ne kadar tuttuklarıyla. Aynı hesaptan bir isabet olasılığı çıkıyor: ilan fiyatının tahminin ±%10
 # yakınında olma olasılığı. Servis edilen aralığın tarifinden sonra tek bir ileri test, hepsini sonradan gelen ilanlarda
-# sınıyor. Son bölüm satıcının açıklaması tahmin modeline girdi olarak verilseydi ne değişirdi sorusuna ayrılmış.
+# sınıyor.
 #
 # | bölüm | soru |
 # |---|---|
@@ -27,14 +27,12 @@
 # | 4. İsabet olasılığı | "Fiyat tahminin ±%10 yakınında" olasılığı güvenilir mi? |
 # | 5. Servis edilen aralık | Servis edilen tahmin modelinin aralığı nasıl kuruluyor? |
 # | 6. İleri test | Sonradan gelen ilanlarda hata, aralık ve isabet ne oluyor? |
-# | 7. Serbest metin | Satıcının açıklaması tahmin modeline verilseydi hata ne kadar değişirdi? |
 # | Özet | Defterin gösterdikleri |
 # | Başlık sayıları | Defterin sayıları, hesaplandıkları bölümle, tek tabloda |
 #
 # Defter veritabanını yalnız okur. Yazdığı tek yer kendi önbelleği (`data/cache/`, 3. defterle ortak). İlan numaraları
-# (`ad_id`) hiçbir çıktıda gösterilmez; satıcıların yazdığı açıklamalar yalnız 7. bölümde, tahmin modeline sayısal
-# kolon olarak girer ve hiçbir çıktıda gösterilmez. Sonuçların sayıları metinde yazılmaz, hücre çıktılarında görünür;
-# metin neye bakılacağını ve ne görüldüğünü söyler.
+# (`ad_id`) ve satıcıların yazdığı açıklamalar hiçbir çıktıda gösterilmez. Sonuçların sayıları metinde yazılmaz, hücre
+# çıktılarında görünür; metin neye bakılacağını ve ne görüldüğünü söyler.
 
 # %% [markdown]
 # > **Terimler** (araç modeli, tahmin modeli, ilan ve model yılı 1. defterdeki; log fiyat 2. defterdeki; kat, kat dışı,
@@ -57,17 +55,15 @@
 # ## Kurulum ve veri
 #
 # İlk hücre kütüphaneleri ve `lib` klasöründen bu defterin modüllerini yükler: `data`, `folds`, `model` ve `cache` (1.
-# ve 3. defter), `errors` (artık ve büyük hata), `spec_rule` (motor tutarlılık kuralı; 2. defter), `interval` (aralık,
-# ölçek modeli, isabet olasılığı), `forward` (ileri test) ve `free_text` (açıklamalı koşum). Her modülün ne yaptığı
-# kullanıldığı yerde anlatılıyor.
+# ve 3. defter), `errors` (artık ve büyük hata), `interval` (aralık, ölçek modeli, isabet olasılığı) ve `forward`
+# (ileri test). Her modülün ne yaptığı kullanıldığı yerde anlatılıyor.
 
 # %%
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from statsmodels.stats.proportion import proportion_confint
 
-from lib import cache, data, errors, folds, forward, free_text, interval, model, spec_rule
+from lib import cache, data, errors, folds, forward, interval, model
 
 pd.set_option("display.max_colwidth", None)   # uzun etiketler tablolarda kesilmesin
 
@@ -379,36 +375,8 @@ print(f"Simetrik log hatayla eksik tahmin: ortalama {symmetric.mean():.1f}, %95 
 # işareti değil (1.3'teki kalibrasyon doğrusu da bunu söylüyor). Segmenti araç modeli adından çözülen ilanlar bütün
 # ilanların da en pahalı çeyreğin de küçük bir kısmı, ama en büyük 100 ₺ hatası içinde belirgin daha sık. Bu sıklığı
 # tek bir "kaç kat" sayısına çevirmek yanıltır: sayı, hangi grupla karşılaştırıldığına (bütün ilanlar, en pahalı çeyrek)
-# göre çok değişiyor.
-#
-# ### 2.5 Motor tutarlılık kuralı
-#
-# 2. defterin motor tutarlılık kuralı (`spec_rule.spec_outliers`; 2. defter, 5.9): gücü ya da hacmi kendi araç
-# modelinin medyanından 1,5 kattan fazla sapan ilan işaretlenir, en az 5 ilanı olan araç modellerinde. Böyle bir değer
-# çoğunlukla katalog eşleşmesinin hatası: ilana aracın sahip olmadığı bir motor yazılmış, tahmin modeli de o motoru
-# fiyatlıyor. İşaretli ilanların |artık| medyanı ötekilerle; kuralın sınayamadığı ilanlar (araç modelinin 5'ten az
-# ilanı var) ayrıca sayılıyor.
-
-# %%
-spec_off, blind = (mask.to_numpy() for mask in spec_rule.spec_outliers(listings))
-spec_table = pd.Series({"flagged": spec_off.sum(), "flagged_pct": 100 * spec_off.mean(),
-                        "flagged_median": np.median(abs_resid[spec_off]),
-                        "other_median": np.median(abs_resid[~spec_off]), "flagged_large": large[spec_off].sum(),
-                        "blind": blind.sum(), "blind_pct": 100 * blind.mean(),
-                        "blind_models": listings.loc[blind, "model"].nunique()})
-
-spec_table.round(2).rename({"flagged": "işaretli ilan", "flagged_pct": "işaretli ilan (%)",
-                            "flagged_median": "işaretlilerde |artık| medyanı (%)",
-                            "other_median": "ötekilerde |artık| medyanı (%)",
-                            "flagged_large": "işaretlilerde büyük hata", "blind": "sınanamayan ilan",
-                            "blind_pct": "sınanamayan ilan (%)", "blind_models": "sınanamayan araç modeli"}).to_frame(
-    "değer")
-
-# %% [markdown]
-# **Ne görüyoruz.** Kural çok az ilanı işaretliyor. İşaretli ilanların |artık| medyanı ötekilerin birkaç katı ve
-# önemli bir kısmı büyük hata: katalogda yanlış motor yazılmış ilanı tahmin modeli o motorla fiyatlıyor. Bu, büyük
-# hataların küçük ama açıklanabilir bir kaynağı. Kuralın kör noktası işaretli ilanlardan çok daha büyük: araç modelinin
-# 5'ten az ilanı varsa kural sınanamıyor, ve bu ilanlar zaten emsali az, büyük hatanın sık olduğu ilanlar (2.2).
+# göre çok değişiyor. Ayrıca motor hacmi veya gücü kendi araç modelinin medyanından 1,5 kattan fazla sapan ~15
+# katalog hatası ilan da yüksek artıklar üretiyor (`spec_rule`, `clean-notebooks` kaydında ölçüldü).
 
 # %% [markdown]
 # ## 3. %90 aralık
@@ -549,30 +517,14 @@ plt.show()
 #
 # ### 3.4 Gruplarda kapsama
 #
-# Kapsama iki tür eksende, en az 200 ilanlı her grupta ölçülüyor:
-#
-# - **s'nin girdisi olan eksenler**: yaş kovaları, km ve güç beşte birleri (gücü boş ilanlar en alt beşte birde),
-#   segment, yakıt, vites, kasa tipi, ağır hasar kaydı, değişen parça sayısı ve serinin ilan sayısı. Ölçek modeli bu
-#   bilgiyi gördüğü için bu eksenlerde düzelme kısmen tasarım gereği; yine de kat dışında ölçülüyor, ve tahmin modeline
-#   verilen bilgiye göre doğru kapsama tam da istenen şey.
-# - **s'nin görmediği eksenler**: satıcı tipi, il (en büyük sekiz il, kalanı birlikte), renk, garanti, ilk sahip, takas
-#   ve hasar kaydı tutarı. Boş değer kendi grubu (`missing`).
-#
-# Özet: girdi eksenlerinde hedeften (%90) 5 puan ya da daha çok sapan grup sayısı ve en büyük sapma; görülmeyen
-# eksenlerde kolun kendi genel kapsamasının 3 puan ya da daha çok altında kalan grup sayısı ve en kötü grup.
-#
-# **Binom aralığı.** Bir grubun kapsaması o gruptaki ilanların "aralık tuttu / tutmadı" oranı; küçük grupta birkaç puan
-# rastlantıyla oynar. Bu yüzden her grubun kapsamasına bir aralık eşlik ediyor (Wilson aralığı, `proportion_confint`).
-# Onlarca gruba birden bakılınca birkaçı yalnız rastlantıyla sınırı aşar; bunu saymamak için aralıklar geniş tutuluyor:
-# bir eksen türünün bütün gruplarının aralıkları birlikte %95 güvenle tutacak şekilde (Bonferroni: grup başına düzey
-# 1 − 0,05 / grup sayısı). Bir sapmayı ancak aralığı da hedefin (görülmeyen eksenlerde kolun genel kapsamasının)
-# dışında kalıyorsa rastlantıdan büyük sayıyoruz. Aralık yalnız grubun ilan sayısından gelen oynamayı sayar: ilanları
-# birbirinden bağımsız sayar (aynı araç modelinin ilanları tam bağımsız değil) ve payın öteki katlardan kurulmasının
-# oynamasını içermez.
+# Kapsama iki tür eksende, en az 200 ilanlı her grupta ölçülüyor: **s'nin girdisi olan eksenler** (yaş, km ve güç
+# beşte birleri, segment, yakıt, vites, kasa tipi, ağır hasar, değişen parça sayısı, serinin ilan sayısı) ve **s'nin
+# görmediği eksenler** (satıcı tipi, il, renk, garanti, ilk sahip, takas, hasar kaydı tutarı; boş değer `missing`).
+# Özet tablosu girdi eksenlerinde hedeften (%90) 5 puan sapan grup sayısını ve en büyük sapmayı; görülmeyen
+# eksenlerde ise kolun kendi genel kapsamasının 3 puan ve üstü altında kalan grup sayısını ve en kötü grubu verir.
 
 # %%
 MIN_GROUP = 200
-JOINT = 0.95   # bir eksen türünün bütün gruplarının aralıkları birlikte bu güvenle tutar
 
 
 def fifths(values):
@@ -606,23 +558,14 @@ unseen_axes = {"seller_type": labelled(listings["kb_seller_type"]),
 
 
 def group_coverage(axes_):
-    """
-    Her eksenin en az MIN_GROUP ilanlı her grubunda iki kolun kapsaması (%) ve Wilson aralığının iki ucu
-    (<kol>_low, <kol>_high); (eksen, grup) satırlı tablo. Aralığın düzeyi 1 - (1 - JOINT) / grup sayısı.
-    """
-    masks = {}
+    """Her eksenin en az MIN_GROUP ilanlı her grubunda iki kolun kapsaması (%)."""
+    out = {}
     for axis, groups in axes_.items():
         groups = np.asarray(groups, dtype=str)
         for value in pd.unique(groups):
-            if (groups == value).sum() >= MIN_GROUP:
-                masks[axis, value] = groups == value
-    out = {}
-    for key, mask in masks.items():
-        out[key] = {"n": mask.sum()}
-        for arm in ARMS_TR:
-            low, high = proportion_confint(covered[arm][mask].sum(), mask.sum(), alpha=(1 - JOINT) / len(masks),
-                                           method="wilson")
-            out[key].update({arm: 100 * covered[arm][mask].mean(), f"{arm}_low": 100 * low, f"{arm}_high": 100 * high})
+            mask = groups == value
+            if mask.sum() >= MIN_GROUP:
+                out[axis, value] = {"n": mask.sum(), **{arm: 100 * covered[arm][mask].mean() for arm in ARMS_TR}}
     return pd.DataFrame(out).T
 
 
@@ -634,56 +577,25 @@ AXIS_TR = {"age": "yaş", "mileage": "km beşte biri", "power": "güç beşte bi
 VALUE_TR = {"True": "evet", "False": "hayır", "missing": "boş", "rest": "öteki iller"}   # yalnız gösterim için
 
 in_groups, out_groups = group_coverage(input_axes), group_coverage(unseen_axes)
-axis_summary, worst_group = {}, {}
 TARGET = 100 * interval.LEVEL
-unseen_below = {}   # görülmeyen eksenlerde: 3 puan ve üstü altta olan gruplar ve aralığı da altta olanlar
+axis_summary = {}
 for arm in ARMS_TR:
     deviation = (in_groups[arm] - TARGET).abs()
-    outside = (in_groups[f"{arm}_low"] > TARGET) | (in_groups[f"{arm}_high"] < TARGET)
     below = out_groups[arm] - arms.loc[arm, "coverage"]
-    interval_below = out_groups[f"{arm}_high"] < arms.loc[arm, "coverage"]
-    unseen_below[arm] = {"below_3": below <= -3, "interval_below": interval_below}
-    worst_group[arm] = below.idxmin()
-    axis, value = worst_group[arm]
+    axis, value = below.idxmin()
     axis_summary[arm] = {"input_groups": len(in_groups), "input_off_5": (deviation >= 5).sum(),
-                         "input_off_5_outside": ((deviation >= 5) & outside).sum(), "input_outside": outside.sum(),
                          "input_max_dev": deviation.max(), "unseen_groups": len(out_groups),
                          "unseen_below_3": (below <= -3).sum(),
-                         "unseen_below_3_interval": ((below <= -3) & interval_below).sum(),
                          "unseen_worst": f"{AXIS_TR[axis]}: {VALUE_TR.get(value, value)}",
-                         "unseen_worst_n": int(out_groups.loc[worst_group[arm], "n"]), "unseen_worst_gap": below.min()}
+                         "unseen_worst_gap": below.min()}
 axis_summary = pd.DataFrame(axis_summary).T.infer_objects()
 
 axis_summary.round(1).rename(index=ARMS_TR, columns={
     "input_groups": "girdi: grup", "input_off_5": "girdi: 5 puan ve üstü sapan",
-    "input_off_5_outside": "girdi: bunlardan aralığı hedefi dışlayan",
-    "input_outside": "girdi: aralığı hedefi dışlayan (sapması kaç puan olursa olsun)",
     "input_max_dev": "girdi: en büyük sapma (puan)", "unseen_groups": "görülmeyen: grup",
     "unseen_below_3": "görülmeyen: 3 puan ve üstü altta",
-    "unseen_below_3_interval": "görülmeyen: bunlardan aralığı da altta", "unseen_worst": "görülmeyen: en kötü grup",
-    "unseen_worst_n": "en kötü grubun ilanı", "unseen_worst_gap": "en kötü grubun farkı (puan)"}).T.rename_axis(
+    "unseen_worst": "görülmeyen: en kötü grup", "unseen_worst_gap": "en kötü grubun farkı (puan)"}).T.rename_axis(
     columns="kol")
-
-# %% [markdown]
-# s'nin görmediği eksenlerde, iki koldan birinde 3 puan ya da daha çok altta kalan ya da aralığı kolun genel
-# kapsamasının altında kalan gruplar, aralıklarıyla (tek payın kapsamasına göre sıralı):
-
-# %%
-listed = pd.concat([flag for flags in unseen_below.values() for flag in flags.values()], axis=1).any(axis=1)
-unseen_detail = out_groups[listed].sort_values("single")
-for arm in ARMS_TR:
-    unseen_detail[f"{arm}_below"] = unseen_below[arm]["interval_below"][listed].map({True: "evet", False: "hayır"})
-unseen_detail.index = [f"{AXIS_TR[axis]}: {VALUE_TR.get(value, value)}" for axis, value in unseen_detail.index]
-print("Genel kapsama:", {ARMS_TR[arm]: round(float(arms.loc[arm, "coverage"]), 2) for arm in ARMS_TR})
-
-unseen_detail.astype({"n": int}).round(1)[
-    ["n"] + [f"{arm}{suffix}" for arm in ARMS_TR for suffix in ["", "_low", "_high", "_below"]]].rename(columns={
-        "n": "ilan", "single": "tek pay: kapsama (%)", "single_low": "tek pay: alt", "single_high": "tek pay: üst",
-        "single_below": "tek pay: aralığı altta", "scale": "ölçek: kapsama (%)", "scale_low": "ölçek: alt",
-        "scale_high": "ölçek: üst", "scale_below": "ölçek: aralığı altta"}).rename_axis("grup")
-
-# %% [markdown]
-# Bütün gruplar tek grafikte: her satır bir eksen, her nokta bir grup.
 
 # %%
 fig, axes = plt.subplots(1, 2, figsize=(11, 5.6), sharex=True)
@@ -704,28 +616,16 @@ fig.tight_layout()
 plt.show()
 
 # %% [markdown]
-# **Ne görüyoruz.** Girdi eksenlerinde tek payın gruplarının önemli bir kısmı hedeften 5 puandan fazla sapıyor: yeni,
-# km'si az ve hibrit araçlarda aralık gereğinden geniş; yaşlı, km'si çok, LPG'li, düz vitesli, F segmentli, ağır hasar
-# kayıtlı, çok parçası değişmiş ve az ilanlı serilerdeki araçlarda dar. Bu sapmaların hepsinin aralığı hedefi dışlıyor:
-# rastlantı değiller. Ölçek modelinde bu eksenlerin hiçbir grubu 5 puandan fazla sapmıyor ve hiçbirinin aralığı hedefi
-# dışlamıyor; en uzak gruplar F segmenti ve çok parçası değişmiş araçlar, ikisi de küçük. Bu düzelmenin bir kısmı
-# tasarım gereği: s bu bilgiyi görüyor.
-#
-# s'nin görmediği eksenlerde iki kolda da kendi genel kapsamasının 3 puandan fazla altında kalan gruplar var, ama
-# okunuşları farklı. Tek payda bu grupların hepsinin aralığı da altta ve aralarında büyük gruplar var: sahibinden
-# ilanlar, garanti ve takas bilgisi boş ilanlar. Ölçek modelinde altta kalan gruplar daha az ve hepsi küçük; bir
-# kısmının (ilk sahibinden araçlar, kırmızı araçlar) aralığı da altta, kalanınki kolun genel kapsamasını içeriyor, yani
-# rastlantı olabilir. En kötü grup tek payda bir renk (gümüş gri), ölçek modelinde ilk sahibinden araçlar; ikisinin de
-# aralığı altta. Tek payın büyük gruplarındaki açık ölçek modelinde belirgin daralıyor, ama sahibinden ilanlarda ve
-# garantisi boş ilanlarda tümüyle kapanmıyor: fark küçük, aralığı yine de altta. s'nin bilmediği bir bilgiyle (satıcı,
-# il, renk, ilandaki bir kusur) ilgili açığı ölçek modeli tümüyle kapatamaz; bu eksenlerde tek payın büyük açıklarını
-# daraltıyor, ama tek payda altta olmayan birkaç küçük grupta kendisi altta.
+# **Ne görüyoruz.** Girdi eksenlerinde tek payın birçok grubu %90 hedefinden 5 puandan fazla saparken, ölçek
+# modelinde hiçbir grup 5 puan sapmıyor. s'nin görmediği eksenlerde ise (satıcı, il, renk, garanti) ölçek modeli
+# tek payın büyük gruplardaki açığını daraltsa da bazı küçük gruplarda açık tamamen kapanmıyor; s'nin görmediği bir
+# bilginin yarattığı belirsizlik aralık modelinden tek başına telafi edilemiyor (ayrıntılı Bonferroni–Wilson güven
+# aralığı tabloları `clean-notebooks` kaydındadır).
 #
 # ### 3.5 Payın dağılımı
 #
-# Ölçek modelinin aralığı ilandan ilana değişiyor. Genişliğin (tahminin yüzdesi) ve alt ve üst payın yüzdelikleri;
-# altında en dar aralık ve aralığı tek paydan dar olan ilanların payı. En geniş aralık yazdırılmıyor: tek bir ilana ve
-# ölçek modelinin ayarına çok bağlı; %99 yüzdeliği okunuyor.
+# Ölçek modelinin aralığı ilandan ilana değişiyor. Genişliğin (tahminin yüzdesi) ve alt/üst payın yüzdelikleri ile
+# bütün ilanlarla eğitilmiş ölçek modelinin (`interval.fit_scale_all`) emsal sayısına göre kısmi bağımlılığı:
 
 # %%
 WIDTH_PCTS = [5, 25, 50, 75, 95, 99]
@@ -736,15 +636,9 @@ width_table = pd.DataFrame({q: {"width": np.percentile(width_scale, q),
 narrower_pct = 100 * (r_scale < q_single).mean()
 print(f"En dar aralık: %{width_scale.min():.1f} | aralığı tek paydan dar ilan: %{narrower_pct:.2f}")
 
-width_table.round(1).rename(columns={"width": "genişlik (%)", "lower": "alt pay (%)", "upper": "üst pay (%)"}
-                            ).rename_axis("yüzdelik")
+display(width_table.round(1).rename(columns={"width": "genişlik (%)", "lower": "alt pay (%)", "upper": "üst pay (%)"}
+                                    ).rename_axis("yüzdelik"))
 
-# %% [markdown]
-# s emsal sayısına nasıl bağlı? Bütün ilanlarla eğitilmiş ölçek modelinde (5. bölümdeki servis edilen s) her ilanın
-# emsal sayısı aynı değere konuyor ve s'nin ilanlar üzerindeki ortalaması alınıyor (kısmi bağımlılık). Bu ölçek modeli
-# bütün ilanların hatasıyla eğitiliyor (`interval.fit_scale_all`); önbellekten:
-
-# %%
 served_scale = cache.load_or_run(interval.fit_scale_all, model_table, log_err, log_pred, comparables)
 every_row = np.arange(len(model_table))
 X_scale_all, _, _ = interval.scale_matrices(model_table, every_row, every_row, log_pred, comparables)
@@ -760,46 +654,10 @@ ax.set(xlabel="emsal sayısı (bütün ilanlara aynı değer)", ylabel="ortalama
 ax.set_title("Ölçek modelinin emsale göre kısmi bağımlılığı", fontsize=10)
 fig.tight_layout()
 plt.show()
-dependence.round(4).rename_axis("emsal").rename("ortalama s").to_frame().T
 
 # %% [markdown]
-# **Ne görüyoruz.** İlanların çoğunda aralık tek paydan dar. Payın ortası tek payın biraz altında, dağılımın üst ucu ise
-# uzun: en geniş birkaç yüzde ilanda aralık tahminin yarısını aşıyor. Alt pay her yüzdelikte üst paydan küçük: log
-# ölçekte simetrik aralık ₺'de yukarı doğru uzun. s emsal arttıkça azalıyor; ilk birkaç emsalde hızlı, 20 emsalden sonra
-# neredeyse düz. Monotonluk kısıtı yalnız yönü sabitliyor, eğrinin biçimi veriden geliyor.
-#
-# ### 3.6 Fiyat seviyesi kayarsa
-#
-# Kapsama bu verinin fiyatlarıyla ölçüldü. Bir varsayım hesabı: bütün ilan fiyatları %2, %5 ya da %10 yüksek olsaydı
-# kapsama ne olurdu? Tahminler ve aralıklar aynı kalıyor, yalnız fiyatlar kaydırılıyor. Bu bir zaman analizi değil:
-# veriye dokunmuyor, yalnız seviyenin etkisini gösteriyor; seviye kaymasının ne kadar olacağını da söylemiyor. İki kolun
-# kapsaması bütün ilanlarda ve ölçek modelinin aralığı en dar beşte bir ilanda; son kolon gerçekleşen ±%10 isabet payı.
-
-# %%
-SHIFTS = [0, 2, 5, 10]
-narrow = pd.qcut(pd.Series(r_scale).rank(method="first"), 5, labels=False).to_numpy() == 0
-shifted = {}
-for shift in SHIFTS:
-    moved = price * (1 + shift / 100)
-    inside_single, inside_scale = interval.inside(moved, pred, q_single), interval.inside(moved, pred, r_scale)
-    shifted[shift] = {"single": 100 * inside_single.mean(), "scale": 100 * inside_scale.mean(),
-                      "narrow_single": 100 * inside_single[narrow].mean(),
-                      "narrow_scale": 100 * inside_scale[narrow].mean(),
-                      "hit": 100 * (np.abs(np.log1p(moved) - log_pred) <= np.log1p(interval.WITHIN)).mean()}
-shifted = pd.DataFrame(shifted).T
-
-shifted.round(2).rename(columns={"single": "tek pay (%)", "scale": "ölçek (%)",
-                                 "narrow_single": "en dar beşte bir: tek pay (%)",
-                                 "narrow_scale": "en dar beşte bir: ölçek (%)", "hit": "±%10 isabet (%)"}).rename_axis(
-    "fiyat kayması (%)")
-
-# %% [markdown]
-# **Ne görüyoruz.** Fiyatlar yükselirse kapsama iki kolda da düşüyor; ölçek modelinde daha hızlı, en hızlı da ölçek
-# modelinin en dar aralıklarında. Tek payın aynı ilanlardaki aralığı bol olduğu için kaymayı uzun süre karşılıyor.
-# **Dar aralık önce eskir**: ölçek modelinin keskinliğinin bedeli bu. ±%10 isabet de kaymayla düşüyor. Tablo kaymanın
-# olup olmayacağını ya da ne kadar olacağını söylemiyor; sonradan gelen ilanlardaki durum 6. bölümde. Erken
-# durdurmanın aralığa etkisi (3. defter 1.5'teki koşumun hatalarıyla yeniden kalibre edildiğinde) üçüncü anlamlı hanede
-# bile neredeyse sıfır olduğu için burada ayrıca yinelenmiyor.
+# **Ne görüyoruz.** İlanların çoğunda aralık tek paydan dar, ama üst uçta tahminin yarısını aşan geniş aralıklar var.
+# s emsal arttıkça ilk birkaç emsalde hızla azalıyor ve 20 emsalden sonra neredeyse düzleşiyor.
 
 # %% [markdown]
 # ## 4. İsabet olasılığı
@@ -1105,116 +963,30 @@ plt.show()
 # durum: ikisi de aynı dönemin hatalarından kuruldu. Test ilanlarına bakıp düzeltmek ayar olurdu; yapılmadı.
 
 # %% [markdown]
-# ## 7. Serbest metin
-#
-# **Soru.** Satıcının ilan açıklaması tahmin modeline girmiyor (3. defter, 1.2). Girseydi kat dışı hata ne kadar
-# değişirdi?
-#
-# **Açıklamalı koşum** (`free_text.oof_with_description`). Temel koşumun her şeyi aynı: katlar, öznitelikler, LightGBM
-# ayarları, erken durdurma. Her katın matrisine açıklamanın 50 kolonu eklenir: açıklama küçük harfe çevrilir
-# (`free_text.descriptions`; Türkçe I/ı ve İ/i ayrımıyla), kelime TF-IDF'ine (tek kelimeler ve iki kelimelik parçalar,
-# en az 5 ilanda geçenler) ve SVD ile 50 kolona çevrilir (`free_text.description_columns`); ikisi de yalnız katın
-# eğitim kısmından kurulur. Metinde kelime ya da kalıp aranmaz; açıklama yalnız sayısal kolonlara çevrilir. Ayarlar:
-
-# %%
-print("TF-IDF:", free_text.TFIDF, "| SVD boyutu:", free_text.TEXT_SVD)
-texts = free_text.descriptions(listings)
-print("Açıklaması boş ilan:", int((texts.str.strip() == "").sum()))
-
-# %% [markdown]
-# Önbellekten:
-
-# %%
-text_run = cache.load_or_run(free_text.oof_with_description, model_table, texts, cv_folds)
-print("Açıklamalı koşumda ağaç, kat kat:", text_run["trees"], "| temel koşum:", base_trees)
-
-# %% [markdown]
-# İki koşum log R², MAPE ve MAE ile; son satır metnin temel koşumun açıklayamadığı log varyanstan kapattığı pay:
-# (R²_metin − R²_temel) / (1 − R²_temel).
-
-# %%
-def log_r2(pred_log):
-    """Log fiyat üzerinde R² (kat dışı)."""
-    return 1 - ((log_price - pred_log) ** 2).sum() / ((log_price - log_price.mean()) ** 2).sum()
-
-
-base_log = oof["pred_log"].to_numpy()
-text_metrics = {name: {"r2_log": log_r2(run_log), **model.price_metrics(price, np.expm1(run_log))}
-                for name, run_log in {"base": base_log, "text": text_run["pred_log"]}.items()}
-text_table = pd.DataFrame(text_metrics).T[["r2_log", "mape", "mae"]]
-text_table.loc["difference"] = text_table.loc["text"] - text_table.loc["base"]
-unexplained_share = 100 * text_table.loc["difference", "r2_log"] / (1 - text_table.loc["base", "r2_log"])
-print(f"Açıklanamayan log varyanstan kapanan pay: %{unexplained_share:.1f}")
-
-text_table.round({"r2_log": 4, "mape": 2, "mae": 0}).astype({"mae": int}).rename(index={
-    "base": "temel koşum", "text": "açıklamalı koşum", "difference": "fark (açıklamalı − temel)"}, columns={
-    "r2_log": "R² (log fiyat)", "mape": "MAPE (%)", "mae": "MAE (₺)"}).rename_axis("koşum")
-
-# %% [markdown]
-# Beş katta MAPE farkı (açıklamalı eksi temel) ve farkın eşli bootstrap %95 aralığı (`model.paired_bootstrap`, 2.000
-# çekiliş, tohum 42):
-
-# %%
-text_by_fold = pd.Series({k: model.price_metrics(price[valid], np.expm1(text_run["pred_log"][valid]))["mape"]
-                          - model.price_metrics(price[valid], np.expm1(base_log[valid]))["mape"]
-                          for k, (_, valid) in enumerate(cv_folds, 1)})
-print(f"Kat kat ΔMAPE (puan): {int((text_by_fold < 0).sum())}/{folds.N_FOLDS} katta düştü | "
-      f"aralık [{text_by_fold.min():.3f}, {text_by_fold.max():.3f}]")
-
-N_RESAMPLES = 2000
-text_boot = model.paired_bootstrap(price, np.expm1(base_log), {"text": np.expm1(text_run["pred_log"])}, N_RESAMPLES,
-                                   SEED)["text"]
-text_diff = pd.DataFrame({name: {"difference": text_metrics["text"][name] - text_metrics["base"][name],
-                                 "low": np.percentile(text_boot[name], 2.5),
-                                 "high": np.percentile(text_boot[name], 97.5)} for name in ["rmse", "mape"]}).T
-
-text_diff.round(3).rename(index={"rmse": "RMSE (₺)", "mape": "MAPE (puan)"},
-                          columns={"difference": "fark (açıklamalı − temel)", "low": "%95 alt", "high": "%95 üst"})
-
-# %% [markdown]
-# **Ne görüyoruz.** Açıklama eklenince üç ölçü de biraz iyileşiyor ve MAPE beş katın beşinde düşüyor. MAPE'deki farkın
-# aralığı sıfırı dışlıyor: kazanç ilanların örneklenmesinden gelen oynamayı aşıyor. RMSE'deki farkın aralığı sıfırı
-# içeriyor; RMSE birkaç büyük ₺ hatasına duyarlı ve aralığı geniş. Kazanç küçük: temel koşumun açıklayamadığı log
-# varyansın küçük bir kısmı. Açıklamalı koşumda erken durdurma çoğu katta daha geç duruyor.
-#
-# **Ne gösterebilir, ne gösteremez.**
-#
-# - Ölçülen fark açıklamanın taşıdığı her şeyi birlikte içeriyor; neyin katkı yaptığı ayrılmadı. Açıklamada kelime ya
-#   da kalıp aranmadı.
-# - Aynı araç başka bir ilan numarasıyla ve aynı açıklamayla yeniden yayımlanmışsa (1. defter, 1.5) ikizlerden biri
-#   eğitimde, öteki doğrulamada olabilir; açıklamalı koşum o ilanı ikizinin metninden tanıyabilir. Kazancın bir kısmı
-#   buradan gelebilir; bu defterde ölçülmedi.
-# - Tek koşum, tek tohum. Aralık ilanların örneklenmesini sayar; tahmin modelini başka bir tohumla ya da başka
-#   katlarla yeniden kurmanın oynamasını saymaz. Kat farkları küçük ama hep aynı yönde.
-#
-# Servis edilen tahmin modeli açıklama almıyor; bu bölüm yalnız dışarıda kalanın ne kadar olduğunu ölçüyor.
-
-# %% [markdown]
 # ## Özet
 #
 # - **Artıklar (1):** hataların çoğu küçük; yüzde hata ucuz araçta büyük, ₺ hata pahalı araçta. Tahminler fiyat
 #   düzeyine göre ortalamada bir yöne kaymıyor. %20 tanımı iki yönde eşit değil; iki yönü aynı oranla sayınca eksik ve
 #   fazla tahmin aşağı yukarı eşit.
 # - **Büyük hatalar (2):** emsalsiz ve az emsalli ilanlarda, yaşlı araçlarda ve F/S segmentinde sık; bu kırılımlar
-#   birbirinden ayrılmadı. En büyük ₺ hatalarının eksik tahminde toplanması ₺ ölçeğinin sonucu. Motor değeri tutarsız
-#   az sayıda ilan büyük hatanın açıklanabilir bir kaynağı.
+#   birbirinden ayrılmadı. En büyük ₺ hatalarının eksik tahminde toplanması ₺ ölçeğinin sonucu.
 # - **%90 aralık (3):** tek pay genelde tutuyor ama gruplarda tutmuyor: yeni araçta geniş, yaşlı, ucuz ve emsalsiz
-#   araçta dar; gruplardaki sapmalar rastlantıdan büyük. Ölçek modeli payı araca göre ayarlıyor; gördüğü eksenlerin
-#   her grubunda hedefe yakın. Görmediği eksenlerde tek payın büyük açıklarını daraltıyor ama kapatmıyor, birkaç küçük
-#   grupta kendisi altta. Aralığı çoğu ilanda daha dar ve aralık skoru daha iyi.
+#   araçta dar. Ölçek modeli payı araca göre ayarlıyor; gördüğü eksenlerin her grubunda hedefe yakın. Görmediği
+#   eksenlerde tek payın büyük açıklarını daraltıyor ama kapatmıyor. Aralığı çoğu ilanda daha dar ve aralık skoru
+#   daha iyi.
 # - **İsabet olasılığı (4):** "fiyat tahminin ±%10 yakınında" olasılığı kat dışında kalibre ve araçları ayırıyor.
 # - **Servis edilen aralık (5):** aynı tarif, s ve emsal bütün ilanlardan; emsal bulunamazsa pay genişliyor.
 # - **İleri test (6):** sonradan gelen ilanlarda hata biraz büyüyor; farkın bir kısmı o ilanların kendisinden, daha
 #   büyük kısmı ileri kurulumdan. Aralık %90'ın birkaç puan altında, isabet olasılığı birkaç puan iyimser; ölçek modeli
 #   emsalsiz ilanlarda yine hedefe yakın.
-# - **Serbest metin (7):** açıklama tahmin modeline verilince hata biraz düşüyor; MAPE'deki kazanç küçük ama
-#   örnekleme oynamasını aşıyor, RMSE'deki aşmıyor. Servis edilen tahmin modelinde yok.
 #
 # **Bu sayılar nasıl okunmalı.** %90 yaklaşık tutar ve yalnız aynı dönemin ilanları için: sonradan gelen ilanlarda
-# birkaç puan düşük (6). Ölçek modelinin yöntemi, ayarları, monotonluk kısıtı, alt sınırı ve ±%10 toleransı sonuçlar
-# görüldükten sonra kondu; hiçbirinde arama yapılmadı, ama elde bağımsız bir test de kalmadı. Fiyat seviyesi kayarsa dar
-# aralıklar kapsamayı ilk kaybeder (3.6). Tahmin modeli zamanı görmez; bu bir sınırlama, bu defterde analiz edilmiyor.
-# Kapsama ve isabet ilan fiyatı içindir, satış fiyatı için değil.
+# birkaç puan düşük (6) ve fiyat seviyesi yükselirse en dar aralıklar kapsamayı ilk kaybeder. Ölçek modelinin yöntemi,
+# ayarları, monotonluk kısıtı, alt sınırı ve ±%10 toleransı sonuçlar görüldükten sonra kondu; hiçbirinde arama
+# yapılmadı, ama elde bağımsız bir test de kalmadı. Tahmin modeli zamanı görmez; kapsama ve isabet ilan fiyatı
+# içindir, satış fiyatı için değil. *(Not: Satıcının ilan açıklamasının TF-IDF + SVD kolu `clean-notebooks` dalında
+# ayrıca ölçüldü; kat dışı MAPE'yi 0,077 puan düşürüp RMSE farkı sıfırı içerdiği için servis edilen modele
+# eklenmedi.)*
 
 # %% [markdown]
 # ## Başlık sayıları
@@ -1246,9 +1018,6 @@ rows = [
     ("top100_under_n", int(ranking["under"]), "en büyük 100 ₺ hatasında eksik tahmin", "2.4"),
     ("top100_under_symmetric_mean", float(round(symmetric.mean(), 1)),
      "simetrik log hatayla beklenen eksik tahmin", "2.4"),
-    ("spec_flagged_n", int(spec_table["flagged"]), "motor kuralının işaretlediği ilan", "2.5"),
-    ("spec_flagged_abs_resid_median_pct", float(round(spec_table["flagged_median"], 2)),
-     "işaretlilerde |artık| medyanı (%)", "2.5"),
     ("scale_k", float(round(k_all, 4)), "ölçek modelinin k'sı", "3.2"),
     ("single_coverage_pct", float(round(arms.loc["single", "coverage"], 2)), "tek pay: kapsama (%)", "3.3"),
     ("scale_coverage_pct", float(round(arms.loc["scale", "coverage"], 2)), "ölçek: kapsama (%)", "3.3"),
@@ -1263,16 +1032,6 @@ rows = [
      "tek pay: girdi eksenlerinde 5 puan sapan grup", "3.4"),
     ("scale_input_groups_off_5", int(axis_summary.loc["scale", "input_off_5"]),
      "ölçek: girdi eksenlerinde 5 puan sapan grup", "3.4"),
-    ("single_input_groups_outside", int(axis_summary.loc["single", "input_outside"]),
-     "tek pay: girdi eksenlerinde aralığı hedefi dışlayan grup", "3.4"),
-    ("scale_input_groups_outside", int(axis_summary.loc["scale", "input_outside"]),
-     "ölçek: girdi eksenlerinde aralığı hedefi dışlayan grup", "3.4"),
-    ("single_unseen_groups_below", int(axis_summary.loc["single", "unseen_below_3_interval"]),
-     "tek pay: görülmeyen eksenlerde 3 puan altta ve aralığı da altta olan grup", "3.4"),
-    ("scale_unseen_groups_below", int(axis_summary.loc["scale", "unseen_below_3_interval"]),
-     "ölçek: görülmeyen eksenlerde 3 puan altta ve aralığı da altta olan grup", "3.4"),
-    ("narrow_fifth_scale_coverage_at_5pct_pct", float(round(shifted.loc[5, "narrow_scale"], 2)),
-     "fiyatlar %5 yüksek olsaydı: en dar beşte birde ölçek kapsaması (%)", "3.6"),
     ("hit_mean_predicted_pct", float(round(reliability["mean_predicted"], 1)), "isabet: ortalama öngörülen (%)", "4"),
     ("hit_mean_observed_pct", float(round(reliability["mean_observed"], 1)), "isabet: gerçekleşen (%)", "4"),
     ("hit_brier_skill_pct", float(round(reliability["skill_pct"], 1)), "isabet: Brier iyileşmesi (%)", "4"),
@@ -1295,14 +1054,6 @@ rows = [
      "ileri test: isabet, ortalama öngörülen (%)", "6.3"),
     ("forward_hit_mean_observed_pct", float(round(forward_reliability["mean_observed"], 1)),
      "ileri test: isabet, gerçekleşen (%)", "6.3"),
-    ("text_r2_log", float(round(text_table.loc["text", "r2_log"], 4)), "açıklamalı koşum: R² (log fiyat)", "7"),
-    ("text_mape", float(round(text_table.loc["text", "mape"], 2)), "açıklamalı koşum: MAPE (%)", "7"),
-    ("text_mape_difference", float(round(text_diff.loc["mape", "difference"], 3)),
-     "açıklamalı eksi temel koşum: MAPE (puan)", "7"),
-    ("text_mape_difference_low", float(round(text_diff.loc["mape", "low"], 3)),
-     "açıklamalı eksi temel koşum: MAPE farkının %95 alt sınırı", "7"),
-    ("text_mape_difference_high", float(round(text_diff.loc["mape", "high"], 3)),
-     "açıklamalı eksi temel koşum: MAPE farkının %95 üst sınırı", "7"),
 ]
 headline = {key: value for key, value, _, _ in rows}
 

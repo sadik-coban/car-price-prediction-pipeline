@@ -378,58 +378,6 @@ listings["kb_fuel"].value_counts().rename_axis("yakıt").rename("ilan").to_frame
 # - **Gövde ve yakıt.** Yalnız otomobil kategorisi toplandı: veride yalnız birkaç SUV var. Yakıt filtresi elektrikliyi
 #   dışarıda bırakıyor: yakıt tablosunda elektrikli yok. Filtredeki "LPG" veride "LPG & Benzin" olarak görünüyor.
 #
-# ### 1.5 İçerik tekrarı: `ad_id`'nin göremediği aynı araç
-#
-# Satıcı aynı aracı ilanı kaldırıp yeni bir numarayla yeniden yayımlayabilir. Bu iki ilanın `ad_id`'si farklıdır;
-# `ad_id` başına tekilleştirme onları ayrı ilan sayar. Çapraz doğrulama birini eğitime, ötekini teste koyarsa sızıntı
-# olur. Bunu kesin bilemeyiz, ama bütün ayırt edici kolonları aynı olan ilanları sayabiliriz. Üç tanım:
-#
-# - **katı:** fiyat, km, model yılı, marka, seri, araç modeli, yakıt, ağır hasar, boyalı ve değişen parça sayısı
-#   (veritabanındaki `count_painted`, `count_changed`), güç ve hacmin üst sınırı.
-# - **gevşek:** yalnız fiyat, km, model yılı ve araç modeli.
-# - **fiyat hariç katı:** katı tanımdan fiyat çıkarılmış. Yeni fiyatla yeniden yayımlanan ilan yalnız burada görünür.
-#
-# Ölçü "fazla satır": aynı değerleri taşıyan her grupta ilk ilandan sonraki ilanlar. pandas'ın `duplicated` metodu
-# tam bunu işaretler: verilen kolonlardaki değerleri daha önce görülmüş her satır. Boş değerler birbirine eşit sayılır.
-
-# %%
-STRICT_KEY = ["price", "gb_mileage", "gb_year", "brand", "series", "model", "kb_fuel",
-              "is_heavy_damaged", "count_painted", "count_changed", "power_hp_up", "engine_cc_up"]
-LOOSE_KEY = ["price", "gb_mileage", "gb_year", "model"]
-NO_PRICE_KEY = [column for column in STRICT_KEY if column != "price"]
-
-duplicate_table = pd.DataFrame({"extra_rows": [listings.duplicated(subset=key).sum()
-                                               for key in (STRICT_KEY, LOOSE_KEY, NO_PRICE_KEY)]},
-                               index=["strict", "loose", "no_price"])
-duplicate_table["pct"] = (100 * duplicate_table["extra_rows"] / n_listings).round(2)
-
-duplicate_table.rename(index={"strict": "katı", "loose": "gevşek", "no_price": "fiyat hariç katı"},
-                       columns={"extra_rows": "fazla satır", "pct": "ilanlara oranı (%)"}).rename_axis("tanım")
-
-# %% [markdown]
-# Fiyat hariç tanımda bir sorun var: kilometre çoğunlukla yuvarlak yazılıyor (180.000 gibi), bu yüzden aynı araç
-# modelinin iki farklı aracı km'de kolayca çakışabilir. Kilometresi yuvarlak olmayan ilanlarda böyle bir tesadüf çok
-# daha zor; aynı sayım orada da yapılıyor.
-
-# %%
-round_km = listings["gb_mileage"] % 1000 == 0
-no_price_non_round_extra = listings[~round_km].duplicated(subset=NO_PRICE_KEY).sum()
-
-print(f"Kilometresi 1000'in katı olan ilan: %{100 * round_km.mean():.1f}")
-print("Yuvarlak olmayan km'de fiyat hariç katı fazla satır:", no_price_non_round_extra)
-
-# %% [markdown]
-# **Ne görüyoruz.** Katı ve gevşek tanım çok az tekrar buluyor. Bunların bir kısmı gerçek tekrar ilan, bir kısmı
-# yaygın araç modellerinde tesadüfi çakışma. İlk iki tanım fiyat eşitliği istediği için fiyatı değiştirilip yeniden
-# yayımlanan ilanı göremez; fiyat hariç tanım çok daha fazla tekrar buluyor. İlanların büyük çoğunluğunda kilometre
-# yuvarlak, bu yüzden bu sayının bir kısmı tesadüfi çakışma olabilir. Tesadüfün zor
-# olduğu yuvarlak olmayan km'de de fazla satır kalıyor: aynı aracın yeniden yayımlanması gerçek bir olgu. Ama fiyat
-# hariç sayının ne kadarının fiyatı değiştirilmiş yeniden ilan, ne kadarının tesadüf olduğu veriden ayrılamıyor.
-#
-# Çapraz doğrulamada katlar arasına sızabilecek pay bu tanımlara göre katı ile fiyat hariç tanımın oranları
-# arasında. Kilometresi de değiştirilmiş bir yeniden ilanı hiçbir tanım göremez. Bu tekrarların tahmin modelinin
-# başarısına etkisi ölçülmedi.
-
 # %% [markdown]
 # ## 2. Motor kuralı: aralıktan tek sayıya
 #
@@ -616,124 +564,14 @@ pd.Series({"heavy_damage": coded_pct["is_heavy_damaged"], "kb_heavy_damage": cod
 # **Ne görüyoruz.** Ağır hasar kaydı ilanların çoğunda belirtilmemiş; parça bayrakları her parçada ilanların küçük
 # bir kısmında. İlk sahip bilgisi ve hasar sayaçları neredeyse hiç boş değil.
 #
-# ### 4.2 Boş kolonlar
+# ### 4.2 Her ham kolon nereye gitti
 #
-# Geri kalan kolonlarda boş payı. %2'den fazla boş olan kolonlar, en boştan aza:
-
-# %%
-missing_pct = 100 * raw_listings.drop(columns=coded).isna().mean()
-missing_list = missing_pct[missing_pct > 2].round(1).sort_values(ascending=False, kind="stable")
-print(len(missing_list), "kolon %2'den fazla boş")
-
-missing_list.rename_axis("kolon").rename("boş (%)").to_frame()
-
-# %% [markdown]
-# ### 4.3 Birlikte boş kalan bloklar
+# Geri kalan ham kolonlardaki boşluk rastgele değil: teknik özellik kolonları katalog eşleşmesinin tutmadığı
+# ilanlarda **birlikte boş bloklar** hâlinde geliyor (%98,8 ve üstü birlikte boş). Ayrıca sayfadaki bilgi
+# kısa bilgi (`kb_`) ve genel bakış (`gb_`) sekmelerinde **ikiz kolonlar** olarak tekrar edebiliyor; genel kasa tipi
+# için `kb_body_type` tutulup koltuk sayısıyla bölünmüş `gb_body_type` dahil ikizler atılıyor.
 #
-# Listede aynı boş payını taşıyan çok sayıda kolon var. Bunlar aynı ilanlarda mı boş? `missing.comissing_blocks`
-# %20'den fazla boş kolonları bloklara ayırır. İki kolonun uzaklığı 1 eksi **birlikte eksik payı**: ikisinin birden
-# boş olduğu ilanların, en az birinin boş olduğu ilanlara oranı. Ortalama bağlantılı hiyerarşik kümeleme 0.02
-# uzaklıkta kesilir, yani bir bloktaki kolonlar ortalamada en az %98 birlikte boş. Aşağıdaki tablo her bloğun kolon
-# sayısını, kolonlarının ortalama boş payını ve bloğun bütün kolonları için birlikte eksik payını
-# (`missing.co_missing_share`) gösteriyor.
-
-# %%
-BLOCK_RATE, BLOCK_DIST = 20, 0.02
-block_candidates = list(missing_pct[missing_pct > BLOCK_RATE].index)
-blocks = missing.comissing_blocks(raw_listings, block_candidates, BLOCK_DIST)
-
-block_table = pd.DataFrame({
-    "n_columns": [len(block) for block in blocks],
-    "mean_missing_pct": [round(missing_pct[block].mean(), 1) for block in blocks],
-    "co_missing_pct": [round(100 * missing.co_missing_share(raw_listings, block), 1) for block in blocks],
-    "columns": [", ".join(block) for block in blocks]}, index=range(1, len(blocks) + 1))
-
-block_table.rename_axis("blok").rename(columns={"n_columns": "kolon", "mean_missing_pct": "ortalama boş (%)",
-                                                "co_missing_pct": "birlikte boş (%)", "columns": "kolonlar"})
-
-# %%
-block_of = {column: i for i, block in enumerate(blocks) for column in block}
-colors = [f"C{block_of[c]}" if c in block_of else "lightgrey" for c in missing_list.index]
-
-fig, ax = plt.subplots(figsize=(7, 7))
-ax.barh(missing_list.index[::-1], missing_list.values[::-1], color=colors[::-1])
-ax.set_xlabel("boş (%)")
-ax.set_title("%2'den fazla boş ham kolonlar\nrenk = birlikte boş blok, gri = blok dışı", fontsize=10)
-ax.tick_params(axis="y", labelsize=8)
-fig.tight_layout()
-plt.show()
-
-# %% [markdown]
-# **Ne görüyoruz.** Boş kolonların çoğu birkaç blokta toplanıyor ve bir bloğun kolonları neredeyse her zaman birlikte
-# boş. Bunlar rastgele eksik veri değil, katalog eşleşmesinin tutmadığı ilanlar: eşleşme tutmayınca bütün teknik
-# özellik listesi birden boşalır. Aynı araç modeli, model yılı ve motordaki ilanlar neredeyse hep birlikte dolu ya da
-# birlikte boş; boşluk seyrek görülen varyantlarda daha sık, ama en yaygın araç modellerinde de var
-# (`tests/lib/test_real_data_cleaning_sentences.py` sınıyor; bu defterde tablosu yok). Boşluk sistematik olduğu için
-# güvenilir bir doldurma yok; bu kolonlar atıldı. Blok dışındaki boş kolonlar başka sebeplerle boş; her biri aşağıda
-# kendi sınıfında atılıyor.
-#
-# ### 4.4 kb/gb ikizleri
-#
-# İlan sayfasında aynı bilgi iki bölümde yer alabiliyor: `kb_` kısa bilgi, `gb_` genel bakış. Önce tahmin modelinin
-# öznitelikleri hangi ham kolonlardan geliyor, onu topluyoruz. Hasar dışındakilerin çoğu doğrudan bir ham kolon.
-# Türetilenlerin kaynağı: yaş `gb_year` ve `search_date`, güç iki sınır, hacim üst sınır, segment seri ve araç modeli;
-# hasar öznitelikleri 39 parça bayrağından.
-
-# %%
-FEATURE_SOURCES = {"vehicle_age": ["gb_year", "search_date"], "power_hp_val": ["power_hp_low", "power_hp_up"],
-                   "engine_cc_val": ["engine_cc_up"], "segment": ["series", "model"]}
-DAMAGE_FEATURES = ("roof_state", "hood_state", "trunk_state", "door_", "fender_", "bumper_")
-flag_columns = [column for column in raw_listings.columns if column.endswith(("_degisen", "_boyali", "_lokal"))]
-
-used = set()
-for feature in data.FEATURES:
-    used.update(flag_columns if feature.startswith(DAMAGE_FEATURES) else FEATURE_SOURCES.get(feature, [feature]))
-print(len(used), "ham kolon tahmin modeline giriyor; bunların", len(flag_columns), "tanesi parça bayrağı")
-
-# %% [markdown]
-# `missing.twin_table` her ikiz çift için iki tarafın boş paylarını, farklı değer sayılarını ve iki tarafın aynı
-# olduğu ilanların payını (ikisi de boşsa aynı) hesaplar; ağır hasar kaydının da bir ikizi var (`kb_is_heavy_damaged`
-# ile `is_heavy_damaged`). Tahmin modeli bir tarafı kullanıyorsa öteki atılır. Hiçbir tarafı kullanmıyorsa `gb_`
-# tarafı ikiz olarak atılır; `kb_` tarafı aşağıda kendi sınıfına bakılmak üzere kalır. Atılan tarafın gerekçesi: iki
-# taraf birebir aynı (en az %99.9), atılan taraf %40'tan fazla boş ya da elle verilmiş bir gerekçe. Gerekçesi olmayan
-# atılmış bir taraf kalırsa fonksiyon durur.
-#
-# Elle verilen tek gerekçe kasa tipinde: `kb_body_type` daha genel olduğu için seçildi; `gb_body_type` aynı bilgiyi
-# koltuk sayısıyla birleştiriyor. Kasa tipi iki tarafta da boş olan araç modellerinin bazılarında tek bilinen kasa tipi,
-# bazılarında birden çok kasa tipi görülüyor, bazılarında ise hiç kasa tipi yok; bu yüzden kasa tipi araç modeli adından
-# çıkarılmıyor ve boş ilanlar `missing` kategorisinde kalıyor.
-
-# %%
-TWIN_BY_HAND = {"gb_body_type": "kb daha genel: gb kasa tipini koltuk sayısıyla birleştiriyor"}
-twins = missing.twin_table(raw_listings, used, TWIN_BY_HAND)
-
-reasons = []
-for _, twin in twins.iterrows():
-    if twin["reason"] == "by_hand":
-        reasons.append(TWIN_BY_HAND[twin["dropped"]])
-    elif twin["reason"] == "identical":
-        reasons.append("öteki tarafla birebir aynı")
-    else:
-        reasons.append(f"%{twin['dropped_missing_pct']:.0f} boş")
-
-# %%
-twin_view = twins.assign(kept=twins["kept"].fillna("hiçbiri"), reason=reasons).drop(columns="dropped_missing_pct")
-
-twin_view.round(1).rename(columns={
-    "kb": "kısa bilgi", "gb": "genel bakış", "kb_missing_pct": "kb boş (%)", "gb_missing_pct": "gb boş (%)",
-    "kb_unique": "kb farklı değer", "gb_unique": "gb farklı değer", "same_pct": "aynı (%)",
-    "kept": "tutulan", "dropped": "atılan", "reason": "gerekçe"})
-
-# %% [markdown]
-# **Ne görüyoruz.** Çiftlerin çoğunda iki sekme birebir aynı. Çekişte genel bakış tarafı çoğunlukla boş, kısa bilgi
-# tarafı neredeyse dolu. Kasa tipinde iki taraf her ilanda aynı değil: kısa bilgi tarafı az sayıda genel kategori,
-# genel bakış tarafı koltuk sayısıyla bölünmüş çok daha fazla değer taşıyor. Renk, araç durumu, takas ve satıcı türü
-# çiftlerinde hiçbir taraf tahmin modelinde değil.
-#
-# ### 4.5 Her ham kolon nereye gitti
-#
-# Her ham kolon (veritabanının `id` kolonu dışında) aşağıdaki sınıflardan tam birine atanır. Sıra önceliktir: bir kolon
-# birden çok koşula uyuyorsa ilk uyduğu sınıfa girer.
+# Her ham kolon (`id` dışında) aşağıdaki sınıflardan tam birine atanır (sıra önceliktir):
 #
 # | sınıf | koşul |
 # |---|---|
@@ -744,15 +582,30 @@ twin_view.round(1).rename(columns={
 # | kb/gb ikizi | ikiz çiftin atılan tarafı |
 # | yarı sabit | en sık değer ilanların en az %99'unda |
 # | çoğu boş | %40'tan fazla boş |
-# | birlikte boş blok | 4.3'teki bloklardan birinde |
-# | kurala uymuyor, eklenmedi | hiçbirine uymayan; tahmin modeline eklenmeleri 3. defterde sınandı (4.2) |
-#
-# `kb_paint_change_summary` sayfanın kendi "Boya-değişen" satırı ("2 değişen, 3 boyalı" gibi): tahmin modelinin zaten
-# kullandığı parça bayraklarının kaba özeti, bu yüzden hasar sayaçları gibi türetilmiş tekrar sayılıyor.
-#
-# Tabloda parça bayrakları tek tek yazılmıyor, sayıları yazılıyor: her parçanın üç bayrağı var ve hepsi aynı sınıfta.
+# | birlikte boş blok | birlikte boş kalan teknik özellik bloklarından birinde |
+# | kurala uymuyor, eklenmedi | hiçbirine uymayan dört kolon (`kb_color`, `kb_seller_type`, `kb_trade_available`, `gb_warranty_status`) |
 
 # %%
+BLOCK_RATE, BLOCK_DIST = 20, 0.02
+missing_pct = 100 * raw_listings.drop(columns=coded).isna().mean()
+blocks = missing.comissing_blocks(raw_listings, list(missing_pct[missing_pct > BLOCK_RATE].index), BLOCK_DIST)
+block_of = {column: i for i, block in enumerate(blocks) for column in block}
+min_co_missing = min(100 * missing.co_missing_share(raw_listings, block) for block in blocks)
+
+FEATURE_SOURCES = {"vehicle_age": ["gb_year", "search_date"], "power_hp_val": ["power_hp_low", "power_hp_up"],
+                   "engine_cc_val": ["engine_cc_up"], "segment": ["series", "model"]}
+DAMAGE_FEATURES = ("roof_state", "hood_state", "trunk_state", "door_", "fender_", "bumper_")
+flag_columns = [column for column in raw_listings.columns if column.endswith(("_degisen", "_boyali", "_lokal"))]
+
+used = set()
+for feature in data.FEATURES:
+    used.update(flag_columns if feature.startswith(DAMAGE_FEATURES) else FEATURE_SOURCES.get(feature, [feature]))
+
+TWIN_BY_HAND = {"gb_body_type": "kb daha genel: gb kasa tipini koltuk sayısıyla birleştiriyor"}
+twins = missing.twin_table(raw_listings, used, TWIN_BY_HAND)
+print(f"Birlikte boş blok: {len(blocks)} (en düşük birlikte boş %{min_co_missing:.1f}) | "
+      f"kb/gb ikizi: {len(twins)} | modeldeki ham kolon: {len(used)}")
+
 IDENTITY = ["ad_id", "url", "listing_date", "ad_title", "location", "scraped_at", "description_text", "eids_model"]
 DERIVED = ["engine_cc_low", "engine_cc_val", "engine_cc_is_range", "power_hp_val", "power_hp_is_range",
            "count_changed", "count_painted", "count_local_painted", "kb_paint_change_summary"]
@@ -763,7 +616,6 @@ props["missing_pct"] = 100 * raw_listings[raw_columns].isna().mean()
 props["top_value_pct"] = [round(100 * raw_listings[c].value_counts(dropna=False, normalize=True).iloc[0], 1)
                           for c in raw_columns]
 
-# %%
 CLASSES = {"model": "tahmin modelinde", "target": "hedef", "identity": "kimlik / metin / zaman",
            "derived": "türetilmiş tekrar", "twin": "kb/gb ikizi", "quasi_constant": "yarı sabit",
            "mostly_missing": "çoğu boş", "block": "birlikte boş blok", "not_added": "kurala uymuyor, eklenmedi"}
@@ -781,22 +633,21 @@ shown["model"] = [column for column in columns_of["model"] if column not in flag
 
 class_table = pd.DataFrame({"n": [len(columns_of[k]) for k in CLASSES],
                             "columns": [", ".join(shown[k]) for k in CLASSES]}, index=list(CLASSES))
-class_table.rename(index=CLASSES, columns={"n": "kolon", "columns": "kolonlar"}).rename_axis("sınıf")
-
-# %%
 n_in_model = class_table.loc["model", "n"]
 n_dropped = len(raw_columns) - n_in_model - class_table.loc["target", "n"]
 print(f"{len(raw_columns)} ham kolon: {n_in_model} tahmin modelinde ({len(flag_columns)} tanesi parça bayrağı), "
       f"{class_table.loc['target', 'n']} hedef, {n_dropped} atıldı")
 
+class_table.rename(index=CLASSES, columns={"n": "kolon", "columns": "kolonlar"}).rename_axis("sınıf")
+
 # %% [markdown]
 # **Ne görüyoruz.** Ham kolonların yaklaşık yarısı tahmin modeline giriyor; bunların çoğu parça bayrağı. Atılanların
 # en büyük grubu birlikte boş bloklar; onları ikizler, türetilmiş tekrarlar ve kimlik / metin kolonları izliyor.
-# Hiçbir kurala uymayan birkaç kolon kalıyor: renk, satıcı tipi, takas ve garanti. Öznitelik listesi kurulurken
-# denenmemişlerdi; tahmin modeline eklenmeleri 3. defterde (4.2) sınandı. Satıcı tipi, takas ve garanti eklendiğinde
-# kat dışı hata ölçülebilir biçimde değişmiyor. Renk küçük ama ölçülebilir bir katkı veriyor; bilerek eklenmedi.
+# Kurala uymayan dört kolon (`kb_color`, `kb_seller_type`, `kb_trade_available`, `gb_warranty_status`) `clean-notebooks`
+# kaydında tek tek sınandı: satıcı tipi, takas ve garanti hatayı ölçülebilir biçimde değiştirmiyor, renk çok küçük
+# bir katkı veriyor; bilerek dışarıda bırakıldılar.
 #
-# ### 4.6 Öznitelikler ne kadar boş
+# ### 4.3 Öznitelikler ne kadar boş
 #
 # Atılan kolonların aksine tahmin modelinin öznitelikleri neredeyse dolu. Türetmeden sonra her özniteliğin boş payı:
 # sayısal öznitelikte boş değer, metin ve kategorik öznitelikte `"missing"` kategorisi. Sayısal özniteliklerde
@@ -823,13 +674,13 @@ feature_missing[feature_missing.index.isin(has_missing)].rename_axis("öznitelik
 #
 # 1. **Plaka:** yalnız TR plakalı satırlar alındı. Mavi plakalı ve plaka bilgisi boş ilanlar tümden dışarıda (1.3).
 # 2. **Tekilleştirme:** `ad_id` başına en son tarama satırı (1.1). Fiyat geçmişi tahmin modeline girmiyor (1.2).
-#    Aynı aracın yeni numarayla yeniden yayımlanması ölçüldü ama ayıklanmadı (1.5).
+#    Farklı `ad_id` ile yeniden yayımlanan aynı araçlar ayıklanmadı (`clean-notebooks` teknik kaydında ölçüldü).
 # 3. **"Belirtilmemiş" = yok:** belirtilmemiş parça orijinal, belirtilmemiş ağır hasar kaydı ağır hasarsız sayıldı
 #    (3 ve 4.1).
 # 4. **Motor aralığı → tek sayı:** hacim aralığın üst sınırı, güç alt ve üst sınırın ortalaması (2).
 # 5. **Hasar:** 39 parça bayrağı 3 durum ve 9 sayı özniteliğine indirildi (Kurulum ve veri).
-# 6. **Eksik değer:** sayısal özniteliklerde doldurma yok; kategorik boşluk ayrı bir `missing` kategorisi (4.6).
-#    Birlikte boş bloklar, çoğu boş kolonlar, ikizler, kimlik ve türetilmiş kolonlar atıldı (4).
+# 6. **Eksik değer:** sayısal özniteliklerde doldurma yok; kategorik boşluk ayrı bir `missing` kategorisi (4.3).
+#    Birlikte boş bloklar, çoğu boş kolonlar, ikizler, kimlik ve türetilmiş kolonlar atıldı (4.2).
 # 7. **Aykırı değer atılmadı:** fiyat, kilometre ve yaş kırpılmadı.
 #
 # Sonraki defterler `listings` tablosunun bu hâliyle çalışır.
@@ -856,8 +707,6 @@ rows = [
     ("plate_dropped_listings", int(dropped.sum()), "plakası yüzünden dışarıda kalan ilan", "1.3"),
     ("price_at_cap", int(footprint["at_cap"]), "fiyatı tam tavanda olan ilan", "1.4"),
     ("max_age", int(footprint["max_age"]), "olabilecek en büyük yaş", "1.4"),
-    ("strict_duplicate_pct", float(duplicate_table.loc["strict", "pct"]), "katı tanımla içerik tekrarı (%)", "1.5"),
-    ("no_price_duplicate_pct", float(duplicate_table.loc["no_price", "pct"]), "fiyat hariç içerik tekrarı (%)", "1.5"),
     ("cc_ranged_listings", int(split_counts.loc["engine_cc", "is_range"]), "hacmi aralıklı ilan", "2.1"),
     ("hp_ranged_listings", int(split_counts.loc["power_hp", "is_range"]), "gücü aralıklı ilan", "2.1"),
     ("cc_gap_lower", float(gaps.loc["engine_cc", "lower"]), "hacim: alt sınırın medyan uzaklığı (cc)", "2.2"),
@@ -875,15 +724,11 @@ rows = [
      "en az bir parçası belirtilmemiş ilan", "3"),
     ("all_unspecified", int(n_all_unspecified), "13 parçası da belirtilmemiş ilan", "3"),
     ("heavy_damage_unspecified_pct", float(coded_pct["is_heavy_damaged"]), "ağır hasar kaydı belirtilmemiş (%)", "4.1"),
-    ("missing_columns_over_2pct", len(missing_list), "%2'den fazla boş ham kolon", "4.2"),
-    ("comissing_blocks", len(blocks), "birlikte boş blok", "4.3"),
-    ("min_block_co_missing_pct", float(block_table["co_missing_pct"].min()),
-     "en düşük blok birlikte boş payı (%)", "4.3"),
-    ("raw_columns", len(raw_columns), "ham kolon", "4.5"),
-    ("raw_columns_in_model", int(n_in_model), "tahmin modeline giren ham kolon", "4.5"),
-    ("raw_columns_dropped", int(n_dropped), "atılan ham kolon", "4.5"),
+    ("raw_columns", len(raw_columns), "ham kolon", "4.2"),
+    ("raw_columns_in_model", int(n_in_model), "tahmin modeline giren ham kolon", "4.2"),
+    ("raw_columns_dropped", int(n_dropped), "atılan ham kolon", "4.2"),
     ("raw_columns_not_added", int(class_table.loc["not_added", "n"]),
-     "hiçbir kurala uymayan, tahmin modeline eklenmeyen ham kolon", "4.5"),
+     "hiçbir kurala uymayan, tahmin modeline eklenmeyen ham kolon", "4.2"),
 ]
 headline = {key: value for key, value, _, _ in rows}
 

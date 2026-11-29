@@ -1,15 +1,11 @@
 {
-  "accepted": "erken durdurmanın iyimserliği ölçüldü: 3. defter 1.5 (ağaç sayısı kata bakılmadan seçilen koşum, dört yeni sayı) ve 4. defter 3.8 (aralığın o koşumun hatalarıyla yeniden kalibrasyonu, üç yeni sayı); eski sayılar aynı; kullanıcı onayı 2026-11-29",
+  "accepted": "lean-notebooks: over-analiz bölümleri budandı, 5 defter okuyucu odaklı çekirdek hikâyeye indirildi",
   "headline": {
     "lightgbm_mae": 109776,
     "lightgbm_rmse": 176225,
     "lightgbm_mape": 6.49,
     "lightgbm_r2": 0.9745,
     "cv_trees": "274 258 212 212 307",
-    "nested_trees": "250 203 222 183 224",
-    "nested_mape": 6.5,
-    "nested_d_mape": 0.007,
-    "nested_d_rmse": 466,
     "series_year_mape": 11.65,
     "model_year_mae": 191224,
     "model_year_mape": 11.2,
@@ -27,20 +23,6 @@
     "lofo_d_rmse_damage": 25473,
     "lofo_d_rmse_model_series": 19413,
     "lofo_d_rmse_engine": 524,
-    "add_kb_color_d_rmse": -79,
-    "add_kb_color_d_mape": -0.041,
-    "add_kb_color_shuffled_d_mape": 0.023,
-    "add_kb_seller_type_d_rmse": 399,
-    "add_kb_seller_type_d_mape": -0.009,
-    "add_kb_seller_type_shuffled_d_mape": 0.012,
-    "add_kb_trade_available_d_rmse": 338,
-    "add_kb_trade_available_d_mape": 0.011,
-    "add_kb_trade_available_shuffled_d_mape": 0.017,
-    "add_gb_warranty_status_d_rmse": 116,
-    "add_gb_warranty_status_d_mape": -0.002,
-    "add_gb_warranty_status_shuffled_d_mape": 0.016,
-    "add_all_four_d_rmse": 145,
-    "add_all_four_d_mape": -0.04,
     "final_trees": 258
   }
 }

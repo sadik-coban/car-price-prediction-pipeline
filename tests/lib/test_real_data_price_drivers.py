@@ -10,21 +10,13 @@ dışlıyor / içeriyor" ve "yakın / uzak".
     bagaj kimlik kolonlarıyla neredeyse hiç bağlı değil, araç modeliyle bağlarının önemli bir kısmı taban.
   - 1.2: 0.5'i aşan çiftler yaş-km, güç-hacim ve kapı boyalı-çamurluk boyalı, üçü de artı; kapısı boyalı ilanın
     çamurluğu çoğunlukla boyalı; yaş ve km boyalı ve değişen parça sayılarıyla zayıf ama artı ilişkili.
-  - 2.1: ilanların neredeyse hepsi segmentini seri eşlemesinden alıyor; birden çok segmente yayılan seriler performans
-    aileleri, M Serisi C'de de E'de de; araç modeli adı tablosunun ilanları spor araç.
-  - 2.2: sitenin segmenti ilanların bir kısmında boş; "G" ilanları tek seriden, neredeyse hepsi MPV ve serilerinin
-    segmentini alıyor; ayrılanların yarıdan fazlası G, kalanı sitenin E ya da F'sinden bir alt segmente ya da spor
-    sınıfına; ayrışma ilanların küçük bir kısmında.
-  - 2.3: yalnız performans aileleri birden çok hücrede; B dışında her segmentin en pahalı hücresi bir performans
-    ailesinin; segment içinde seriler arasında belirgin fiyat farkı; performans ailelerinin tek ilanlı hücreleri var
-    ve en pahalı hücrelerin bir kısmı tek ilan.
+  - 2: segment neredeyse tamamen seri eşlemesinden; performans aileleri (M Serisi) birden çok segmente yayılıyor;
+    sitenin "G" segmenti aslında MPV; B dışında her segmentin en pahalı hücresi bir performans ailesinin.
   - 3: fiyat sağa çarpık, pahalı uç uzun; son kova toplama tavanında bitiyor; log fiyat simetriğe yakın, medyanın iki
     yanı birbirine yakın.
-  - 4.1: segment sırası B … E, S, F; kasa tipinde 3 kapılı hatchback en ucuz, coupe en pahalı; kasa tipi verilmemiş
-    grubun medyanı yüksek ve grup birçok araç modelinden; aynı araç modeli adı farklı kasa tiplerinde de görülüyor.
+  - 4.1: segment sırası B … E, S, F; kasa tipinde 3 kapılı hatchback en ucuz, coupe en pahalı; BMW'nin medyanı
+    Audi'ninkinden biraz yüksek, Cliff's delta sıfıra çok yakın.
   - 4.2: medyan fiyat yaşla ve km ile düzenli düşüyor; ortalama çoğu noktada medyanın üstünde.
-  - 4.3: BMW'nin medyanı Audi'ninkinden biraz yüksek, Cliff's delta sıfıra çok yakın.
-  - 4.4: silhouette bütün k'larda düşük, k'lar arasındaki farklar küçük.
   - 5.3: R² merdiveninin sırası; ortak kısım üç parçanın en büyüğü ve kat dışı R²'nin yarısından fazlası; örneklem
     içi ile kat dışı R² arasındaki fark en çok yalnız araç modelinin adında.
   - 5.4: grup içi dönüşüm kuklalarla aynı katsayıları ve R²'yi veriyor; kimlik bileşeninin katsayısı iki sütunun
@@ -33,20 +25,8 @@ dışlıyor / içeriyor" ve "yakın / uzak".
     artı; +100 hp'nin kimliksiz etkisinin yarıdan fazlası segment kontrolünde gidiyor; yaş, boyalı ve değişen parçada
     fark küçük; +1 litre'nin farkı örnekleme hatasının içinde; +100 hp'nin aralığı araç modeli kontrolünde belirgin
     geniş, +1 litre'ninki üç sütunda da geniş ve iki kontrollü sütunda neredeyse aynı.
-  - 5.5: Breusch–Pagan reddediyor; iki adımda farkı anlamlı terimler; ilk adımda en büyük iki fark km ve +100 hp;
-    ikinci adımın anlamlı farkları küçük ve yön değiştirmiyor; seriye göre kümede sıfırı içeren terimler artıyor.
-  - 5.6: ortalanmış VIF'ler 10'un altında; ortalanmamışta yaş ve km terimleri çok yüksek, ortalamak bunu gideriyor ve
-    tahminleri değiştirmiyor; motor VIF'leri ortalamadan etkilenmiyor.
-  - 5.7: her basamak bir düşüş; en dik basamak orta yaşlarda, en yavaşı en yaşlıda ve ikisinin farkı örnekleme
-    hatasından büyük; basamakların bir kısmı ikinci dereceden terimin aralığının dışında.
-  - 5.8: tek boyalı parça doğrusalın söylediğinden fazla, 5 ve fazlası ilk parçanın tekrarından az düşürüyor;
-    sonraki boyalı parçalar ilkinden az; değişen parçada doğrusal değer 2'den 5 ve fazlasına kadar aralıkta, ilk
-    parça bundan fazla düşürüyor.
-  - 5.9: güç araç modellerinin yarısına yakınında değişiyor, araç modeli içindeki yayılımı küçük; motor aralıkları
-    geniş; motor değeri tutarsız az sayıda ilan çıkınca +100 hp belirgin kayıyor, kayma oranın seçimine bağlı değil ve
-    en uçtaki birkaç ilandan; güç ve hacim güçlü bağlı.
-  - 5.10: kimlik sabitken belirtilmemiş ile yok arasındaki fark ağır hasarın yanında çok küçük; "var" iki kodlamada
-    yakın, aralıkları örtüşüyor; kimliksiz belirtilmemiş biraz pahalı, kimlik girince küçülüyor.
+  - 5.5: yaşta her basamak bir düşüş (en dik orta yaşlarda, en yavaş en yaşlıda); ilk boyalı parça doğrusala göre
+    fazla düşürüyor, sonrakiler daha az; değişen parça doğrusala yakın.
   - Özet: maddeleri bölümlerin testlerinde; ek olarak kimlik ve durumun birlikte açıkladığı kısım büyük.
 """
 import itertools
@@ -57,10 +37,8 @@ import pandas as pd
 import patsy
 import pytest
 from scipy import stats
-from statsmodels.stats.diagnostic import het_breuschpagan
-from statsmodels.stats.outliers_influence import variance_inflation_factor
 
-from lib import association, cleaning, data, folds, hedonic, market, spec_rule
+from lib import association, cleaning, data, folds, hedonic, market
 
 SEED, SHUFFLES, HIGH_CORR = 42, 10, 0.5
 BIN, MIN_BODY_N = 250_000, 80
@@ -71,7 +49,6 @@ CONTROLS = "C(segment) + C(brand) + C(kb_fuel) + C(kb_transmission)"
 TERMS = f"{CONDITION} + {ENGINE}"
 TERM_NAMES = ["age", "I(age ** 2)", "km100k", "I(km100k ** 2)", "age:km100k", "heavy_damage", "painted", "changed",
               "hp100", "litre"]
-AGE_KM_TERMS, ENGINE_TERMS = TERM_NAMES[:5], ["hp100", "litre"]
 SIGNED_TERMS = ["age", "km100k", "heavy_damage", "painted", "changed"]     # 5.4: eksi yönde ilişkili terimler
 LADDER = {
     "identity_segment": (CONTROLS, None),
@@ -89,8 +66,6 @@ AGE_STEPS = [(1, 5), (5, 10), (10, 15), (15, 20)]
 STEP_FORMULA = (f"log_price ~ C(age_years) + bs(km_raw, df=6) + heavy_damage + painted + changed + {ENGINE}"
                 f" + {CONTROLS}")
 COUNT_TOP = 5
-DAMAGE_TERM = "C(damage_record, Treatment('no'))"
-DAMAGE_YES, DAMAGE_UNSPECIFIED = f"{DAMAGE_TERM}[T.yes]", f"{DAMAGE_TERM}[T.unspecified]"
 SPORT = "S"                                                       # spor araç segmenti
 ORDER = sorted(set(data.SEGMENT_MAP.values()) - {SPORT})          # B … F, ucuzdan pahalıya beklenen sıra
 PERFORMANCE = set(data.PERF_BASE)                                 # performans aileleri
@@ -383,46 +358,6 @@ def test_effects_with_identity_held_fixed(fitted):
 
 
 @pytest.mark.data
-def test_column_differences(fitted):
-    reg_table, fits, coefs = fitted["reg_table"], fitted["fits"], fitted["coefs"]   # 5.5
-    _, bp_p = het_breuschpagan(fits["segment_control"].resid, fits["segment_control"].model.exog)[:2]
-    assert bp_p < 1e-10
-    first = hedonic.difference_test(fits["no_identity"], fits["segment_control"], reg_table["model"], TERM_NAMES)
-    second = hedonic.difference_test(fits["segment_control"], fits["model_control"], reg_table["model"], TERM_NAMES)
-    assert set(first.index[first["significant"]]) == {"km100k", "heavy_damage", "painted", "changed", "hp100"}
-    assert set(first["diff"].abs().sort_values(ascending=False).index[:2]) == {"km100k", "hp100"}
-    moved = list(second.index[second["significant"]])
-    assert set(moved) == {"age", "age:km100k", "heavy_damage", "painted"}
-    segment, model = coefs["segment_control"].loc[moved], coefs["model_control"].loc[moved]
-    assert ((segment["pct"] - model["pct"]).abs() < 1.5).all()           # etki tablosunda küçük
-    assert (np.sign(segment["coef"]) == np.sign(model["coef"])).all()   # yönleri değişmiyor
-    for name in ["segment_control", "model_control"]:
-        formula, absorb = COLUMNS[name]
-        by_series, _ = hedonic.fit_clustered(reg_table, formula, cluster="series", absorb=absorb, tracked=TERM_NAMES)
-        zero = {cluster: set(table.index[table["contains_zero"]]) for cluster, table in
-                [("model", coefs[name]), ("series", hedonic.coefficient_table(by_series, TERM_NAMES))]}
-        assert zero["model"] < zero["series"], name                       # seriye göre kümede artıyor
-
-
-@pytest.mark.data
-def test_centring_removes_the_age_mileage_link(fitted):
-    reg_table = fitted["reg_table"]                                       # 5.6
-    rhs = f"{TERMS} + {CONTROLS}"
-    uncentred = reg_table.assign(age=reg_table["vehicle_age"], km100k=reg_table["gb_mileage"] / 1e5)
-    designs = {"centred": patsy.dmatrix(rhs, reg_table, return_type="dataframe"),
-               "uncentred": patsy.dmatrix(rhs, uncentred, return_type="dataframe")}
-    vif = pd.DataFrame({name: [variance_inflation_factor(x.to_numpy(), x.columns.get_loc(term))
-                               for term in TERM_NAMES] for name, x in designs.items()}, index=TERM_NAMES)
-    assert (vif["centred"] < 10).all()
-    assert (vif.loc[AGE_KM_TERMS, "uncentred"] > 20).all()
-    assert (vif.loc[AGE_KM_TERMS, "centred"] < 0.25 * vif.loc[AGE_KM_TERMS, "uncentred"]).all()
-    assert np.allclose(vif.loc[ENGINE_TERMS, "centred"], vif.loc[ENGINE_TERMS, "uncentred"], rtol=1e-6)
-    y = reg_table["log_price"].to_numpy()
-    fitted_values = [x.to_numpy() @ np.linalg.lstsq(x.to_numpy(), y, rcond=None)[0] for x in designs.values()]
-    assert np.allclose(*fitted_values, rtol=0, atol=1e-8)                 # tahminler (ve R²) değişmiyor
-
-
-@pytest.mark.data
 def test_age_steps(fitted):
     reg_table = fitted["reg_table"]                                       # 5.7
     steps_table = reg_table.assign(age_years=reg_table["vehicle_age"], km_raw=reg_table["gb_mileage"] / 1e5)
@@ -455,7 +390,7 @@ def test_age_steps(fitted):
 
 @pytest.mark.data
 def test_painted_and_changed_part_counts(fitted):
-    by_count = count_effects(fitted["reg_table"], fitted["coefs"]["model_control"])   # 5.8
+    by_count = count_effects(fitted["reg_table"], fitted["coefs"]["model_control"])   # 5.5
     painted, changed = by_count["painted"], by_count["changed"]
     assert painted.at[1, "pct_hi"] < painted.at[1, "linear"]             # tek boyalı parça doğrusaldan fazla
     assert painted.at[COUNT_TOP, "pct_lo"] > painted.at[COUNT_TOP, "first_repeated"]   # 5+ tekrardan az
@@ -466,40 +401,3 @@ def test_painted_and_changed_part_counts(fitted):
     inside = changed["linear"].between(changed["pct_lo"], changed["pct_hi"])
     assert inside.loc[2:].all()                                           # değişen parça doğrusala yakın
     assert changed.at[1, "pct_hi"] < changed.at[1, "linear"]             # yalnız ilki daha fazla düşürüyor
-
-
-@pytest.mark.data
-def test_engine_within_car_model(run, fitted):
-    listings, reg_table, coefs = run["listings"], fitted["reg_table"], fitted["coefs"]   # 5.6
-    hp = reg_table["power_hp_val"]
-    hp_by_model = hp.groupby(reg_table["model"])
-    assert 0.38 < (hp_by_model.nunique() > 1).mean() < 0.6               # yarısına yakınında değişiyor
-    assert (hp - hp_by_model.transform("mean")).std() < 0.3 * hp.std()   # genel yayılımın küçük bir kesri
-    model_control = coefs["model_control"].loc[ENGINE_TERMS]
-    assert (model_control["pct_hi"] - model_control["pct_lo"] > model_control["pct"].abs()).all()   # aralıklar geniş
-    flagged, _ = spec_rule.spec_outliers(listings)
-    kept = reg_table[~flagged.loc[reg_table.index]]
-    fit, _ = hedonic.fit_clustered(kept, COLUMNS["model_control"][0], cluster="model", absorb="model",
-                                   tracked=TERM_NAMES)
-    rule = hedonic.coefficient_table(fit, ["hp100"]).loc["hp100", ["pct", "pct_lo", "pct_hi"]]
-    assert len(reg_table) - len(kept) < 0.001 * len(reg_table)           # az sayıda ilan
-    assert rule["pct"] - coefs["model_control"].at["hp100", "pct"] > 4   # belirgin kayma
-    assert rule["pct_hi"] - rule["pct_lo"] > rule["pct"]                 # aralığı yine geniş
-    assert reg_table["power_hp_val"].corr(reg_table["engine_cc_val"]) > 0.6   # güçlü biçimde bağlı
-
-
-@pytest.mark.data
-def test_unspecified_heavy_damage_is_close_to_none(run, fitted):
-    reg_table, coefs = fitted["reg_table"], fitted["coefs"]              # 5.6
-    record = run["rows_raw"].loc[reg_table.index, "is_heavy_damaged"].astype("boolean")
-    damage_table = reg_table.assign(damage_record=np.select(
-        [record.isna().to_numpy(), record.fillna(False).to_numpy(dtype=bool)], ["unspecified", "yes"], default="no"))
-    formula, absorb = COLUMNS["model_control"]
-    fit, _ = hedonic.fit_clustered(damage_table, formula.replace("heavy_damage", DAMAGE_TERM), cluster="model",
-                                   absorb=absorb, tracked=[DAMAGE_YES, DAMAGE_UNSPECIFIED])
-    table = pd.concat([coefs["model_control"].loc[["heavy_damage"]],
-                       hedonic.coefficient_table(fit, [DAMAGE_YES, DAMAGE_UNSPECIFIED])])
-    assert abs(table.at[DAMAGE_UNSPECIFIED, "pct"]) < 0.15 * abs(table.at[DAMAGE_YES, "pct"])   # çok küçük
-    old, new = table.loc["heavy_damage"], table.loc[DAMAGE_YES]
-    assert old["pct_lo"] < new["pct_hi"] and new["pct_lo"] < old["pct_hi"]   # aralıklar örtüşüyor
-    assert abs(old["pct"] - new["pct"]) < 2.5                               # iki kodlamada yakın

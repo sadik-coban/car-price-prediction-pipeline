@@ -1,5 +1,5 @@
 {
-  "accepted": "clean-notebooks: hedonik OOF ve R2 ayrıştırma düzeltmesi, PRICE_CAP tutarlılığı, bozuk catboost_native SHAP çıkarıldı ve 5 defter sadeleştirildi",
+  "accepted": "lean-notebooks: over-analiz bölümleri budandı, 5 defter okuyucu odaklı çekirdek hikâyeye indirildi",
   "headline": {
     "shap_listings": 29988,
     "example_abs_resid_pct": 4.68,
@@ -16,16 +16,12 @@
     "typical_age_pct": 23.48,
     "typical_engine_pct": 12.29,
     "age_mileage_share_pct": 54.7,
-    "name_columns_ratio": 2.489,
-    "damage_columns_ratio": 1.6295,
-    "folds_same_order": 3,
     "brand_mean_abs": 7e-05,
     "spearman_age": -0.9912,
     "spearman_mileage": -0.9613,
     "spearman_power": 0.8945,
     "age_ends_age_ratio": 3.5947,
     "age_ends_pred_ratio": 5.6789,
-    "age_ends_age_gap_pct": 75.89,
     "hp_band_ratio": 1.6825,
     "km_first_step_pct": 8.67,
     "km_band_young_median": -0.0304,
@@ -34,7 +30,6 @@
     "catboost_share_age_pct": 30.9,
     "catboost_share_mileage_pct": 22.1,
     "catboost_corr_age_mileage": 0.997,
-    "catboost_corr_mileage": 0.9626,
-    "catboost_km_first_step_pct": 17.61
+    "catboost_corr_mileage": 0.9626
   }
 }

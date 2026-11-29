@@ -7,10 +7,6 @@ tek tek sayıları korur; bu testler tabloların okunuşunu korur: sıra, yön, 
     ağaç sınırından önce duruyor.
   - 1.4: MedAE MAE'den belirgin küçük, RMSE MAE'den de büyük; MAPE tek haneli; R² neredeyse bir; erken durdurma
     katlar arasında farklı turlarda duruyor.
-  - 1.5: dört iç koşum ve medyanları; kata bakılmadan seçilen ağaç sayıları çoğu katta küçük ve iç koşumlar arasında
-    geniş oynuyor; hata ölçüleri neredeyse aynı; MAE, RMSE ve MAPE'de temel koşum biraz daha iyi, RMSE ve MAPE'de
-    aralık sıfırı dışlıyor; MAPE farkı son hane büyüklüğünde; MedAE ters yönde; ağaç sayısı onlarca oynasa da kat
-    hatası değişmiyor; iyimserlik anlamlı ölçüde değil.
   - 2.1-2.2: iki taban tahmin modelinin çok gerisinde; araç modeli + yıl medyanı seri + yıl medyanından biraz iyi;
     ilanların çok büyük kısmı kendi hücresinden; merdiven her indiğinde hata belirgin büyüyor, en alt basamakta R² eksi;
     emsal yoksa taban çöküyor (Özet).
@@ -20,22 +16,17 @@ tek tek sayıları korur; bu testler tabloların okunuşunu korur: sıra, yön, 
     kendi metin işleyişli CatBoost ikisinin de biraz gerisinde.
   - 3: üçüncü kol temel koşumun kaydı; yalnız markayla hata belirgin büyüyor; marka eklemek yuvarlanmış ölçülerde yalnız
     MAE'nin son hanesini oynatıyor, erken durdurma aynı turlarda; her seri tek markaya ait.
-  - 4.1: km ve yaş en çok taşıyor, sonra hasar grubu ve araç modelinin adı; hasar grubu tek tek toplamından fazla,
+  - 4: km ve yaş en çok taşıyor, sonra hasar grubu ve araç modelinin adı; hasar grubu tek tek toplamından fazla,
     en çok ağır hasar; araç modeli adı belirgin, seri adı az, ikisi birlikte toplamdan büyük; motor grubu RMSE'yi çok az
-    büyütüp MAPE'yi düşürüyor; güç çıkınca iki ölçü küçülüyor; tablonun alt yarısı plasebolarla aynı büyüklükte.
-  - 4.2: plasebolar iki ölçüde artıda, aralıklar MAPE'de dördünde de, RMSE'de bir kısmında sıfırın üstünde, bedel küçük;
-    renk MAPE'yi beş katın beşinde düşürüyor, plasebosu ters yönde, RMSE'de değişiklik yok; satıcı tipi, takas ve
-    garantide aralıklar sıfırı içeriyor; takasın MAPE farkı her katta artıda; dördü birlikte rengin hâline çok yakın.
+    büyütüp MAPE'yi düşürüyor; güç çıkınca iki ölçü küçülüyor.
   - 5: son tahmin modeli katların ağaç sayılarının medyanıyla, bir katın matrisiyle aynı kolonlarla.
 """
 import numpy as np
 import pandas as pd
 import pytest
 
-from lib import cache, data, early_stop, folds, model
+from lib import cache, data, folds, model
 
-SEED = 42
-N_RESAMPLES = 2000
 MIN_COMPS = 5
 LIRA = ["mae", "medae", "rmse"]
 ERRORS = LIRA + ["mape"]                                         # büyüdükçe kötü; R² ayrı
@@ -46,8 +37,6 @@ GROUPS = {"engine": ["power_hp_val", "engine_cc_val"],
                      "fender_changed", "fender_painted", "fender_local", "bumper_changed", "bumper_painted",
                      "bumper_local", "is_heavy_damaged"],
           "model_series": ["model", "series"]}
-ADDED = ["kb_color", "kb_seller_type", "kb_trade_available", "gb_warranty_status"]
-PLACEBOS = [f"{column}_shuffled" for column in ADDED]
 
 
 def build_run():
@@ -79,38 +68,6 @@ def build_lofo(run):
     return pd.DataFrame(rows).T.sort_values("d_rmse", ascending=False)
 
 
-def build_added(run):
-    """4.2'nin dokuz varyantı: farklar, eşli bootstrap aralıkları ve kat kat farklar."""
-    extra = run["listings"][ADDED].astype("string").fillna("missing")
-    rng = np.random.default_rng(SEED)
-    for column in ADDED:
-        extra[f"{column}_shuffled"] = extra[column].to_numpy()[rng.permutation(len(run["listings"]))]
-    with_extra = run["table"].join(extra)
-    variants = {}
-    for column in ADDED:
-        variants[column] = [column]
-        variants[f"{column}_shuffled"] = [f"{column}_shuffled"]
-    variants["all_four"] = ADDED
-    price, base_price, base_metrics = run["price"], run["base_price"], run["base_metrics"]
-    added_price = {name: np.expm1(cache.load_or_run(model.oof_lightgbm, with_extra, run["cv"], added=columns)[
-        "pred_log"]) for name, columns in variants.items()}
-    boot = cache.load_or_run(model.paired_bootstrap, price, base_price, added_price, n_resamples=N_RESAMPLES,
-                             seed=SEED)
-    rows, by_fold = {}, {}
-    for name, pred in added_price.items():
-        metrics = model.price_metrics(price, pred)
-        rmse_lo, rmse_hi = np.percentile(boot[name]["rmse"], [2.5, 97.5])
-        mape_lo, mape_hi = np.percentile(boot[name]["mape"], [2.5, 97.5])
-        rows[name] = {"rmse": metrics["rmse"], "mape": metrics["mape"],
-                      "d_rmse": metrics["rmse"] - base_metrics["rmse"], "d_rmse_lo": rmse_lo, "d_rmse_hi": rmse_hi,
-                      "d_mape": metrics["mape"] - base_metrics["mape"], "d_mape_lo": mape_lo, "d_mape_hi": mape_hi}
-        for k, (_, valid) in enumerate(run["cv"], 1):
-            new, old = model.price_metrics(price[valid], pred[valid]), model.price_metrics(price[valid],
-                                                                                            base_price[valid])
-            by_fold[name, k] = {"d_rmse": new["rmse"] - old["rmse"], "d_mape": new["mape"] - old["mape"]}
-    return {"table": pd.DataFrame(rows).T, "by_fold": pd.DataFrame(by_fold).T.unstack().reindex(list(variants))}
-
-
 @pytest.fixture(scope="module")
 def run():
     return build_run()
@@ -119,11 +76,6 @@ def run():
 @pytest.fixture(scope="module")
 def lofo(run):
     return build_lofo(run)
-
-
-@pytest.fixture(scope="module")
-def added(run):
-    return build_added(run)
 
 
 def metric_table(price, predictions):
@@ -150,35 +102,6 @@ def test_matrix_and_base_run(run):
     assert metrics["medae"] < 0.8 * metrics["mae"] and metrics["rmse"] > 1.4 * metrics["mae"]   # 1.4
     assert metrics["mape"] < 10 and metrics["r2"] > 0.95                                  # tek haneli; neredeyse tamamı
     assert max(trees) - min(trees) >= 20                                                  # farklı turlarda duruyor
-
-
-@pytest.mark.data
-def test_early_stopping_is_only_slightly_optimistic(run):
-    price, base, base_price, base_metrics = run["price"], run["base"], run["base_price"], run["base_metrics"]
-    nested = cache.load_or_run(early_stop.nested_oof, run["table"], run["cv"])            # 1.5
-    nested_price = np.expm1(nested["pred_log"])
-    inner = nested["inner_trees"]
-    assert all(len(counts) == 4 for counts in inner)                                      # dört ağaç sayısı
-    assert nested["trees"] == [int(np.median(counts)) for counts in inner]                # medyan, buçuk aşağı
-    without, own = np.array(nested["trees"]), np.array(base["trees"])
-    assert (without < own).sum() >= 3                                                     # çoğu katta küçük
-    spread = np.array([max(counts) - min(counts) for counts in inner])
-    assert np.median(spread) > 40 and spread.max() > 100                                  # iç koşumlarda geniş oynuyor
-    nested_metrics = model.price_metrics(price, nested_price)
-    for name in ERRORS:                                                                   # neredeyse aynı
-        assert abs(nested_metrics[name] / base_metrics[name] - 1) < 0.01, name
-    assert abs(nested_metrics["r2"] - base_metrics["r2"]) < 0.001
-    assert all(nested_metrics[name] > base_metrics[name] for name in ["mae", "rmse", "mape"])   # temel koşum iyi
-    boot = model.paired_bootstrap(price, base_price, {"nested": nested_price}, N_RESAMPLES, SEED)["nested"]
-    assert np.percentile(boot["rmse"], 2.5) > 0 and np.percentile(boot["mape"], 2.5) > 0      # sıfırı dışlıyor
-    d_mape = nested_metrics["mape"] - base_metrics["mape"]
-    assert 0.002 < d_mape < 0.02                                                          # son hane (0,01) büyüklüğünde
-    assert nested_metrics["medae"] < base_metrics["medae"]                                # MedAE ters yönde
-    fold_gap = [abs(model.price_metrics(price[valid], nested_price[valid])["mape"]
-                    - model.price_metrics(price[valid], base_price[valid])["mape"]) for _, valid in run["cv"]]
-    assert np.abs(without - own).max() >= 20 and max(fold_gap) < 0.03                     # onlarca ağaç, aynı hata
-    assert d_mape / base_metrics["mape"] < 0.005                                          # anlamlı ölçüde iyimser değil
-    assert (nested_metrics["rmse"] - base_metrics["rmse"]) / base_metrics["rmse"] < 0.005
 
 
 @pytest.mark.data
@@ -248,8 +171,8 @@ def test_brand_adds_nothing(run):
 
 
 @pytest.mark.data
-def test_lofo_reading(run, lofo, added):
-    for measure in ["d_rmse", "d_mape"]:                                                  # 4.1: iki ölçüde de
+def test_lofo_reading(run, lofo):
+    for measure in ["d_rmse", "d_mape"]:                                                  # 4: iki ölçüde de
         order = list(lofo[measure].sort_values(ascending=False).index)
         assert order[:3] == ["gb_mileage", "vehicle_age", "damage"], measure
         assert set(order[3:5]) == {"model_series", "model"}, measure                      # sonra araç modelinin adı
@@ -261,37 +184,6 @@ def test_lofo_reading(run, lofo, added):
         assert lofo.at["power_hp_val", measure] < 0                                       # güç çıkınca küçülüyor
     assert 0 < lofo.at["engine", "d_rmse"] < 0.01 * run["base_metrics"]["rmse"]           # motor: RMSE çok az büyüyor
     assert lofo.at["engine", "d_mape"] < 0                                                # MAPE biraz düşüyor
-    lower = lofo.iloc[len(lofo) // 2:]                                                    # alt yarı ve plasebolar
-    for measure in ["d_rmse", "d_mape"]:
-        placebo = added["table"].loc[PLACEBOS, measure].astype(float).abs()
-        assert lower[measure].abs().max() < 2 * placebo.max(), measure
-        assert 0.5 < lower[measure].abs().median() / placebo.median() < 2, measure
-
-
-@pytest.mark.data
-def test_four_raw_columns(run, added):
-    table, by_fold = added["table"], added["by_fold"]                                     # 4.2
-    assert (table.loc[PLACEBOS, ["d_rmse", "d_mape"]] > 0).all().all()                    # plasebolar iki ölçüde artıda
-    above_mape, above_rmse = (table.loc[PLACEBOS, "d_mape_lo"] > 0).sum(), (table.loc[PLACEBOS, "d_rmse_lo"] > 0).sum()
-    assert above_mape == len(PLACEBOS) and 1 <= above_rmse < above_mape                   # MAPE'de dördü, RMSE'de kısmı
-    assert table.loc[PLACEBOS, "d_mape"].max() < 0.05                                     # küçük bedel
-    assert table.loc[PLACEBOS, "d_rmse"].max() < 0.01 * run["base_metrics"]["rmse"]
-    color = table.loc["kb_color"]
-    assert color["d_mape_hi"] < 0 and (by_fold["d_mape"].loc["kb_color"] < 0).all()      # renk: beş katın beşinde
-    assert table.at["kb_color_shuffled", "d_mape"] > 0                                    # plasebosu ters yönde
-    assert color["d_rmse_lo"] < 0 < color["d_rmse_hi"]                                    # RMSE'de değişiklik yok
-    assert (by_fold["d_rmse"].loc["kb_color"] > 0).any() and (by_fold["d_rmse"].loc["kb_color"] < 0).any()
-    assert -color["d_mape"] < 0.015 * run["base_metrics"]["mape"]                         # kazanç küçük
-    for column in ["kb_seller_type", "kb_trade_available", "gb_warranty_status"]:         # aralık sıfırı içeriyor
-        assert table.at[column, "d_rmse_lo"] < 0 < table.at[column, "d_rmse_hi"], column
-        assert table.at[column, "d_mape_lo"] < 0 < table.at[column, "d_mape_hi"], column
-    trade = by_fold["d_mape"].loc["kb_trade_available"]
-    assert (trade > 0).all() and (trade < 0.05).all()                                     # takas: her katta artıda
-    four = table.loc["all_four"]                                                          # dördü birlikte ≈ renk
-    assert abs(four["d_mape"] - color["d_mape"]) < 0.01
-    assert (table.loc[ADDED, "d_mape"] - four["d_mape"]).abs().idxmin() == "kb_color"
-    assert four["d_mape_hi"] < 0 and four["d_rmse_lo"] < 0 < four["d_rmse_hi"]
-    assert abs(four["d_rmse"] - color["d_rmse"]) < 0.5 * (color["d_rmse_hi"] - color["d_rmse_lo"])
 
 
 @pytest.mark.data

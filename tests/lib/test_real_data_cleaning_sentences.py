@@ -14,29 +14,17 @@ tekrarlanmaz.
     birden değil; boş plakayla görülenlerin bir kısmı başka taramada TR; dışarıda kalan hiçbir ilan tabloda değil.
   - 1.4: en pahalı ilan tam tavanda, tavanın hemen altında da ilan var; en eski model yılında komşu yıla yakın sayıda
     ilan var, en büyük yaş toplama sınırının yaşı; yalnız birkaç SUV.
-  - 1.5 ve Özet 2: katı ve gevşek tanım çok az, fiyat hariç tanım çok daha fazla tekrar buluyor; tekrarlar
-    ayıklanmadı; km büyük çoğunlukta yuvarlak; yuvarlak olmayan km'de fiyat hariç tekrar düşüyor ama katı tanımın çok
-    üstünde kalıyor.
   - 2.1-2.2 ve Özet 4: güçte kural veritabanıyla aynı; hacimde tam olarak iki sınırlı aralıklarda değişiyor; iki ölçüde
-    de kayda değer bir kısım aralıklı; açık uçlu az ve orada bilinen sınır kullanılıyor.
-  - 2.4-2.5: hacimde üst sınır öteki iki adaydan çok yakın; güçte orta nokta, sonra üst, sonra alt sınır; seçilen aday
-    en yakın aday; hacimde konum üst uçta ve referans çoğunlukla içeride; güçte konum dağınık ve dışarısı daha sık.
+    de kayda değer bir kısım aralıklı; açık uçlu az ve orada bilinen sınır kullanılıyor; hacimde üst sınır, güçte
+    orta nokta en yakın aday.
   - 3: belirtilmemiş, orijinalden sonra en sık cevap; ilan başına dağılım iki uçlu (0 ve 13); aradakilerin
     çoğunda parçaların çoğu belirtilmemiş; belirtilmemiş tek parça orijinal, hepsi belirtilmemiş ilanda hasar sayıları
     0, boş ağır hasar kaydı 0.
   - 4.1: ağır hasar kaydı çoğunlukla belirtilmemiş; parça bayrakları her parçada küçük bir kısımda; ilk sahip ve hasar
     sayaçları neredeyse hiç boş değil.
-  - 4.2-4.3: aynı boş payında çok kolon; boş kolonların çoğu birkaç blokta, bloklar neredeyse hep birlikte boş; %2'den
-    fazla boş hiçbir kolon tahmin modelinde değil; bloğun boşluğu aynı araç modeli, model yılı ve motordaki ilanlarda
-    ortak, seyrek görülen varyantlarda daha sık, ama en yaygın araç modellerinde de var (defter bu cümlenin tablosunu
-    göstermiyor, dayanağı bu test; eski "standart araç modelleri eşleşir, niş varyantlar eşleşmez" cümlesi veriyle
-    uyuşmuyordu, 2026-11-29'da düzeltildi).
-  - 4.4: hasar dışındaki özniteliklerin çoğu doğrudan bir ham kolon; çiftlerin çoğunda iki sekme birebir aynı; çekişte
-    genel bakış çoğunlukla boş, kısa bilgi dolu; kasa tipinde genel bakış kısa bilginin kategorilerini bölüyor ve çok
-    daha fazla değer taşıyor; renk, araç durumu, takas ve satıcı türünde hiçbir taraf tahmin modelinde değil.
-  - 4.5: ham kolonların yaklaşık yarısı tahmin modelinde, çoğu parça bayrağı; atılanların sırası blok, ikiz,
+  - 4.2: ham kolonların yaklaşık yarısı tahmin modelinde, çoğu parça bayrağı; atılanların sırası blok, ikiz,
     türetilmiş, kimlik; hiçbir kurala uymayanlar renk, satıcı tipi, takas ve garanti.
-  - 4.6 ve Özet 6: boşluk yalnız çekiş, güç, hacim ve kasa tipinde ve küçük; kategorik "missing" tam olarak ham boşluk.
+  - 4.3 ve Özet 6: boşluk yalnız çekiş, güç, hacim ve kasa tipinde ve küçük; kategorik "missing" tam olarak ham boşluk.
 İlan numaraları yalnız eşleştirmede kullanılır; her sayım sayıya çevrilip öyle karşılaştırılır, böylece düşen bir
 test ilan numarası basmaz.
 """
@@ -48,10 +36,6 @@ import pytest
 
 from lib import cleaning, data, missing
 
-STRICT_KEY = ["price", "gb_mileage", "gb_year", "brand", "series", "model", "kb_fuel",
-              "is_heavy_damaged", "count_painted", "count_changed", "power_hp_up", "engine_cc_up"]
-LOOSE_KEY = ["price", "gb_mileage", "gb_year", "model"]
-NO_PRICE_KEY = [column for column in STRICT_KEY if column != "price"]
 MEASURES = ["engine_cc", "power_hp"]
 CANDIDATES = ["lower", "mid", "upper"]
 CHOSEN = {"engine_cc": "upper", "power_hp": "mid"}
@@ -65,7 +49,6 @@ IDENTITY = ["ad_id", "url", "listing_date", "ad_title", "location", "scraped_at"
 DERIVED = ["engine_cc_low", "engine_cc_val", "engine_cc_is_range", "power_hp_val", "power_hp_is_range",
            "count_changed", "count_painted", "count_local_painted", "kb_paint_change_summary"]
 CLASSES = ["model", "target", "identity", "derived", "twin", "quasi_constant", "mostly_missing", "block", "not_added"]
-SPEC = ["model", "gb_year", "engine_cc_up", "power_hp_up"]          # 4.3: varyant
 
 
 @pytest.fixture(scope="module")
@@ -223,24 +206,6 @@ def test_collection_filter_footprint(rows):
 
 
 @pytest.mark.data
-def test_content_duplicates(rows):
-    listings = rows["listings"]                                                       # 1.5
-    extra = {name: int(listings.duplicated(subset=key).sum())
-             for name, key in [("strict", STRICT_KEY), ("loose", LOOSE_KEY), ("no_price", NO_PRICE_KEY)]}
-    pct = {name: 100 * n / len(listings) for name, n in extra.items()}
-    assert extra["strict"] > 0                                                        # Özet 2: ölçüldü, ayıklanmadı
-    assert max(pct["strict"], pct["loose"]) < 1.5                                     # katı ve gevşek: çok az
-    assert pct["no_price"] > 3 * max(pct["strict"], pct["loose"])                     # fiyat hariç: çok daha fazla
-    round_km = listings["gb_mileage"] % 1000 == 0
-    assert round_km.mean() > 0.75                                                     # büyük çoğunlukta yuvarlak
-    non_round = listings[~round_km]
-    non_round_no_price = 100 * non_round.duplicated(subset=NO_PRICE_KEY).mean()
-    non_round_strict = 100 * non_round.duplicated(subset=STRICT_KEY).mean()
-    assert non_round_no_price < pct["no_price"]                                       # bir kısmı tesadüf olabilir
-    assert non_round_no_price > 2 * non_round_strict                                  # ama fazla satır kalıyor
-
-
-@pytest.mark.data
 def test_engine_rule_in_the_data(rows, engine):
     listings, raw_listings, bounds = rows["listings"], rows["raw_listings"], engine["bounds"]
     differs = {}                                                                      # 2.1
@@ -330,42 +295,6 @@ def test_coded_unknowns(rows, columns):
     assert coded_pct["is_heavy_damaged"] > 50 and coded_pct["kb_is_heavy_damaged"] > 50   # çoğunda belirtilmemiş
     assert 0 < coded_pct[panel_flags].min() and coded_pct[panel_flags].max() < 25     # her parçada küçük bir kısım
     assert coded_pct["gb_is_first_owner"] < 1 and coded_pct[counters].max() < 1      # neredeyse hiç boş değil
-
-
-@pytest.mark.data
-def test_missing_columns_and_blocks(rows, columns):
-    raw_listings, missing_list, blocks = rows["raw_listings"], columns["missing_list"], columns["blocks"]
-    assert missing_list.value_counts().max() >= 8                                     # 4.3: aynı boş payında çok kolon
-    in_blocks = sum(len(block) for block in blocks)
-    assert 2 <= len(blocks) <= 6 and in_blocks > 0.5 * len(missing_list)              # çoğu birkaç blokta
-    assert min(missing.co_missing_share(raw_listings, block) for block in blocks) > 0.95   # neredeyse hep birlikte
-    assert not set(missing_list.index) & columns["used"]                              # hepsi atıldı (4.5'te sınıfı)
-    model_n = raw_listings["model"].map(raw_listings["model"].value_counts())
-    for block in blocks:                                                              # katalog eşleşmesi
-        empty = raw_listings[block].isna().all(axis=1)
-        cell = empty.groupby([raw_listings[c] for c in SPEC], dropna=False)
-        share, size = cell.transform("mean"), cell.transform("size")
-        uniform = (share == 0) | (share == 1)
-        assert uniform[size >= 5].mean() > 0.95                                       # aynı varyantta ortak
-        assert empty[size == 1].mean() > 2 * empty[size >= 100].mean()                # seyrek varyantta daha sık
-        assert empty[model_n > 500].mean() > 0.2                                      # yaygın araç modelinde de var
-
-
-@pytest.mark.data
-def test_twins(rows, columns):
-    raw_listings, twins = rows["raw_listings"], columns["twins"]                      # 4.4
-    direct = [f for f in data.FEATURES if not f.startswith(DAMAGE_FEATURES) and f not in FEATURE_SOURCES]
-    non_damage = [f for f in data.FEATURES if not f.startswith(DAMAGE_FEATURES)]
-    assert set(direct) <= set(raw_listings.columns) and len(direct) > len(non_damage) / 2   # hasar dışında çoğu
-    assert (twins["same_pct"] >= 99.9).sum() > len(twins) / 2                         # çoğunda birebir aynı
-    twin = twins.set_index("kb")
-    assert twin.at["kb_drivetrain", "gb_missing_pct"] > 50 and twin.at["kb_drivetrain", "kb_missing_pct"] < 5
-    assert twin.at["kb_body_type", "same_pct"] < 99.9                                 # kasa tipi: her ilanda aynı değil
-    assert twin.at["kb_body_type", "gb_unique"] > 2 * twin.at["kb_body_type", "kb_unique"]
-    body = raw_listings[["kb_body_type", "gb_body_type"]].dropna()
-    assert (body.groupby("gb_body_type")["kb_body_type"].nunique() == 1).all()       # gb, kb'nin kategorilerini bölüyor
-    neither = set(twins.loc[twins["kept"].isna(), "kb"])
-    assert neither == {"kb_color", "kb_condition", "kb_trade_available", "kb_seller_type"}
 
 
 @pytest.mark.data

@@ -1,5 +1,5 @@
 {
-  "accepted": "clean-notebooks: hedonik OOF ve R2 ayrıştırma düzeltmesi, PRICE_CAP tutarlılığı, bozuk catboost_native SHAP çıkarıldı ve 5 defter sadeleştirildi",
+  "accepted": "lean-notebooks: over-analiz bölümleri budandı, 5 defter okuyucu odaklı çekirdek hikâyeye indirildi",
   "headline": {
     "theils_series_given_model": 0.999,
     "theils_model_given_series": 0.387,
@@ -39,10 +39,6 @@
     "age_step_15_20_pct": -4.69,
     "painted_1_pct": -2.29,
     "painted_5plus_pct": -7.01,
-    "changed_1_pct": -3.7,
-    "significant_differences": 4,
-    "vif_max_centred": 7.25,
-    "hp100_pct_without_spec_outliers": 26.0,
-    "damage_unspecified_pct": -0.82
+    "changed_1_pct": -3.7
   }
 }

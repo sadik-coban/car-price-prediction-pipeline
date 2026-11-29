@@ -1,5 +1,5 @@
 {
-  "accepted": "clean-notebooks: hedonik OOF ve R2 ayrıştırma düzeltmesi, PRICE_CAP tutarlılığı, bozuk catboost_native SHAP çıkarıldı ve 5 defter sadeleştirildi",
+  "accepted": "lean-notebooks: over-analiz bölümleri budandı, 5 defter okuyucu odaklı çekirdek hikâyeye indirildi",
   "headline": {
     "oof_r2_price": 0.9745,
     "oof_r2_log": 0.9699,
@@ -17,8 +17,6 @@
     "large_pct_segment_f_s": 19.14,
     "top100_under_n": 73,
     "top100_under_symmetric_mean": 67.8,
-    "spec_flagged_n": 15,
-    "spec_flagged_abs_resid_median_pct": 12.79,
     "scale_k": 2.0874,
     "single_coverage_pct": 89.99,
     "scale_coverage_pct": 90.09,
@@ -28,11 +26,6 @@
     "scale_width_median_pct": 24.7,
     "single_input_groups_off_5": 18,
     "scale_input_groups_off_5": 0,
-    "single_input_groups_outside": 34,
-    "scale_input_groups_outside": 0,
-    "single_unseen_groups_below": 6,
-    "scale_unseen_groups_below": 2,
-    "narrow_fifth_scale_coverage_at_5pct_pct": 73.59,
     "hit_mean_predicted_pct": 78.3,
     "hit_mean_observed_pct": 78.3,
     "hit_brier_skill_pct": 12.2,
@@ -47,11 +40,6 @@
     "forward_scale_no_comparable_coverage_pct": 88.55,
     "forward_scale_k": 2.0997,
     "forward_hit_mean_predicted_pct": 79.1,
-    "forward_hit_mean_observed_pct": 75.1,
-    "text_r2_log": 0.9707,
-    "text_mape": 6.41,
-    "text_mape_difference": -0.077,
-    "text_mape_difference_low": -0.11,
-    "text_mape_difference_high": -0.045
+    "forward_hit_mean_observed_pct": 75.1
   }
 }

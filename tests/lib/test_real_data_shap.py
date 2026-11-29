@@ -8,15 +8,13 @@ kayıt yoksa koşar (birkaç dakika).
   - 3.1-3.2: en büyük dört kalem yaş, güç, km ve ad; hasar kalemlerinden en büyükleri kaput ve ağır hasar; marka ve
     çekiş sıfıra yakın; grupların sırası ve fiyatta tipik etkinin aynı sırayı izlemesi; hasar, kasa tipi, vites ve
     yakıtta aşağı iten ilanlar yarının çok altında; yaş + km payın yarısından fazlası.
-  - 3.4: yaş ve motor her katta ilk iki sırada; km ile ad bir katta yer değiştiriyor ve o katta adın payı en büyük,
-    segmentinki en küçük; çekiş ile marka da bir katta yer değiştiriyor.
   - 4.1-4.2: yaş ve km arttıkça katkı azalıyor, güç arttıkça artıyor; gücün bant medyanları her bantta büyüyor; km
-    adımlarında ortadaki en büyük, sonuncusu en küçük; yaşın ortalama |katkısı| V biçiminde.
-  - 4.3 ve 5.2: aynı km bandında km'nin katkısı LightGBM'de genç araçta daha eksi, CatBoost'ta yaşlı araçta;
-    yaş + km toplamının ilan başına korelasyonu ayrı ayrı katkılarınkinden yüksek.
-  - 5.1: iki tahmin modelinin taban değerleri ve kat dışı MAPE'leri birbirine yakın; son LightGBM'in payları
-    kat dışı paylara yakın, en büyük fark adda; CatBoost yaşa daha az, km'ye ve ada daha çok pay veriyor; ilk üç grup
-    ikisinde de yaş, motor ve km, sıraları farklı; marka ikisinde de sıfıra yakın.
+    adımlarında ortadaki en büyük, sonuncusu en küçük.
+  - 4.3 ve 5: aynı km bandında km'nin katkısı LightGBM'de genç araçta daha eksi, CatBoost'ta yaşlı araçta;
+    yaş + km toplamının ilan başına korelasyonu ayrı ayrı katkılarınkinden yüksek; iki tahmin modelinin taban
+    değerleri ve kat dışı MAPE'leri birbirine yakın; son LightGBM'in payları kat dışı paylara yakın; CatBoost yaşa
+    daha az, km'ye ve ada daha çok pay veriyor; ilk üç grup ikisinde de yaş, motor ve km, sıraları farklı; marka
+    ikisinde de sıfıra yakın.
 """
 import numpy as np
 import pandas as pd
@@ -26,7 +24,6 @@ from lib import cache, data, errors, folds, model, shap_summary, shap_tools
 
 KM_WINDOWS = [(0, 50_000), (100_000, 150_000), (200_000, 250_000), (350_000, np.inf)]
 HP_BANDS = [(0, 150), (150, 200), (200, 250), (250, np.inf)]
-AGE_BANDS = [(0, 5), (5, 9), (9, 13), (13, 17), (17, 100)]
 DAMAGE = ["roof_state", "hood_state", "trunk_state", "door_changed", "door_painted", "door_local", "fender_changed",
           "fender_painted", "fender_local", "bumper_changed", "bumper_painted", "bumper_local", "is_heavy_damaged"]
 GROUPS = {"vehicle_age": ["vehicle_age"], "gb_mileage": ["gb_mileage"],
@@ -101,9 +98,6 @@ def test_direction_and_shape(run):
     _, steps = shap_summary.window_steps(listings["gb_mileage"], values["gb_mileage"], KM_WINDOWS)
     drops = steps["drop_per_100k"].to_numpy()
     assert drops.argmax() == 1 and drops.argmin() == len(drops) - 1
-    age, age_s = listings["vehicle_age"].to_numpy(dtype=float), values["vehicle_age"].to_numpy()
-    by_band = [np.abs(age_s[(age >= low) & (age < high)]).mean() for low, high in AGE_BANDS]
-    assert np.argmin(by_band) == 2 and by_band[0] > by_band[1] > by_band[2] < by_band[3] < by_band[4]
 
 
 @pytest.mark.data
@@ -135,20 +129,6 @@ def test_items_and_groups(run):
     joint = group_table(values, {"age_mileage": ["vehicle_age", "gb_mileage"],
                                  **{g: m for g, m in GROUPS.items() if g not in ("vehicle_age", "gb_mileage")}})
     assert joint.at["age_mileage", "share"] > 50
-
-
-@pytest.mark.data
-def test_group_order_across_folds(run):
-    values, fold = run["explained"]["values"], run["explained"]["fold"]     # 3.4
-    shares = pd.DataFrame({k: shap_summary.group_importance(values[fold == k], GROUPS)["share"] for k in range(1, 6)})
-    ranks = shares.rank(ascending=False, method="first")
-    assert (ranks.loc["vehicle_age"] == 1).all() and (ranks.loc["engine"] == 2).all()
-    swapped = ranks.columns[ranks.loc["model_series"] < ranks.loc["gb_mileage"]]
-    assert len(swapped) == 1                                                # km ile ad tek katta yer değiştiriyor
-    assert shares.loc["model_series"].idxmax() == swapped[0] and shares.loc["segment"].idxmin() == swapped[0]
-    assert shares.at["segment", swapped[0]] < 0.8 * shares.loc["segment"].drop(swapped[0]).min()
-    assert set(ranks.index[ranks[1] > len(ranks) - 2]) == {"kb_drivetrain", "brand"}
-    assert (ranks.loc["brand"] < ranks.loc["kb_drivetrain"]).sum() == 1    # çekiş ile marka da tek katta
 
 
 @pytest.mark.data
