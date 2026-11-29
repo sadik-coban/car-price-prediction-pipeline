@@ -1,7 +1,7 @@
-> **Durum (2026-11-28): uygulanıyor.** 0.–4. aşama commit'lendi ve gönderildi (son: b3546fa). 1. ve 2. defterin
-> bilinen zayıflıkları tek tek gözden geçirildi (`docs/notebook-weaknesses.md`).
-> 5. aşama (`5_shap`) yazıldı, commit'lenmedi: analizin tamamı yeni yapıda. Sırada 6. aşama (dışa aktarım) var.
-> Beş defter de okumanı bekliyor. Dal: `classic-notebooks`
+> **Durum (2026-11-29): uygulanıyor.** 0.–5. aşama commit'lendi ve gönderildi (son: 8513eb2): analizin tamamı yeni
+> yapıda. 1. ve 2. defterin bilinen zayıflıkları tek tek gözden geçirildi (`docs/notebook-weaknesses.md`); 3.–5.
+> defterin açık maddeleri kapatılıyor (ilk: erken durdurmanın iyimserliği ölçüldü, 3. defter 1.5 ve 4. defter 3.8).
+> Sırada 6. aşama (dışa aktarım) var. Beş defter de okumanı bekliyor. Dal: `classic-notebooks`
 > (`simple-notebooks` be8644a'dan açıldı). Dördüncü sürüm: yapı sıfırdan kurulur, fonksiyon klasörünün adı `lib`,
 > defterlerin kaynağı jupytext ile düz Python dosyasıdır.
 
@@ -38,7 +38,7 @@ notebooks/                        her defter iki dosya: <ad>.py (kaynak) ve <ad>
     cleaning.py  missing.py  association.py  market.py  hedonic.py
     folds.py  spec_rule.py        ortak beş kat; motor tutarlılık kuralı (2. ve 4. defter)
     model.py                      matrisler, LightGBM, taban
-    errors.py  interval.py  forward.py  free_text.py  shap_tools.py  shap_summary.py  plots.py
+    errors.py  early_stop.py  interval.py  forward.py  free_text.py  shap_tools.py  shap_summary.py  plots.py
     cache.py                      ağır adımlar için "varsa oku, yoksa koş"
 db/                               veritabanı kolu; mantığı değişmez, yalnız db/lib → db/dblib adı değişir
 tests/                            bütün kontroller burada; defterlerde kontrol hücresi yok

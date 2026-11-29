@@ -5,7 +5,7 @@ korunmayan yerler, sınanmadan söylenen cümleler ve gösterim eksikleri. Hiçb
 sonucun ne kadar güvenle okunabileceğini ya da bir değişikliğin fark edilmeden geçip geçemeyeceğini söyler.
 
 - **Kapsam:** `1_data_and_cleaning`, `2_what_drives_price`, `3_price_model`, `4_errors_and_interval` ve `5_shap`.
-- **Tarih:** 2026-11-24. 1. defterin maddeleri 2026-11-25'te tek tek gözden geçirildi; 3. defterin maddeleri 2026-11-25'te eklendi; 2. defterin maddeleri 2026-11-26'da gerçek veride ölçülüp gözden geçirildi; 4. ve 5. defterin maddeleri 2026-11-28'de eklendi.
+- **Tarih:** 2026-11-24. 1. defterin maddeleri 2026-11-25'te tek tek gözden geçirildi; 3. defterin maddeleri 2026-11-25'te eklendi; 2. defterin maddeleri 2026-11-26'da gerçek veride ölçülüp gözden geçirildi; 4. ve 5. defterin maddeleri 2026-11-28'de eklendi; erken durdurmanın iyimserliği 2026-11-29'da ölçüldü (3., 4. ve 5. defterde birer madde).
 - **Durum:** "açık" olanlara dokunulmadı; "bilerek" bir karardır, "bilinen sınır" veriden ya da koddan çözülemeyen yerdir; yöntem eski zincirdekiyle aynı tutuldu. Yöntemi değiştiren bir düzeltme
   sayıları oynatır ve başlık sayılarının (`tests/baselines/`) yeniden kabul edilmesini gerektirir.
 
@@ -83,11 +83,11 @@ Yöntem eski zincirdekiyle aynı; ilk yazımda eski kayıtlarla karşılaştır�
 
 | konu | ne | durum |
 |---|---|---|
-| Erken durdurma puanlanan katta (1.3) | Ağaç sayısını, hatası ölçülen katın kendisi seçiyor; kat dışı hata bu yüzden biraz iyimser. Ne kadar iyimser olduğu ölçülmedi. LightGBM ile CatBoost karşılaştırması da eşit koşullarda değil: CatBoost sabit 500 turla eğitiliyor. Defter ikisini de söylüyor. | açık |
+| CatBoost karşılaştırması eşit koşullarda değil (2.5) | LightGBM erken durduruluyor, CatBoost sabit 500 turla eğitiliyor. Defter bunu söylüyor. Erken durdurmanın LightGBM'e kattığı iyimserlik ölçüldü ve çok küçük (aşağıda, "Sonradan giderilenler"); karşılaştırmayı bu değiştirmiyor. | bilinen sınır |
 | Ekleme sınaması tek koşum (4.2) | Tek tohum, tek kat bölmesi, kolon başına tek plasebo çekilişi. Bootstrap aralığı yalnız ilanların örneklenmesini kapsıyor, tahmin modelini yeniden kurmanın oynamasını kapsamıyor. Bir kolon ile kendi plasebosu arasındaki fark ayrıca sınanmıyor. RMSE farkını birkaç pahalı araç belirliyor, aralıkları geniş. | açık |
 | Plasebo hatayı büyütüyor (4.2) | Bilgisi olmayan bir kategorik kolon eklemek kat dışı hatayı biraz büyütüyor. Bu yüzden "eklenince değişmiyor" ile "plasebodan iyi" aynı şey değil: satıcı tipi, takas ve garanti hatayı düşürmüyor, ama plasebolarından kötü de değil. Defter kararı ilk ölçüye göre söylüyor. | açık |
 | LOFO tek koşum (4.1) | Tek tohum. Tablonun alt yarısındaki küçük farklar plasebo farklarıyla aynı büyüklükte; sıralama olarak okunmamalı. Altı kategorik öznitelik tek tek çıkarılmıyor (2026-09-25 kararı). | açık |
-| Son tahmin modelinin ağaç sayısı (5) | Katlarda seçilen ağaç sayılarının medyanı, her biri ilanların beşte dördüyle eğitilen koşumlardan geliyor; son tahmin modeli bütün ilanlarla eğitiliyor. Aynı sayının daha büyük eğitim kümesine uyup uymadığına bakılmadı. | açık |
+| Son tahmin modelinin ağaç sayısı (5) | Katlarda seçilen ağaç sayılarının medyanı, her biri ilanların beşte dördüyle eğitilen koşumlardan geliyor; son tahmin modeli bütün ilanlarla eğitiliyor. Bu adımın kendisi ölçülemez (bütün ilanlar eğitimde). Bir basamak aşağısı ölçüldü (1.5): ağaç sayısı ilanların beşte üçüyle seçilip beşte dördüyle eğitilen koşumda kullanılınca kat dışı MAPE 6,490 → 6,497. Doğrulama hatası durma noktasının çevresinde düz: iç koşumların ağaç sayıları 134 ile 275 arasında oynuyor. | bilinen sınır |
 
 ### Otomatik korunmayan yerler
 
@@ -99,6 +99,12 @@ Yöntem eski zincirdekiyle aynı; ilk yazımda eski kayıtlarla karşılaştır�
 | Önbellek anahtarı | Anahtar veritabanını, lib modüllerinin metnini, paket sürümlerini ve argümanların içeriğini kapsıyor; işlemciyi ve BLAS'ı kapsamıyor. `model.py`, `cache.py`, `data.py` ya da `folds.py`'deki her değişiklik, yorum satırı bile, bütün ağır adımları yeniden koşturur (yaklaşık 12 dakika). Eski kayıtlar silinmiyor; `data/cache` elle temizlenir. | bilerek |
 | Emsal tablosu (2.3) | Hücre büyüklükleri bütün ilanlarda, ilanın kendisi dahil sayılıyor; merdiven ise katların içinde çalışıyor. İki sayım aynı şeyi ölçmüyor; defter farkı söylüyor. | bilerek |
 
+### Sonradan giderilenler
+
+| konu | ne yapıldı |
+|---|---|
+| Erken durdurma puanlanan katta (1.3) | Ağaç sayısını hatası ölçülen katın kendisi seçiyor; kat dışı hatanın bu yüzden ne kadar iyimser olduğu ölçülmemişti. Ölçüldü (2026-11-29, yeni 1.5 bölümü, `lib/early_stop.py`): her katın ağaç sayısı o kata bakılmadan seçildi (öteki dört kat kendi içinde çapraz koşulur, dört sayının medyanı alınır; tahmin modeli dört katın tamamıyla, bu sayıyla ve erken durdurmasız eğitilir). Ağaç sayıları 274 258 212 212 307 yerine 250 203 222 183 224. MAPE 6,490 → 6,497 (fark +0,007 puan [0,002, 0,011]), RMSE +466 ₺ [255, 664], MAE 109.776 → 110.026 ₺, MedAE 75.320 → 75.164 ₺ (ters yönde), R² 0,9745 → 0,9743. İki koşumun log tahminleri ilan başına ortalama 0,0025 ayrılıyor (en çok 0,039; korelasyon 0,99997). Fark iki şeyi birlikte taşıyor (durma turunun dışarıdan seçilmesi, sayının daha küçük eğitim kümesinden gelmesi); ayrılmadı. Dört yeni başlık sayısı (`nested_*`). |
+
 ### Yazım sırasında giderilenler
 
 | konu | ne yapıldı |
@@ -107,7 +113,7 @@ Yöntem eski zincirdekiyle aynı; ilk yazımda eski kayıtlarla karşılaştır�
 | Aynı ilanlarda karşılaştırma (2.4) | Eski kod tahmini 0 ile 15 milyon ₺ arasına kırpıyordu; kat dışı tahminlerin hiçbiri bu aralığın dışında değil, kırpma kaldırıldı. Artık tanımı (`errors.residual_pct`) kırpmayı koruyor. |
 | Plasebo permütasyonu (4.2) | İlk yazımda dört kolon aynı permütasyonla karıştırılıyordu; dört plasebo birbirinden bağımsız değildi. Her kolon artık kendi permütasyonuyla karıştırılıyor. |
 | Önbelleğin veritabanı yolu | `cache.py` veritabanı yolunu kendisi tanımlıyor. Parmak izi alınan dosyanın defterlerin okuduğu dosya olduğunu bir test sınıyor (`tests/lib/test_cache.py`). |
-| Metin bayrağı bölümü kaldırıldı | 3. defterin eski 5. bölümü ilanın metninde dönüşüm ya da modifiye ifadesi arayan bir regex bayrağı kuruyor ve bayraklı ilanlarda büyük hatanın daha sık olup olmadığına bakıyordu. Karar (2026-11-28, senin): bölüm tamamen kalktı. Gerekçe: bayrak sabit bir kelime listesi, isabeti hiç ölçülmedi ve kaçırdığı biçimler var ("yazılım" geçen 454 ilanın 156'sı bayraksızdı; içinde hem "yazılım vardır" hem "yazılım yok" var); sonuç ("ayrı bir ilişki ölçülmedi") bu yüzden "etki yok" ile "bayrak kötü"yü ayıramıyordu ve hiçbir kararı beslemiyordu. Kalkanlar: bölüm, `lib/text_flags.py`, testi ve altı başlık sayısı; eski 6. bölüm (son tahmin modeli) 5. bölüm oldu. Kalktığı andaki sayılar: 3.228 bayraklı ilan (başlık dahil), olasılık oranı 1,155 [0,962, 1,386]. `lib/errors.py` ve `model.base_oof` şu an hiçbir defterde kullanılmıyor; ikisi de 4. defter için duruyor (`model.py`'ye dokunmak önbelleği baştan koşturur). |
+| Metin bayrağı bölümü kaldırıldı | 3. defterin eski 5. bölümü ilanın metninde dönüşüm ya da modifiye ifadesi arayan bir regex bayrağı kuruyor ve bayraklı ilanlarda büyük hatanın daha sık olup olmadığına bakıyordu. Karar (2026-11-28, senin): bölüm tamamen kalktı. Gerekçe: bayrak sabit bir kelime listesi, isabeti hiç ölçülmedi ve kaçırdığı biçimler var ("yazılım" geçen 454 ilanın 156'sı bayraksızdı; içinde hem "yazılım vardır" hem "yazılım yok" var); sonuç ("ayrı bir ilişki ölçülmedi") bu yüzden "etki yok" ile "bayrak kötü"yü ayıramıyordu ve hiçbir kararı beslemiyordu. Kalkanlar: bölüm, `lib/text_flags.py`, testi ve altı başlık sayısı; eski 6. bölüm (son tahmin modeli) 5. bölüm oldu. Kalktığı andaki sayılar: 3.228 bayraklı ilan (başlık dahil), olasılık oranı 1,155 [0,962, 1,386]. |
 
 ## 4. defter: hatalar ve aralık
 
@@ -122,7 +128,6 @@ koşum) önbellekten okunuyor; 3. defterin hiçbir kaydı yeniden üretilmiyor.
 
 | konu | ne | durum |
 |---|---|---|
-| Aralık kat dışı hatalarla kalibre ediliyor (3) | k ve tek pay, temel koşumun kat dışı hatalarından. Bu hatalar erken durdurmanın iyimserliğini taşıyor (3. defter, 1.3): durma turunu puanlanan kat seçiyor. Aralık bu yüzden biraz dar kalibre edilmiş olabilir; ne kadar olduğu ölçülmedi. | açık |
 | Çapraz kalibrasyon yalnız s düzeyinde (3.2) | Puanlanan katı ne s ne k görüyor; ama hataların kendisi tahmin modelinin çapraz uydurmasından geliyor ve emsal sayımı öteki dört katın tamamını kullanıyor (iç katlara göre ayrılmıyor). Her şeyin öteki dört kattan yeniden kurulduğu sızıntısız kopya eski zincirde depo dışında ölçülmüştü (kapsama 90,11; karar kaydı, 2026-11-23); bu defter onu yeniden üretmiyor. | bilinen sınır |
 | Servis edilen aralığın güvencesi yok (5) | Servis edilen merkez (son tahmin modeli) ve s bütün ilanlarla, k ve skorlar kat modellerinin hatalarıyla kuruluyor. Bu karışık kurulumun sonlu örneklem güvencesi yok; %90 "yaklaşık". Defter bunu söylüyor. | bilerek |
 | Seçim sonuçtan sonra (3.2) | Ölçek modelinin yöntemi, ayarları, monotonluk kısıtı, alt sınırı ve ±%10 toleransı sonuçlar görüldükten sonra kondu; arama yapılmadı ama bağımsız test de kalmadı. Tek tohum: aynı aracın payının tohumdan tohuma ne kadar oynadığı bu defterde ölçülmedi (karar kaydındaki ölçüm: medyan %2,5). | bilerek (2026-11-23 kararı) |
@@ -139,12 +144,19 @@ koşum) önbellekten okunuyor; 3. defterin hiçbir kaydı yeniden üretilmiyor.
 
 | konu | ne | durum |
 |---|---|---|
-| Nitel cümleler | "Ölçek modeli her çeyrekte hedefe yakın", "F/S'nin farkı kovalar içinde daralıyor ama kapanmıyor", "18'de sıçrama yok", "gözlenen sayı simetrik karşılaştırmanın aralığında", "ileri testte en dar beşte bir en geniş beşte birden düşük", "10'da N'de gerçekleşen her N'de N/10'un üstünde" gibi cümleler yalnız tablolara dayanıyor. Başlık sayıları (45) bunların bir kısmını dolaylı koruyor; kova içi tablolar, beşte bir tabloları ve "10'da N" tabloları başlıkta yok. Veri değişirse bu cümleler sessizce bayatlayabilir. | açık |
+| Nitel cümleler | Bir veri testi (`tests/lib/test_real_data_interval.py`, 2026-11-29) metnin nitel cümlelerinin çoğunu, defterle aynı hesaplarla sınıyor: hata bantları ve iki yönün sayımı, çeyreklerde yüzde ve ₺ hata, kalibrasyon doğrusu; büyük hatanın emsal, yaş ve segmentle değişimi, kesim oranında 18'de sıçrama olmaması, hücre kovaları içinde yaşlı araçların ve F/S'nin oranı, en büyük 100 ₺ hatası ve simetrik karşılaştırma, motor kuralı; iki kolun çeyreklerde, emsal kovalarında, gruplarda ve araç türlerinde kapsaması, en uzak ve en kötü gruplar, payın dağılımı, s'nin emsale bağlılığı, fiyat kayması; isabet olasılığının dilimleri ve "10'da N"; işlenmiş örnekler; ileri testte hata, kapsama, beşte birler ve isabet; açıklamalı koşum; erken durdurmanın aralığa etkisi (3.8). Sınanmayanlar: grafiklerin tarifleri (altıgen grafikler, araç modeli noktaları), "büyük hata orta yaşlardan sonra hızlanıyor", 3.4'te tek payın hangi grupta geniş hangi grupta dar olduğunun tek tek listesi, 3.6'da aralığın bin ₺ olarak kayması. Testteki eşikler değerler görüldükten sonra kondu. | bilinen sınır |
 | Eski kayıtlarla karşılaştırma | 665 sayının karşılaştırması depo dışında yapıldı; depoda eski sayıları koruyan test yok (plan gereği). Koruma bundan sonra başlık sayıları. | bilerek |
 | Başka makine | Yeni ağır adımlar bu makinede iki ayrı süreçte bit bit aynı çıktı ve önbellek kaydıyla aynı. Başka işlemcide ya da BLAS'ta aynı çıkacakları sınanmadı (3. defterle aynı durum). | açık |
 | Ölçek modelinin iş parçacığı | Ölçek modeli her ağaçta ilanların %80'ini çekiyor; iş parçacığı sayısının sonucu değiştirmediği uydurma ilanlarda sınanıyor (`tests/lib/test_interval.py`), gerçek veride sınanmadı. | bilinen sınır |
 | İl gruplaması (3.4) | `location` kolonunun "ilçe, il" biçimine dayanıyor. Biçimi gerçek veride bir test sınıyor (`tests/lib/test_real_data_errors.py`); kolon gözlenen değerler kaydında yok. | bilinen sınır |
 | Emsal tablosu: yaş ve model yılı (5) | Servis edilen emsal (araç modeli, yaş) ile aranıyor, defter (araç modeli, model yılı) ile sayıyor. Bugün bütün ilanlar 2026 taramalarından geldiği için aynı hücreler; bir test sınıyor (`tests/lib/test_interval.py`). Başka bir yılın taraması gelirse test durur. | bilinen sınır |
+
+### Sonradan giderilenler
+
+| konu | ne yapıldı |
+|---|---|
+| Aralık iyimser hatalarla mı kalibre (3) | k ve tek pay, durma turunu puanlanan katın seçtiği temel koşumun hatalarından geliyor; aralığın bu yüzden ne kadar dar kalibre edildiği ölçülmemişti. Ölçüldü (2026-11-29, yeni 3.8 bölümü): iki kol, ağaç sayısı kata bakılmadan seçilen koşumun (3. defter, 1.5) hatalarıyla baştan kuruldu. q 0,14125 → 0,14134; k 2,0874 → 2,0859; kapsama tek payda 89,99 → 90,01, ölçek modelinde 90,09 → 90,12; ölçek modelinin genişlik medyanı %24,69 → %24,70. Bugünkü paylar o koşumun tahminlerinin etrafına konunca kapsama 89,97 ve 90,06. İsabet olasılığında öngörülen / gerçekleşen 78,35 / 78,27 yerine 78,32 / 78,33 (depo dışında). Kalibrasyon ölçülebilir biçimde etkilenmiyor. Üç yeni başlık sayısı. |
+| İleri testte farkın kaynağı (6.1) | Metin ve özet "farkın çoğu test ilanlarının kendisinden geliyor" diyordu. Sayılar tersini gösteriyor: ileri testin MAPE'si ile bütün ilanların kat dışı MAPE'si arasındaki 0,29 puanın (6,78 − 6,49) 0,11'i aynı ilanların kat dışı hatasından (6,60), 0,18'i ileri kuruluma özgü. Yeni veri testi yakaladı (2026-11-29); iki cümle düzeltildi: "bir kısmı o ilanların kendisinden, daha büyük kısmı ileri kurulumdan". Sayılar değişmedi. |
 
 ### Yazım sırasında giderilenler ve çıkarılanlar
 
@@ -182,7 +194,7 @@ karşılaştırıldı.
 | Ağaç yolu kipi (1.1) | Katkılar `tree_path_dependent` kipinde: bir özniteliğin "bilinmemesi" ağacın eğitim ilanlarını dallara bölüş oranıyla tanımlı. Birlikte değişen özniteliklerde (yaş ile km, ad ile segment, güç ile ad) paylar bu tanıma ve ağacın yapısına bağlı. Ayrı bir arka plan verisiyle (`interventional`) hesap yapılmadı. | açık |
 | Yaş ile km'nin ayrı payları (3, 4) | 5.4 payın yaş ile km arasındaki bölüşümünün tahmin modeline bağlı olduğunu gösteriyor (ilk km adımı LightGBM'de 8,7, CatBoost'ta 17,6; aynı km bandında yaşa göre işaret CatBoost'ta ters; toplamın ilan başına korelasyonu 0,997, ayrı ayrı 0,987 ve 0,963). Defter yine de yaşı ve km'yi ayrı satırlarda gösteriyor ve başlık sayılarında ikisinin ayrı payları var; metin her yerde bunun bu tahmin modelinin bölüşümü olduğunu söylüyor. | bilerek |
 | Tek koşum, aralık yok | Her tahmin modeli tek tohumla, bir kez eğitiliyor; payların, Spearman'ların ve km adımlarının bir güven aralığı yok. Kattan kata oynama (3.4) kaba bir gösterge. | açık |
-| Erken durdurma açıklanan katta (1.2) | Kat modellerinin ağaç sayısını açıkladıkları katın kendisi seçiyor (3. defter, 1.3); açıklanan tahmin modeli o katın fiyatlarını durma turu üzerinden görmüş oluyor. Etkisi ölçülmedi. | bilinen sınır |
+| Erken durdurma açıklanan katta (1.2) | Kat modellerinin ağaç sayısını açıkladıkları katın kendisi seçiyor (3. defter, 1.3); açıklanan tahmin modeli o katın fiyatlarını durma turu üzerinden görmüş oluyor. Depo dışında ölçüldü (2026-11-29): kat modelleri ağaç sayısı kata bakılmadan seçilerek (3. defter, 1.5) yeniden kurulup açıklandı. Kalemlerin payı en çok 0,07 puan oynuyor (yaş 41,23 → 41,30, güç 19,02 → 19,08, km 12,10 → 12,07); ortalama \|yaş + km\| 0,34134 → 0,34132; ilk altı kalemin ilan başına katkıları iki kurulumda 0,999 ve üstü korelasyonlu. Defter bunu hesaplamıyor. | bilinen sınır |
 | CatBoost'ların kat dışı SHAP'i yok (5.1) | `model.oof_catboost` kat modellerini döndürmüyor ve `model.py`'ye dokunulmadı; üç tahmin modeli son hâlleriyle karşılaştırılıyor. Son LightGBM ile kat dışı LightGBM arasındaki en büyük pay farkı 1,36 puan; CatBoost'ta aynı fark ölçülmedi. | bilinen sınır |
 | "Kendi kolonunu izleme" ölçüsü (5.2) | Katkının kendi kolonunun değerleriyle açıklanan varyans payı (eta kare; sayısal kolonlar 20 dilimde) sezgisel bir ölçü. Katkısı çok küçük kalemlerde (marka, çekiş, tampon) ve bilgisini paylaşan kalemlerde (hacim) düşük çıkması beklenen; araç modeli adı sınanamıyor. Veri testindeki eşikler (0,5; 0,2; 0,8) değerler görüldükten sonra kondu. | açık |
 | Aynı matrisli CatBoost'un kategorik katkıları | Kendi kolonlarını izliyorlar (kategoriklerde 0,64–0,99), ama CatBoost'un kategorik kombinasyonlarının (CTR) katkısını tek tek kolonlara nasıl dağıttığı bu ölçünün ötesinde sınanmadı. | açık |
