@@ -339,6 +339,8 @@ def compute_drivers(listings):
     by_seg = listings.groupby("segment")["price"].agg(median="median", n="size").sort_values("median")
     by_body = listings.groupby("kb_body_type")["price"].agg(median="median", n="size")
     by_body = by_body[by_body["n"] >= 80].sort_values("median")
+    by_age = listings[listings["vehicle_age"] <= 25].groupby("vehicle_age")["price"].agg(median="median", mean="mean", n="size")
+    by_age = by_age[by_age["n"] >= 10]
     by_brand = listings.groupby("brand")["price"].agg(n="size", median="median", mean="mean").reindex(["bmw", "audi"])
     cliffs = round(float(market.cliffs_delta(listings.loc[listings["brand"] == "bmw", "price"], listings.loc[listings["brand"] == "audi", "price"])), 3)
 
@@ -469,6 +471,7 @@ def compute_drivers(listings):
     return {
         "segment_ladder": [{"segment": idx, "median": int(round(r["median"])), "n": int(r["n"])} for idx, r in by_seg.iterrows()],
         "body_median": [{"body": idx, "median": int(round(r["median"])), "n": int(r["n"])} for idx, r in by_body.iterrows() if idx != "missing"],
+        "age_price": [{"age": int(a), "median": int(round(r["median"])), "mean": int(round(r["mean"])), "n": int(r["n"])} for a, r in by_age.iterrows()],
         "brand_compare": {
             "bmw": {"n": int(by_brand.loc["bmw", "n"]), "median": int(round(by_brand.loc["bmw", "median"]))},
             "audi": {"n": int(by_brand.loc["audi", "n"]), "median": int(round(by_brand.loc["audi", "median"]))},
