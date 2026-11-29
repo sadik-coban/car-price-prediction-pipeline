@@ -15,7 +15,7 @@
 # SHAP bir tahmini parçalarına ayırır: bir taban değer ve her özniteliğin katkısı; parçaların toplamı tahmindir. Önce
 # her ilanı, onu eğitimde hiç görmemiş kat modeliyle açıklıyoruz ve tek bir ilanın tahminini parça parça kuruyoruz.
 # Sonra bütün ilanlarda hangi özniteliğin ne kadar pay aldığına, katkının hangi yöne ve hangi biçimde değiştiğine
-# bakıyoruz. Son bölüm aynı doğrulukta üç tahmin modelini yan yana koyuyor: payların hangisi tahmin modelinden tahmin
+# bakıyoruz. Son bölüm aynı doğrulukta iki tahmin modelini yan yana koyuyor: payların hangisi tahmin modelinden tahmin
 # modeline değişiyor, hangisi değişmiyor.
 #
 # | bölüm | soru |
@@ -25,7 +25,7 @@
 # | 2. Bir ilanın tahmini | Tipik büyüklükte hata yapılan bir ilanın tahmini parça parça nasıl kuruluyor? |
 # | 3. Tahmin modeli neye dayanıyor | Hangi öznitelik ne kadar pay alıyor; gruplama ne değiştiriyor; sıra sabit mi? |
 # | 4. Yön ve biçim | Yaş, km ve güç tahmini hangi yöne ve hangi biçimde itiyor; yaş ile km birlikte nasıl çalışıyor? |
-# | 5. Üç tahmin modeli | Aynı doğrulukta üç tahmin modeli payları nasıl bölüyor? |
+# | 5. İki tahmin modeli | LightGBM ile aynı matrisli CatBoost payları nasıl bölüyor? |
 # | Özet | Defterin gösterdikleri |
 # | Başlık sayıları | Defterin sayıları, hesaplandıkları bölümle, tek tabloda |
 #
@@ -63,7 +63,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
-from sklearn.tree import DecisionTreeRegressor
 
 from lib import cache, data, errors, folds, model, shap_summary, shap_tools
 
@@ -216,39 +215,16 @@ ax.set_title(f"{example['model']} · {int(example['gb_year'])}: ilan fiyatı {in
 fig.tight_layout()
 plt.show()
 
-# %% [markdown]
-# Aynı döküm tablo olarak: her kalemin katkısı ve çarpanı, büyükten küçüğe |katkıya| göre; altında dokuzuncudan
-# sonraki kalemlerin toplamı ve taban değerden tahmine giden hesap.
-
-# %%
 order = row_values.abs().sort_values(ascending=False, kind="stable").index
-breakdown = pd.DataFrame({"value": [shown_value(example, item) for item in order],
-                          "phi": row_values[order].to_numpy(), "factor": np.exp(row_values[order].to_numpy())},
-                         index=[ITEM_TR[item] for item in order])
-rest = row_values[order[9:]]
-display(breakdown.round({"phi": 4, "factor": 3}).rename(columns={"value": "değer", "phi": "katkı (log)",
-                                                                 "factor": "çarpan"}).rename_axis("kalem"))
-print(f"Dokuzuncudan sonraki {len(rest)} kalemin toplamı: {rest.sum():+.4f} (×{np.exp(rest.sum()):.3f})")
 print(f"Taban değer {row_base:.4f} + katkılar {row_values.sum():+.4f} = {row_base + row_values.sum():.4f} | "
       f"kat dışı log tahmin {row_pred:.4f} | ₺: {np.expm1(row_base):,.0f} × {np.exp(row_values.sum()):.4f} "
       f"≈ {np.expm1(row_pred):,.0f}")
 
 # %% [markdown]
-# **Katkılar log ölçekte toplanır, fiyatta çarpılır.** En büyük iki kalem birlikte fiyatı çarpanlarının çarpımıyla
-# çarpar; yüzdelerini toplamak, küçük katkılarda az, büyük katkılarda çok yanılır:
-
-# %%
-first, second = order[:2]
-together = np.exp(row_values[first] + row_values[second])
-print(f"{ITEM_TR[first]}: ×{np.exp(row_values[first]):.3f} | {ITEM_TR[second]}: ×{np.exp(row_values[second]):.3f} | "
-      f"birlikte ×{together:.3f}, yani %{100 * (together - 1):+.1f}; yüzdelerin toplamı "
-      f"%{100 * (np.exp(row_values[first]) - 1) + 100 * (np.exp(row_values[second]) - 1):+.1f} olurdu")
-
-# %% [markdown]
 # **Ne görüyoruz.** Tahmin taban değerin üstünde: bu ilanın kalemleri tahmini kat modelinin ortalama tahmininden yukarı
 # itiyor. En büyük katkı adın; onu km (aşağı), güç ve segment (yukarı) izliyor. Hasar kalemlerinin her biri küçük. Yaş
 # dokuz büyük kalemin arasında değil: ilanın yaşı ilanların ortasına yakın, ve katkı ortalama bir ilana göre farkı
-# ölçtüğü için küçük kalıyor (4.3). İlanın ₺ hatası da ilanların ortasına yakın. Tahmin ilan fiyatının biraz üstünde;
+# ölçtüğü için küçük kalıyor (4.2). İlanın ₺ hatası da ilanların ortasına yakın. Tahmin ilan fiyatının biraz üstünde;
 # aradaki fark hiçbir çubukta görünmüyor: SHAP tahmini parçalara ayırır, gerçek fiyatı değil. Tahmin modelinin bu
 # ilanda neyi bilmediği dökümde yazmaz.
 
@@ -372,8 +348,8 @@ pieces.round(4).astype({"members": int, "columns": int}).rename(index=GROUP_TR, 
 #
 # ### 3.4 Katlar arasında
 #
-# Her kat modeli yalnız kendi katının ilanlarını açıklıyor. Sıralama kattan kata aynı mı? İlk tablo her katta grupların
-# sırası (1 en büyük pay) ve bütün ilanlardaki sıra; ikinci tablo her katta paylar.
+# Her kat modeli yalnız kendi katının ilanlarını açıklıyor. Her katta grupların sırası (1 en büyük pay) ve bütün
+# ilanlardaki sıra:
 
 # %%
 fold_shares = pd.DataFrame({k: shap_summary.group_importance(values[fold == k], GROUPS)["share"]
@@ -383,9 +359,8 @@ fold_ranks["all"] = range(1, len(groups) + 1)
 same_order = int(sum((fold_ranks[k] == fold_ranks["all"]).all() for k in range(1, folds.N_FOLDS + 1)))
 print("Sırası bütün ilanlardakiyle aynı olan kat:", same_order, "/", folds.N_FOLDS)
 
-display(fold_ranks.rename(index=GROUP_TR, columns={**{k: f"{k}. kat" for k in fold_shares}, "all": "bütün ilanlar"}
-                          ).rename_axis("grup (sıra)"))
-fold_shares.round(1).rename(index=GROUP_TR, columns=lambda k: f"{k}. kat").rename_axis("grup (pay, %)")
+fold_ranks.rename(index=GROUP_TR, columns={**{k: f"{k}. kat" for k in fold_shares}, "all": "bütün ilanlar"}
+                  ).rename_axis("grup (sıra)")
 
 # %% [markdown]
 # **Ne görüyoruz.** Yaş ve motor her katta ilk iki sırada. Km ile ad bir katta yer değiştiriyor; o katın modeli ada
@@ -560,38 +535,12 @@ km_steps.round(2).astype({"from": int, "to": int}).rename(columns={
 # %% [markdown]
 # **Ne görüyoruz.** Yaşın katkısı en yeni araçlardan en eskilere düzenli düşüyor, km'ninki km ile düzgün düşüyor.
 # Gücün katkısı güçle artıyor ama düzgün değil: noktalar belli güç değerlerinde kümeleniyor ve medyan çizgisi bir yerde
-# kısa bir süre geri iniyor. 0–2 yaş ile 18 yaş ve üstü arasındaki tahmin farkının büyük
-# kısmını tahmin modeli yaşa yazıyor; kalanın çoğunu km'ye, sonra motora ve hasara: iki grup bu kalemlerde de ayrılıyor.
-# İki grubun medyan tahminlerinin oranı medyan ilan fiyatlarının oranına çok yakın. Gücün katkısının medyanı her bantta
-# bir öncekinden büyük. Km pencerelerinde tahmin modelinin km'ye yazdığı düşüş ortadaki adımda en büyük, en yüksek km'de
-# en küçük. Bu sayılar yaşın ya da km'nin "fiyattaki bedeli" diye okunmamalı: yaş ile km birlikte değişiyor, ve aynı
-# doğrulukta başka bir tahmin modeli payı ikisi arasında başka türlü bölüyor (5.4). Güç de bilgisini araç modelinin
-# adıyla ve hacimle paylaşıyor (3. defter, 4.1).
+# kısa bir süre geri iniyor. 0–2 yaş ile 18 yaş ve üstü arasındaki tahmin farkının büyük kısmını tahmin modeli yaşa
+# yazıyor; kalanın çoğunu km'ye, sonra motora ve hasara. Gücün katkısının medyanı her bantta bir öncekinden büyük.
+# Km pencerelerinde tahmin modelinin km'ye yazdığı düşüş ortadaki adımda en büyük, en yüksek km'de en küçük.
 #
-# ### 4.3 İki grup
-#
-# Hangi tek bölme ilanları katkılarına göre en iyi ikiye ayırır? Tek bölmeli bir karar ağacı (`DecisionTreeRegressor`,
-# iki yaprak, tohum 42) öznitelik değerlerinden bütün kalemlerin katkılarını birlikte tahmin ediyor; seçtiği bölme
-# veriden geliyor, biz vermiyoruz. shap kütüphanesinin `cohorts` yöntemi de aynı şeyi yapar. Girdi yalnız sayısal
-# öznitelikler: kategorik kodların büyüklüğü bir şey anlatmıyor. Tabloda 3.1'in en büyük on iki kalemi, iki grupta
-# ortalama |katkıları|.
-
-# %%
-splitter = DecisionTreeRegressor(max_leaf_nodes=2, random_state=SEED).fit(listings[data.NUM], fine_values)
-split_item, threshold = data.NUM[splitter.tree_.feature[0]], float(splitter.tree_.threshold[0])
-left = splitter.apply(listings[data.NUM]) == splitter.tree_.children_left[0]       # ağacın kendi ayırdığı gibi
-print(f"Bölme: {ITEM_TR[split_item]} ≤ {threshold:g} ({int(left.sum())} ilan) ve > {threshold:g} "
-      f"({int((~left).sum())} ilan)")
-
-cohort_abs = pd.DataFrame({"left": np.abs(fine_values[left]).mean(), "right": np.abs(fine_values[~left]).mean()}
-                          ).loc[top12]
-cohort_abs.round(4).rename(index=ITEM_TR, columns={"left": f"{ITEM_TR[split_item]} ≤ {threshold:g}",
-                                                   "right": f"{ITEM_TR[split_item]} > {threshold:g}"}
-                           ).rename_axis("ortalama |katkı|")
-
-# %% [markdown]
-# |katkı| ortalama bir ilana göre farkı ölçer: yaşı ilanların ortasına yakın bir aracın yaş katkısı küçüktür. Yaşın
-# ortalama |katkısı| yaş bantlarında:
+# Yaş bantlarında ortalama |katkı| V biçiminde: ilanların ortasındaki yaşlarda en küçük, en yeni ve en eski araçlarda
+# en büyük, çünkü |katkı| ortalama bir ilandan uzaklığı ölçüyor (örnek ilanda yaşın ilk dokuzda olmaması da bundan).
 
 # %%
 AGE_BANDS = [(0, 5), (5, 9), (9, 13), (13, 17), (17, 100)]
@@ -602,12 +551,7 @@ age_abs.round(4).astype({"n": int}).rename(columns={"n": "ilan", "mean_abs": "ya
     "yaş")
 
 # %% [markdown]
-# **Ne görüyoruz.** Bölmeyi yaş veriyor. Yaşın ortalama |katkısı| genç grupta yaşlı gruptakinden büyük; bunu "tahmin
-# modeli yeni araçta yaşa daha çok bakıyor" diye okumak yanıltır. Yaş bantlarında ortalama |katkı| V biçiminde:
-# ilanların ortasındaki yaşlarda en küçük, en yeni ve en eski araçlarda en büyük. İki grup V'nin iki kolunu ve
-# çukurunu farklı oranlarda içerdiği için ortalamaları farklı. Öteki kalemlerde iki grubun farkı daha küçük.
-#
-# ### 4.4 Yaş ve km birlikte
+# ### 4.3 Yaş ve km birlikte
 #
 # Km'ye karşı km'nin katkısı, renk ilanın yaşı. Altında aynı 150–250 bin km bandında km'nin katkısının medyanı, 10
 # yaşın altındaki ve 10 yaş ve üstündeki ilanlarda (sınırlar eski zincirin).
@@ -645,93 +589,43 @@ km_age.round(4).rename({"young_n": "10 yaş altı: ilan", "old_n": "10 yaş ve �
 # araçta km'ye daha küçük bir düşüş yazıyor; bantta km'nin katkısının medyanı 10 yaşın altında daha eksi. Bunu "yaşlı
 # araçta km fiyatı daha az düşürür" diye okumak yanlış olur: aynı km'deki genç araç, yaşına göre çok km yapmış bir araç,
 # ve bu farkı yaşa mı km'ye mi yazacağını tahmin modeli seçiyor. Aynı karşılaştırma CatBoost'ta ters yönde çıkıyor
-# (5.4).
+# (5.2).
 
 # %% [markdown]
-# ## 5. Üç tahmin modeli
+# ## 5. İki tahmin modeli: LightGBM ve CatBoost
 #
-# **Soru.** 3. defterde (2.5) iki CatBoost tahmin modeli LightGBM'e yakın doğrulukta çıkmıştı. Aynı doğrulukta tahmin
-# modelleri payları aynı biçimde mi bölüyor?
+# **Soru.** 3. defterde (2.5) aynı matrislerdeki CatBoost LightGBM'e neredeyse eşit doğrulukta çıkmıştı. Aynı
+# doğrulukta iki tahmin modeli payları aynı biçimde mi bölüyor?
 #
-# ### 5.1 Üç son tahmin modeli
+# Not: 3. defterdeki kendi metin işleyişli CatBoost burada dışarıda bırakıldı; CatBoost 1.2.10'un `ShapValues`
+# çıktısında o modelin kategorik ve metin katkıları kendi kolonlarını izlemiyor ve süreçten sürece iki farklı
+# dağılım arasında değişiyor (`docs/notebook-weaknesses.md`).
 #
-# Üç tahmin modeli bütün ilanlarla eğitiliyor ve bütün ilanlarda açıklanıyor:
+# ### 5.1 Son tahmin modelleri ve paylar
 #
-# - **LightGBM**: 3. defterin son tahmin modeli, yani servis edilen tahmin modeli (`model.fit_final`; önbellekten).
-#   `shap_tools.final_lightgbm_shap` onu son tahmin modelinin matrisinde açıklar.
-# - **CatBoost, aynı matrislerde** (`shap_tools.final_catboost_shap`): aynı matris, kategorikler CatBoost'a kategorik
-#   olarak bildiriliyor.
-# - **CatBoost, kendi metin işleyişiyle** (`shap_tools.final_catboost_native_shap`): ham öznitelikler; araç modeli ve
-#   seri adı metin özniteliği, birer kolon.
-#
-# İki CatBoost 3. defterin ayarlarıyla (`model.CB_PARAMS`) eğitiliyor; burada yalnız açıklanmak için, hiçbir dosyaya
-# yazılmıyor. Katkıları CatBoost'un kendi SHAP'i (`ShapValues`), tek iş parçacığında. Üçü de son tahmin modeli olduğu
-# için karşılaştırma eşit koşulda: CatBoost'un kat modelleri saklanmıyor (`model.oof_catboost` yalnız tahminleri
-# döndürüyor), kat dışı SHAP'leri bu defterde yok. Tabloda üçünün 3. defterdeki kat dışı MAPE'si (önbellekteki
-# kayıtlardan), taban değerleri ve taban değer + katkılar ile tahmin arasındaki en büyük fark. Önbellekten:
+# İki tahmin modeli bütün ilanlarla eğitiliyor ve bütün ilanlarda açıklanıyor: 3. defterin son tahmin modeli
+# (`shap_tools.final_lightgbm_shap`) ve aynı matrislerde CatBoost (`shap_tools.final_catboost_shap`, `model.CB_PARAMS`
+# ile). Karşılaştırmada 3. bölümün kat dışı LightGBM payları da yan yana. Önbellekten:
 
 # %%
 final_trees = int(np.median(cache.load_or_run(model.oof_lightgbm, model_table, cv_folds)["trees"]))
 variants = {"lightgbm": cache.load_or_run(shap_tools.final_lightgbm_shap, model_table, final_trees),
-            "catboost": cache.load_or_run(shap_tools.final_catboost_shap, model_table),
-            "catboost_native": cache.load_or_run(shap_tools.final_catboost_native_shap, model_table)}
+            "catboost": cache.load_or_run(shap_tools.final_catboost_shap, model_table)}
 VARIANT_TR = {"oof": "LightGBM, kat dışı (3. bölüm)", "lightgbm": "LightGBM (son tahmin modeli)",
-              "catboost": "CatBoost, aynı matrislerde", "catboost_native": "CatBoost, kendi metin işleyişiyle"}
+              "catboost": "CatBoost, aynı matrislerde"}
 
 oof_mape = {"lightgbm": model.price_metrics(price, oof["pred_price"])["mape"],
             "catboost": model.price_metrics(price, np.expm1(cache.load_or_run(
-                model.oof_catboost, model_table, cv_folds)))["mape"],
-            "catboost_native": model.price_metrics(price, np.expm1(cache.load_or_run(
-                model.oof_catboost_native, model_table, cv_folds)))["mape"]}
-pd.DataFrame({"mape": pd.Series(oof_mape).round(2),
-              "base": {name: round(run["base"], 4) for name, run in variants.items()},
-              "additivity": {name: f"{run['additivity']:.1e}" for name, run in variants.items()}}).rename(
+                model.oof_catboost, model_table, cv_folds)))["mape"]}
+display(pd.DataFrame({"mape": pd.Series(oof_mape).round(2),
+                      "base": {name: round(run["base"], 4) for name, run in variants.items()},
+                      "additivity": {name: f"{run['additivity']:.1e}" for name, run in variants.items()}}).rename(
     index=VARIANT_TR, columns={"mape": "kat dışı MAPE (%, 3. defter)", "base": "taban değer (log)",
-                               "additivity": "taban + katkılar − tahmin, en büyük"}).rename_axis("tahmin modeli")
+                               "additivity": "taban + katkılar − tahmin, en büyük"}).rename_axis("tahmin modeli"))
 
-# %% [markdown]
-# **Ne görüyoruz.** Üç tahmin modelinin kat dışı doğruluğu birbirine yakın. Üçünde de taban değer ile katkıların
-# toplamı tahmini kayan nokta hassasiyetinde veriyor; taban değerler de birbirine çok yakın.
-#
-# ### 5.2 Katkı kendi kolonunu izliyor mu
-#
-# Paylar karşılaştırılmadan önce bir soru: her kalemin katkısı gerçekten o kalemin mi? Katkı ağırlıkla kalemin kendi
-# değerine bağlı olmalı: aynı kaput durumundaki ilanlarda kaput kaleminin katkıları birbirine yakın, farklı
-# durumlarda farklı olmalı. Ölçü (`shap_summary.own_share`): katkının ilanlar arasındaki varyansının, kalemin kendi
-# kolonunun değerlerine göre gruplanınca grup ortalamalarıyla açıklanan payı (sayısal kolonlar 20 dilimde). 1'e yakın:
-# katkı kendi kolonunu izliyor; 0'a yakın: izlemiyor. Etkileşimler yüzünden 1 olmak zorunda değil; markada katkı zaten
-# sıfıra yakın. Araç modeli adı burada sınanamıyor: yüzlerce değeri var ve öteki kategoriklerin çoğunu belirliyor.
-
-# %%
-OWN_ITEMS = [item for item in data.CAT + data.TEXT + data.NUM if item != "model"]
 runs = {"oof": explained, **variants}
-own = pd.DataFrame({name: {item: shap_summary.own_share(run["values"][item], listings[item]) for item in OWN_ITEMS}
-                    for name, run in runs.items()})
-native_series = pd.Series({column: shap_summary.own_share(variants["catboost_native"]["values"]["series"],
-                                                          listings[column]) for column in data.CAT + ["series"]})
-print(f"Kendi metin işleyişli CatBoost'ta 'seri adı' kaleminin katkısını en çok açıklayan kolon: "
-      f"{ITEM_TR[native_series.idxmax()]} ({native_series.max():.2f})")
-
-own.round(2).rename(index=ITEM_TR, columns=VARIANT_TR).rename_axis("kendi kolonunun açıkladığı pay")
-
-# %% [markdown]
-# **Ne görüyoruz.** İki LightGBM'de ve aynı matrisli CatBoost'ta kalemlerin çoğunun katkısı büyük ölçüde kendi
-# kolonuna göre ayrılıyor; düşük kalanlar katkısı çok küçük kalemler (marka, çekiş, tampon kalemleri) ve bilgisini
-# başka kalemlerle paylaşan hacim. Kendi metin işleyişli CatBoost'ta sayısal kalemler de öteki tahmin modellerindeki
-# gibi; ama kategorik kalemlerin hiçbiri kendi kolonunu izlemiyor, ve "seri adı" diye etiketlenen katkıyı en çok kaput
-# durumunun değerleri açıklıyor. Bu tahmin modelinin SHAP çıktısında kategorik ve metin kolonlarının katkıları kendi
-# kolonlarının adını taşımıyor. Aynı eğitim ayrı süreçlerde tekrarlanınca bu kalemlerin dağılımı iki ayrı biçim alıyor,
-# tahminler bit bit aynı kalırken (depo dışında ölçüldü; `docs/notebook-weaknesses.md`). Bu yüzden kendi metin
-# işleyişli CatBoost'tan aşağıda yalnız sayısal kalemler kullanılıyor: yaş, km ve motor.
-#
-# ### 5.3 Paylar
-#
-# 3.2'deki gruplar ve kural; ilk kolon 3. bölümün kat dışı payları.
-
-# %%
-variant_groups = {name: group_table(run["values"]) for name, run in runs.items() if name != "catboost_native"}
+variant_groups = {name: group_table(run["values"]) for name, run in runs.items()}
 variant_share = pd.DataFrame({name: table["share"] for name, table in variant_groups.items()}).loc[groups.index]
-variant_value = pd.DataFrame({name: table["value"] for name, table in variant_groups.items()}).loc[groups.index]
 final_gap = (variant_share["lightgbm"] - variant_share["oof"]).abs()
 print(f"Son tahmin modeli ile kat dışı arasında en büyük pay farkı: {final_gap.max():.2f} puan "
       f"({GROUP_TR[final_gap.idxmax()]})")
@@ -752,34 +646,29 @@ fig.tight_layout()
 plt.show()
 
 # %% [markdown]
-# **Ne görüyoruz.** Son tahmin modelinin payları kat dışı paylara çok yakın: bütün ilanlarla eğitilmek tahmin
-# modelinin neye dayandığını pek değiştirmiyor; en büyük fark adda. CatBoost ise payları belirgin başka bölüyor: yaşa
-# daha az, km'ye ve ada daha çok. İlk üç grup iki tahmin modelinde de yaş, motor ve km; sıraları farklı. Marka iki
+# **Ne görüyoruz.** İki tahmin modelinin kat dışı doğruluğu ve taban değerleri birbirine çok yakın; toplanabilirlik
+# kayan nokta hassasiyetinde. Son LightGBM'in payları kat dışı paylara çok yakın. CatBoost ise payları belirgin başka
+# bölüyor: yaşa daha az, km'ye ve ada daha çok; ilk üç grup ikisinde de yaş, motor ve km, sıraları farklı. Marka iki
 # tahmin modelinde de sıfıra yakın.
 #
-# ### 5.4 Yaş ile km: toplam yakın, bölüşüm tahmin modeline bağlı
+# ### 5.2 Yaş ile km: toplam yakın, bölüşüm tahmin modeline bağlı
 #
-# Üç tahmin modeli aynı ilanları açıklıyor. Her ilanda yaşın katkısı, km'nin katkısı ve ikisinin toplamı son LightGBM
-# ile iki CatBoost arasında ne kadar örtüşüyor (ilan başına korelasyon)? Altında her tahmin modelinde yaşın, km'nin ve
-# ikisinin toplamının ortalama |katkısı|, 4.2'deki km pencerelerinin ilk adımı ve 4.4'teki aynı km bandında yaşa göre
+# İki tahmin modeli aynı ilanları açıklıyor. Her ilanda yaşın katkısı, km'nin katkısı ve ikisinin toplamı son LightGBM
+# ile CatBoost arasında ne kadar örtüşüyor (ilan başına korelasyon)? Altında her tahmin modelinde yaşın, km'nin ve
+# ikisinin toplamının ortalama |katkısı|, 4.2'deki km pencerelerinin ilk adımı ve 4.3'teki aynı km bandında yaşa göre
 # km katkısı.
 
 # %%
 lgb_values = variants["lightgbm"]["values"]
-agreement = {}
-for name in ["catboost", "catboost_native"]:
-    other = variants[name]["values"]
-    agreement[name] = {
-        "age": np.corrcoef(lgb_values["vehicle_age"], other["vehicle_age"])[0, 1],
-        "mileage": np.corrcoef(lgb_values["gb_mileage"], other["gb_mileage"])[0, 1],
-        "age_mileage": np.corrcoef(lgb_values["vehicle_age"] + lgb_values["gb_mileage"],
-                                   other["vehicle_age"] + other["gb_mileage"])[0, 1]}
-agreement = pd.DataFrame(agreement).T
+cb_values = variants["catboost"]["values"]
+agreement = pd.Series({
+    "age": np.corrcoef(lgb_values["vehicle_age"], cb_values["vehicle_age"])[0, 1],
+    "mileage": np.corrcoef(lgb_values["gb_mileage"], cb_values["gb_mileage"])[0, 1],
+    "age_mileage": np.corrcoef(lgb_values["vehicle_age"] + lgb_values["gb_mileage"],
+                               cb_values["vehicle_age"] + cb_values["gb_mileage"])[0, 1]})
+print("Son LightGBM ile CatBoost, ilan başına korelasyon:",
+      agreement.round(4).rename({"age": "yaş", "mileage": "km", "age_mileage": "yaş + km"}).to_dict())
 
-agreement.round(4).rename(index=VARIANT_TR, columns={"age": "yaş", "mileage": "km", "age_mileage": "yaş + km"}
-                          ).rename_axis("son LightGBM ile, ilan başına korelasyon")
-
-# %%
 split_table = {}
 for name, run in runs.items():
     age_c, km_c = run["values"]["vehicle_age"], run["values"]["gb_mileage"]
@@ -800,39 +689,12 @@ split_table.round(4).rename(index=VARIANT_TR, columns={
 
 # %% [markdown]
 # **Ne görüyoruz.** Yaşın ve km'nin ayrı ayrı katkıları tahmin modelinden tahmin modeline belirgin değişiyor:
-# LightGBM yaşa, iki CatBoost km'ye daha çok pay veriyor. İkisinin toplamı ise hemen hemen aynı: ilan başına
-# korelasyonu ayrı ayrı katkılarınkinden yüksek, ortalama |toplamı| dört satırda birbirine yakın. İlk km adımında iki
-# CatBoost'un km'ye yazdığı düşüş LightGBM'inkinin belirgin üstünde; aynı km bandında yaşa göre km katkısı
-# CatBoost'larda ters yönde: genç araçta değil, yaşlı araçta daha eksi. Motorun katkısı da tahmin modeline göre
-# değişiyor. Sonuç: yaş ile km'nin birlikte katkısı üç tahmin modelinin üzerinde anlaştığı bir sayı. İkisi arasındaki
-# bölüşüm, km'nin "100 bin km başına bedeli" ve "yaşlı araçta km daha az düşürür" gibi okumalar tahmin modelinin
-# seçimi; veriden okunmaz.
-#
-# ### 5.5 Adın parça sayısı
-#
-# 3.3'teki büyüme tahmin modelleri arasında karşılaştırmayı da bozar. Her tahmin modelinde adın işaretli toplamı ve
-# 170 SVD kolonunun ayrı ayrı toplamı:
-
-# %%
-name_pieces = {}
-for name, run in runs.items():
-    if name == "catboost_native":
-        continue
-    columns = [column for column in run["abs_mean"].index if column.startswith(("model_", "series_"))]
-    name_pieces[name] = {"columns": len(columns), "signed": variant_value.loc["model_series", name],
-                         "columns_sum": run["abs_mean"][columns].sum()}
-name_pieces = pd.DataFrame(name_pieces).T
-name_pieces["ratio"] = name_pieces["columns_sum"] / name_pieces["signed"]
-
-name_pieces.round(4).astype({"columns": int}).rename(index=VARIANT_TR, columns={
-    "columns": "adın kolonu", "signed": "işaretli toplam", "columns_sum": "kolonların ayrı toplamı",
-    "ratio": "oran"}).rename_axis("tahmin modeli")
-
-# %% [markdown]
-# **Ne görüyoruz.** Üç satırda da adın kolonları ayrı ayrı toplanınca işaretli toplamın iki katını aşıyor ve
-# kat sayısı tahmin modeline göre değişiyor. Adı daha az kolonla gören bir tahmin modeli (kendi metin işleyişli
-# CatBoost adı iki kolonla görüyor) ayrı toplamda bu kadar büyümezdi; ayrı toplamla tahmin modellerini karşılaştırmak,
-# girdilerinin nasıl bölündüğünü karşılaştırmak olurdu.
+# LightGBM yaşa, CatBoost km'ye daha çok pay veriyor. İkisinin toplamı ise hemen hemen aynı: ilan başına korelasyonu
+# ayrı ayrı katkılarınkinden yüksek, ortalama |toplamı| üç satırda birbirine yakın. İlk km adımında CatBoost'un km'ye
+# yazdığı düşüş LightGBM'inkinin belirgin üstünde; aynı km bandında yaşa göre km katkısı CatBoost'ta ters yönde: genç
+# araçta değil, yaşlı araçta daha eksi. Sonuç: yaş ile km'nin birlikte katkısı iki tahmin modelinin üzerinde anlaştığı
+# bir sayı. İkisi arasındaki bölüşüm, km'nin "100 bin km başına bedeli" ve "yaşlı araçta km daha az düşürür" gibi
+# okumalar tahmin modelinin seçimi; veriden okunmaz.
 
 # %% [markdown]
 # ## Özet
@@ -846,9 +708,8 @@ name_pieces.round(4).astype({"columns": int}).rename(index=VARIANT_TR, columns={
 #   yakın grupların sırası kattan kata oynuyor.
 # - **Yön ve biçim (4):** yaş ve km arttıkça katkı azalıyor, güç arttıkça artıyor; yaşın ve km'nin eğrisi düzgün,
 #   gücünki basamaklı. |katkı| ortalama bir ilandan uzaklığı ölçer: yaşınki V biçiminde.
-# - **Üç tahmin modeli (5):** aynı doğrulukta tahmin modelleri payları farklı bölüyor; yaş ile km'nin toplamı yakın,
-#   aralarındaki bölüşüm değil. Kendi metin işleyişli CatBoost'un kategorik ve metin katkıları kendi kolonlarını
-#   izlemiyor; ondan yalnız sayısal kalemler kullanıldı.
+# - **İki tahmin modeli (5):** aynı doğrulukta iki tahmin modeli payları farklı bölüyor; yaş ile km'nin toplamı yakın,
+#   aralarındaki bölüşüm değil.
 #
 # **Bu sayılar nasıl okunmalı.** SHAP tahmin modelinin ne yaptığını anlatır, fiyatın neden öyle olduğunu değil; öteki
 # öznitelikler sabitken bir özniteliğin fiyatla ilişkisi 2. defterin hedonik regresyonunda. Birlikte değişen
@@ -860,10 +721,8 @@ name_pieces.round(4).astype({"columns": int}).rename(index=VARIANT_TR, columns={
 # %% [markdown]
 # ## Başlık sayıları
 #
-# Defterin sayıları tek tabloda, her biri hesaplandığı bölümle. Tablo iki iş görüyor: sonuçları bir arada gösteriyor ve
-# defter yeniden çalıştırıldığında sayıların değişip değişmediği bu tablodan denetleniyor; bu yüzden kısa tutulmadı.
-# Anahtarlar kod adı olduğu için İngilizce; sayılar yukarıdaki tablolardaki gibi yuvarlandı. Kendi metin işleyişli
-# CatBoost'un sayıları tabloda yok: atıfları koşumdan koşuma iki biçim arasında gidip geliyor (5.2).
+# Defterin sayıları tek tabloda, her biri hesaplandığı bölümle. Anahtarlar kod adı olduğu için İngilizce; sayılar
+# yukarıdaki tablolardaki gibi yuvarlandı.
 
 # %%
 rows = [
@@ -899,27 +758,20 @@ rows = [
     ("hp_band_ratio", float(round(hp_ratio, 4)), "güç: en üst bant / en alt bant çarpanı", "4.2"),
     ("km_first_step_pct", float(round(km_steps["drop_per_100k"].iloc[0], 2)),
      "km: ilk adımda 100 bin km başına düşüş (%)", "4.2"),
-    ("cohort_split", f"{split_item} <= {threshold:g}", "iki grubun bölmesi", "4.3"),
-    ("cohort_age_mean_abs_left", float(round(cohort_abs.loc["vehicle_age", "left"], 4)),
-     "yaşın ortalama |katkısı|, bölmenin genç tarafı", "4.3"),
-    ("cohort_age_mean_abs_right", float(round(cohort_abs.loc["vehicle_age", "right"], 4)),
-     "yaşın ortalama |katkısı|, bölmenin yaşlı tarafı", "4.3"),
-    ("km_band_young_median", float(round(km_age["young"], 4)), "150–250 bin km, 10 yaş altı: km katkısı", "4.4"),
-    ("km_band_old_median", float(round(km_age["old"], 4)), "150–250 bin km, 10 yaş ve üstü: km katkısı", "4.4"),
+    ("km_band_young_median", float(round(km_age["young"], 4)), "150–250 bin km, 10 yaş altı: km katkısı", "4.3"),
+    ("km_band_old_median", float(round(km_age["old"], 4)), "150–250 bin km, 10 yaş ve üstü: km katkısı", "4.3"),
     ("final_oof_max_share_gap", float(round(final_gap.max(), 2)), "son tahmin modeli ile kat dışı: en büyük pay farkı",
-     "5.3"),
+     "5.1"),
     ("catboost_share_age_pct", float(round(variant_share.loc["vehicle_age", "catboost"], 1)),
-     "aynı matrisli CatBoost: yaşın payı (%)", "5.3"),
+     "aynı matrisli CatBoost: yaşın payı (%)", "5.1"),
     ("catboost_share_mileage_pct", float(round(variant_share.loc["gb_mileage", "catboost"], 1)),
-     "aynı matrisli CatBoost: km'nin payı (%)", "5.3"),
-    ("catboost_corr_age_mileage", float(round(agreement.loc["catboost", "age_mileage"], 4)),
-     "son LightGBM ile CatBoost: yaş + km katkısının ilan başına korelasyonu", "5.4"),
-    ("catboost_corr_mileage", float(round(agreement.loc["catboost", "mileage"], 4)),
-     "son LightGBM ile CatBoost: km katkısının ilan başına korelasyonu", "5.4"),
+     "aynı matrisli CatBoost: km'nin payı (%)", "5.1"),
+    ("catboost_corr_age_mileage", float(round(agreement["age_mileage"], 4)),
+     "son LightGBM ile CatBoost: yaş + km katkısının ilan başına korelasyonu", "5.2"),
+    ("catboost_corr_mileage", float(round(agreement["mileage"], 4)),
+     "son LightGBM ile CatBoost: km katkısının ilan başına korelasyonu", "5.2"),
     ("catboost_km_first_step_pct", float(round(split_table.loc["catboost", "km_step"], 2)),
-     "aynı matrisli CatBoost: ilk km adımında 100 bin km başına düşüş (%)", "5.4"),
-    ("catboost_name_columns_ratio", float(round(name_pieces.loc["catboost", "ratio"], 4)),
-     "aynı matrisli CatBoost: adın kolon toplamı / işaretli toplam", "5.5"),
+     "aynı matrisli CatBoost: ilk km adımında 100 bin km başına düşüş (%)", "5.2"),
 ]
 headline = {key: value for key, value, _, _ in rows}
 

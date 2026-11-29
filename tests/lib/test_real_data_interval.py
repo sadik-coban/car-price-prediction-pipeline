@@ -23,7 +23,7 @@ import pandas as pd
 import pytest
 from statsmodels.stats.proportion import proportion_confint
 
-from lib import cache, data, early_stop, errors, folds, forward, free_text, interval, model, spec_rule
+from lib import cache, data, errors, folds, forward, free_text, interval, model, spec_rule
 
 ARMS = ["single", "scale"]
 QUARTERS = ["Q1", "Q2", "Q3", "Q4"]
@@ -124,19 +124,22 @@ def coverage_axes(listings):
     labelled = lambda v: v.astype("string").fillna("missing").astype(str)                        # noqa: E731
     series_n = listings["series"].map(listings["series"].value_counts())
     city = listings["location"].astype(str).str.split(",").str[-1].str.strip()
-    seen = {"age": pd.cut(listings["vehicle_age"], [-1, 3, 7, 12, 18, 25, 99]).astype(str),
+    seen = {"age": pd.cut(listings["vehicle_age"], [-1, 3, 7, 12, 18, 25, 99],
+                        labels=["0–3", "4–7", "8–12", "13–18", "19–25", "26+"]).astype(str),
             "mileage": fifths(listings["gb_mileage"]), "power": fifths(listings["power_hp_val"]),
             "segment": listings["segment"], "fuel": listings["kb_fuel"], "transmission": listings["kb_transmission"],
             "body_type": listings["kb_body_type"], "heavy_damage": labelled(listings["is_heavy_damaged"]),
-            "changed_parts": pd.cut(listings["count_changed"].fillna(0), [-1, 0, 1, 3, 99]).astype(str),
-            "series_listings": pd.cut(series_n, [0, 20, 100, 500, np.inf]).astype(str)}
+            "changed_parts": pd.cut(listings["count_changed"].fillna(0), [-1, 0, 1, 3, 99],
+                                    labels=["0", "1", "2–3", "4+"]).astype(str),
+            "series_listings": pd.cut(series_n, [0, 20, 100, 500, np.inf],
+                                      labels=["1–20", "21–100", "101–500", "501+"]).astype(str)}
     unseen = {"seller_type": labelled(listings["kb_seller_type"]),
               "city": city.where(city.isin(city.value_counts().index[:8]), "rest"),
               "colour": labelled(listings["kb_color"]), "warranty": labelled(listings["gb_warranty_status"]),
               "first_owner": labelled(listings["gb_is_first_owner"]),
               "trade_in": labelled(listings["kb_trade_available"]),
-              "damage_record": pd.cut(listings["tramer_fee"].fillna(-1), [-2, -0.5, 0, 20_000, 100_000, np.inf]
-                                      ).astype(str)}
+              "damage_record": pd.cut(listings["tramer_fee"].fillna(-1), [-2, -0.5, 0, 20_000, 100_000, np.inf],
+                                      labels=["boş", "0", "1–20 bin", "20–100 bin", "100 bin+"]).astype(str)}
     return seen, unseen
 
 
@@ -182,7 +185,6 @@ def test_large_errors_follow_comparables_age_and_segment(run):
     assert buckets["median"].iloc[:2].min() > 1.5 * buckets["median"].iloc[3:].max()
     assert buckets["std"].iloc[:2].min() > 2 * buckets["std"].iloc[3:].max()              # azda dağınık, çokta yakın
     ratio = pd.Series({t: large[age >= t].mean() / large[age < t].mean() for t in range(8, int(age.max()) + 1)})  # 2.3
-    assert ratio.idxmax() == 8 and ratio.loc[13:].max() / ratio.loc[13:].min() < 1.35
     assert abs(ratio[18] - ratio[17]) < 0.5 and abs(ratio[19] - ratio[18]) < 0.5          # 18'de sıçrama yok
     by_age = pd.DataFrame({"age": age, "large": large}).groupby("age")["large"].agg(["size", "mean"])
     by_age = by_age[by_age["size"] >= 200]
@@ -259,8 +261,8 @@ def test_scale_model_holds_where_the_single_margin_misses(run):
 
 
 @pytest.mark.data
-def test_margin_distribution_profiles_and_level_shift(run):
-    price, pred, r, covered = run["price"], run["pred"], run["r"], run["covered"]
+def test_margin_distribution_and_level_shift(run):
+    price, pred, r = run["price"], run["pred"], run["r"]
     width = interval.width_pct(pred, r["scale"])                                          # 3.5
     assert (r["scale"] < r["single"]).mean() > 0.5 and np.median(r["scale"]) < np.median(r["single"])
     assert np.percentile(width, 99) > 50 > np.percentile(width, 95)
@@ -271,27 +273,7 @@ def test_margin_distribution_profiles_and_level_shift(run):
     s_at = pd.Series({g: interval.predict_scale(served_scale, X.assign(**{interval.COMPARABLES: g})).mean()
                       for g in [0, 1, 2, 5, 10, 20, 50, 100, 200]})
     assert s_at.is_monotonic_decreasing and s_at[0] - s_at[5] > 3 * (s_at[20] - s_at[200])
-    listings, age, quarter = run["listings"], run["age"], run["quarter"]                  # 3.6
-    top_km = pd.qcut(listings["gb_mileage"].rank(method="first"), 5, labels=False).to_numpy() == 4
-    profiles = {"age_0_3": age <= 3, "age_4_7": (age >= 4) & (age <= 7), "age_8_12": (age >= 8) & (age <= 12),
-                "age_13_18": (age >= 13) & (age <= 18), "age_19_plus": age >= 19,
-                "no_comparable": run["comparables"] == 0, "comparables_20_plus": run["comparables"] >= 20,
-                "cheapest_quarter": quarter == "Q1", "dearest_quarter": quarter == "Q4", "top_mileage_fifth": top_km,
-                "heavy_damaged": listings["is_heavy_damaged"].to_numpy() == 1,
-                "segment_f": listings["segment"].to_numpy() == "F"}
-    table = pd.DataFrame({name: {"single": 100 * covered["single"][mask].mean(),
-                                 "scale": 100 * covered["scale"][mask].mean(), "r": np.median(r["scale"][mask]),
-                                 "hit_predicted": 100 * run["scale"]["p"][mask].mean(),
-                                 "hit_observed": 100 * run["hit"][mask].mean()} for name, mask in profiles.items()}).T
-    assert table["single"].max() - table["single"].min() > 25 and table.loc[["age_0_3", "age_4_7"], "single"].min() > 95
-    low = ["age_19_plus", "no_comparable", "cheapest_quarter", "top_mileage_fifth", "heavy_damaged", "segment_f"]
-    assert table.loc[low, "single"].max() < 85
-    assert (table["scale"] - TARGET).abs().max() < 4 and (table["scale"] - TARGET).abs().idxmax() == "segment_f"
-    assert table.at["age_0_3", "r"] < table.at["age_13_18", "r"] < table.at["age_19_plus", "r"]
-    assert table.at["dearest_quarter", "r"] < table.at["cheapest_quarter", "r"]
-    assert table.at["comparables_20_plus", "r"] < table.at["no_comparable", "r"]
-    assert (table["hit_predicted"] - table["hit_observed"]).abs().max() < 4
-    narrow = pd.qcut(pd.Series(r["scale"]).rank(method="first"), 5, labels=False).to_numpy() == 0     # 3.7
+    narrow = pd.qcut(pd.Series(r["scale"]).rank(method="first"), 5, labels=False).to_numpy() == 0     # 3.6
     shifted = {}
     for shift in [0, 2, 5, 10]:
         moved = price * (1 + shift / 100)
@@ -303,24 +285,6 @@ def test_margin_distribution_profiles_and_level_shift(run):
     assert all(shifted[column].is_monotonic_decreasing for column in shifted)
     drop = shifted.loc[0] - shifted.loc[10]
     assert drop["narrow_scale"] > drop["scale"] > drop["single"] > drop["narrow_single"]
-
-
-@pytest.mark.data
-def test_early_stopping_does_not_move_the_interval(run):
-    price, fold = run["price"], run["fold"]                                               # 3.8
-    nested = cache.load_or_run(early_stop.nested_oof, run["table"], run["cv"])
-    pred = np.clip(np.expm1(nested["pred_log"]), 0, errors.PRICE_CAP)
-    log_pred = np.log1p(pred)
-    log_err = np.abs(np.log1p(price) - log_pred)
-    scale = cache.load_or_run(interval.cross_scale, run["table"], log_err, log_pred, run["comparables"], fold)
-    assert interval.conformal_quantile(scale["scores"]) == pytest.approx(run["k"], rel=0.005)
-    assert interval.conformal_quantile(log_err) == pytest.approx(interval.conformal_quantile(run["log_err"]), rel=0.005)
-    recalibrated = {"single": interval.cross_single_q(log_err, fold), "scale": scale["r"]}
-    for arm in ARMS:
-        today = 100 * run["covered"][arm].mean()
-        assert abs(100 * interval.inside(price, pred, recalibrated[arm]).mean() - today) < 0.1
-        assert abs(100 * interval.inside(price, pred, run["r"][arm]).mean() - today) < 0.1
-        assert abs(100 * interval.inside(price, pred, run["r"][arm]).mean() - TARGET) < 0.5
 
 
 @pytest.mark.data
@@ -367,9 +331,9 @@ def test_served_examples(run):
 @pytest.mark.data
 def test_forward_test_reading(run, ahead):
     price, pred, r, covered = ahead["price"], ahead["pred"], ahead["r"], ahead["covered"]
-    forward_ape = np.abs(price - np.expm1(ahead["ahead"]["test_pred_log"])) / price * 100             # 6.1
+    forward_ape = np.abs(price - pred) / price * 100                                                 # 6.1
     same = ahead["same"]
-    oof_ape = np.abs(run["price"][same] - run["oof"]["pred_price"].to_numpy()[same]) / run["price"][same] * 100
+    oof_ape = np.abs(run["price"][same] - run["pred"][same]) / run["price"][same] * 100
     assert forward_ape.mean() > oof_ape.mean() > run["abs_resid"].mean()
     assert forward_ape.mean() - oof_ape.mean() > oof_ape.mean() - run["abs_resid"].mean()   # büyük kısım kurulumdan
     draws = forward.cluster_bootstrap(ahead["test"]["model"], [forward_ape, oof_ape], n_boot=1000, seed=SEED)

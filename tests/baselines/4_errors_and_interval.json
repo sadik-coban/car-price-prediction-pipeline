@@ -1,5 +1,5 @@
 {
-  "accepted": "Group coverage gets binomial intervals (3.4) and the description run's difference gets a paired-bootstrap interval (7): seven new keys, existing 48 unchanged",
+  "accepted": "clean-notebooks: hedonik OOF ve R2 ayrıştırma düzeltmesi, PRICE_CAP tutarlılığı, bozuk catboost_native SHAP çıkarıldı ve 5 defter sadeleştirildi",
   "headline": {
     "oof_r2_price": 0.9745,
     "oof_r2_log": 0.9699,
@@ -33,9 +33,6 @@
     "single_unseen_groups_below": 6,
     "scale_unseen_groups_below": 2,
     "narrow_fifth_scale_coverage_at_5pct_pct": 73.59,
-    "recalibrated_scale_k": 2.0859,
-    "recalibrated_scale_coverage_pct": 90.12,
-    "today_r_scale_coverage_pct": 90.06,
     "hit_mean_predicted_pct": 78.3,
     "hit_mean_observed_pct": 78.3,
     "hit_brier_skill_pct": 12.2,

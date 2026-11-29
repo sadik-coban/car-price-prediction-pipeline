@@ -88,13 +88,32 @@ def difference_test(fit_a, fit_b, clusters, terms):
     return pd.DataFrame(rows, index=terms)
 
 
-def oof_predictions(X, y, folds):
+def oof_predictions(X, y, folds, group=None):
     """
     Kat dışı en küçük kareler tahminleri: her katın satırları yalnız öteki katlarda kurulan regresyonla tahmin edilir.
-    Eğitim katlarında hiç görülmeyen bir kukla düzeyi sıfır katsayı alır (en küçük normlu çözüm), yani o satır kalan
-    kolonlardan tahmin edilir. X: tasarım matrisi (numpy dizisi), y: hedef. Döndürür: satır başına bir tahmin.
+    group verilmezse eğitim katlarında hiç görülmeyen bir kukla düzeyi sıfır katsayı alır. group verilirse o kolonun
+    sabit etkisi eğitim katlarında grup içi dönüşümle kestirilir (görülen gruplara eğitimdeki kendi sabit etkisi eklenir);
+    eğitimde hiç görülmemiş bir gruptaki satırlar yalnız X üzerinden kurulan regresyondan (sabit terim varsa eğitim
+    ortalamasından) tahmin edilir. X: tasarım matrisi (numpy dizisi), y: hedef. Döndürür: satır başına bir tahmin.
     """
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=float)
     pred = np.zeros(len(y))
+    if group is None:
+        for train, valid in folds:
+            pred[valid] = X[valid] @ np.linalg.lstsq(X[train], y[train], rcond=None)[0]
+        return pred
+    group = np.asarray(group, dtype=object)
     for train, valid in folds:
-        pred[valid] = X[valid] @ np.linalg.lstsq(X[train], y[train], rcond=None)[0]
+        beta_base = np.linalg.lstsq(X[train], y[train], rcond=None)[0]
+        g_tr, g_va = pd.Series(group[train]), pd.Series(group[valid])
+        X_df = pd.DataFrame(X[train])
+        X_d = (X_df - X_df.groupby(g_tr.values).transform("mean")).to_numpy()
+        y_d = y[train] - pd.Series(y[train]).groupby(g_tr.values).transform("mean").to_numpy()
+        beta_w = np.linalg.lstsq(X_d, y_d, rcond=None)[0]
+        fe = pd.Series(y[train] - X[train] @ beta_w).groupby(g_tr.values).mean()
+        mapped = g_va.map(fe)
+        seen = mapped.notna().to_numpy()
+        pred[valid[seen]] = X[valid[seen]] @ beta_w + mapped[seen].to_numpy()
+        pred[valid[~seen]] = X[valid[~seen]] @ beta_base
     return pred

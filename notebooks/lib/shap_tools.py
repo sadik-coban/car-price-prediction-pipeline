@@ -92,11 +92,10 @@ def oof_shap(table, cv_folds, expected_log):
             "abs_mean": pd.Series(abs_sum / n, index=columns), "additivity": additivity}
 
 
-def _explained(contrib, pred_log, columns, item_columns=None):
+def _explained(contrib, pred_log, columns):
     """Bütün ilanlarda açıklanan bir son tahmin modelinin sonucu (oof_shap'ın sözlüğünün kat dışı olmayan hâli)."""
     gap = _check_additivity(contrib, pred_log)
-    values = (pd.DataFrame(contrib[:, :-1], columns=columns)[item_columns] if item_columns is not None
-              else items(contrib[:, :-1], columns))
+    values = items(contrib[:, :-1], columns)
     return {"values": values.reset_index(drop=True), "base": float(contrib[0, -1]),
             "pred_log": np.asarray(pred_log, dtype=float),
             "abs_mean": pd.Series(np.abs(contrib[:, :-1]).mean(axis=0), index=columns), "additivity": gap}
@@ -128,22 +127,3 @@ def final_catboost_shap(table):
     regressor.fit(pool)
     contrib = regressor.get_feature_importance(pool, type="ShapValues", thread_count=1)
     return _explained(contrib, regressor.predict(pool), list(X.columns))
-
-
-def final_catboost_native_shap(table):
-    """
-    CatBoost, kendi metin işleyişiyle (3. defter, 2.5), bütün ilanlarla: ham öznitelikler (data.FEATURES),
-    kategorikler kategorik, araç modeli ve seri adı metin özniteliği olarak; model.CB_PARAMS ile. SHAP CatBoost'un
-    kendi ShapValues'ı, tek iş parçacığında; araç modeli ve seri adı birer kolon. Döndürür: final_lightgbm_shap'ınkiyle
-    aynı sözlük. Sınır (5. defter, 5.2): bu tahmin modelinde kategorik ve metin kolonlarının katkıları kendi
-    kolonlarının değerlerini izlemiyor ve aynı eğitim ayrı süreçlerde iki ayrı dağılım veriyor (tahminler bit bit aynı);
-    sayısal kalemler her iki durumda da kendi kolonlarını izliyor.
-    """
-    X = table[data.FEATURES].reset_index(drop=True)
-    pool = Pool(X, np.log1p(table["price"].to_numpy(dtype=float)),
-                cat_features=[X.columns.get_loc(c) for c in data.CAT],
-                text_features=[X.columns.get_loc(c) for c in data.TEXT])
-    regressor = CatBoostRegressor(**model.CB_PARAMS)
-    regressor.fit(pool)
-    contrib = regressor.get_feature_importance(pool, type="ShapValues", thread_count=1)
-    return _explained(contrib, regressor.predict(pool), list(X.columns), item_columns=ITEMS)

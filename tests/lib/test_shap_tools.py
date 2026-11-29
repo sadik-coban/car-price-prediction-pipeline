@@ -87,13 +87,12 @@ def test_contributions_are_shap_treeexplainer(table):
 
 def test_final_models_explain_their_own_predictions(table, sandbox, monkeypatch):
     monkeypatch.setitem(model.CB_PARAMS, "iterations", 50)          # sınanan özellikler tur sayısına bağlı değil
-    table = table.assign(series=table["series"] + " Serisi")       # CatBoost'un iki kelimelik sözlüğü boş kalmasın
     every = np.arange(len(table))
     X, _, _ = model.fold_matrices(table, every, every)
     lightgbm = shap_tools.final_lightgbm_shap(table, 30)
     assert np.array_equal(lightgbm["pred_log"], model.fit_final(table, 30).predict(X))
     assert len(list((sandbox / "cache").glob("fit_final-*.pkl"))) == 1      # son tahmin modeli önbellekten
-    for out in (lightgbm, shap_tools.final_catboost_shap(table), shap_tools.final_catboost_native_shap(table)):
+    for out in (lightgbm, shap_tools.final_catboost_shap(table)):
         assert list(out["values"].columns) == shap_tools.ITEMS and len(out["values"]) == len(table)
         assert np.allclose(out["values"].sum(axis=1) + out["base"], out["pred_log"], atol=1e-6)
         assert out["additivity"] < shap_tools.ADDITIVITY_TOL

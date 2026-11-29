@@ -265,14 +265,6 @@ price_change_table.rename(
     columns={"listings": "ilan", "pct": "bütün ilanlara oranı (%)"})
 
 # %% [markdown]
-# Fiyatı değişen ilanlardan birkaçı (ilan numarası olmadan):
-
-# %%
-per_ad[price_changed].reset_index(drop=True).head(4).rename(
-    columns={"n_snapshots": "görüldüğü tarama", "n_prices": "farklı fiyat", "first_price": "ilk fiyat",
-             "last_price": "son fiyat"})
-
-# %% [markdown]
 # **Ne görüyoruz.** İlanların önemli bir kısmı birden çok taramada görülmüş ve bunların bir bölümünün fiyatı
 # değişmiş. İndirim zamdan daha sık; değişip ilk fiyatına dönen ilan çok az. Bu fiyat geçmişi bilgi taşıyor ama
 # tahmin modeli kullanmıyor: her ilanın yalnız son satırı, yani son fiyatı, tahmin modeline giriyor.
@@ -308,11 +300,6 @@ mixed = ad_plates["has_tr"] & ~ad_plates["all_tr"]   # hem TR hem başka plakal�
 print("Hiç TR satırı olmayan ilan:", dropped.sum())
 print("Hem TR hem başka plakalı satırı olan ilan:", mixed.sum())
 
-# %% [markdown]
-# Dışarıda kalan ilanlar hangi plakadan? Her ilan, satırlarında görülen plaka türleriyle sayılıyor; iki farklı türle
-# görülen bir ilan olsaydı tabloda iki tür birlikte (ör. `blue+empty`) ayrı bir satır olarak çıkardı.
-
-# %%
 dropped_rows = plate_rows[plate_rows["ad_id"].isin(ad_plates.index[dropped])]
 dropped_kinds = dropped_rows.groupby("ad_id")["kind"].agg(lambda kinds: "+".join(sorted(set(kinds))))
 
@@ -432,19 +419,6 @@ print(f"Kilometresi 1000'in katı olan ilan: %{100 * round_km.mean():.1f}")
 print("Yuvarlak olmayan km'de fiyat hariç katı fazla satır:", no_price_non_round_extra)
 
 # %% [markdown]
-# Katı tanımın grupları: kaç grup var ve en çok tekrar edenler hangileri? Grup başına satır sayısı
-# `groupby(...).size()` ile bulunuyor; `dropna=False` boş değerleri de bir değer gibi gruplar.
-
-# %%
-strict_group_sizes = listings.groupby(STRICT_KEY, dropna=False).size()
-repeated_groups = strict_group_sizes[strict_group_sizes > 1]
-print("Katı tanımda tekrar grubu:", len(repeated_groups))
-
-most_repeated = repeated_groups.nlargest(5).reset_index(name="n")
-most_repeated[["model", "gb_year", "price", "n"]].rename(
-    columns={"model": "araç modeli", "gb_year": "model yılı", "price": "fiyat (₺)", "n": "ilan"})
-
-# %% [markdown]
 # **Ne görüyoruz.** Katı ve gevşek tanım çok az tekrar buluyor. Bunların bir kısmı gerçek tekrar ilan, bir kısmı
 # yaygın araç modellerinde tesadüfi çakışma. İlk iki tanım fiyat eşitliği istediği için fiyatı değiştirilip yeniden
 # yayımlanan ilanı göremez; fiyat hariç tanım çok daha fazla tekrar buluyor. İlanların büyük çoğunluğunda kilometre
@@ -464,10 +438,11 @@ most_repeated[["model", "gb_year", "price", "n"]].rename(
 # kullanılmalı? Seçilen kural: **hacim = üst sınır, güç = iki sınırın ortalaması** (orta nokta). Burada bu kural
 # veriyle sınanıyor. Fiyat hiç kullanılmıyor; kural fiyattan bilgi taşıyamaz.
 #
-# ### 2.1 Kural veride
+# ### 2.1 Kesin, aralıklı ve kural
 #
-# Veritabanındaki `engine_cc_val` ve `power_hp_val` kolonları aralığın orta noktası. `data.add_features` ikisinin de
-# üstüne bu kuralla yazıyor. Kural veritabanındaki değeri kaç ilanda değiştiriyor?
+# Veritabanındaki `engine_cc_val` ve `power_hp_val` kolonları aralığın orta noktası; `data.add_features` hacimde
+# bunun yerine üst sınırı yazar. İki ölçüyü alt alta tek bir tabloda toplayıp her satırı **kesin** (aralık değil ve
+# değeri var), **aralıklı** (bazıları açık uçlu: yalnız bir sınırı var) ya da **değer yok** olarak sayıyoruz.
 
 # %%
 for column in ["engine_cc_val", "power_hp_val"]:
@@ -475,62 +450,34 @@ for column in ["engine_cc_val", "power_hp_val"]:
     differs = (rule_value != db_value) & rule_value.notna() & db_value.notna()
     print(f"{column}: {differs.sum()} ilanda veritabanındaki değerden farklı")
 
-# %% [markdown]
-# Güçte kural veritabanıyla aynı değeri veriyor (iki sınırın ortalaması zaten orta nokta). Hacimde değer, hacmi
-# aralık olarak verilmiş ilanlarda değişiyor: orta nokta yerine üst sınır. Aralıklı ilanlardan örnekler, sitenin
-# verdiği iki sınır ve tahmin modelinin kullandığı tek sayı:
-
-# %%
-engine_columns = ["model", "engine_cc_low", "engine_cc_up", "engine_cc_val",
-                  "power_hp_low", "power_hp_up", "power_hp_val"]
-has_cc_range = listings["engine_cc_is_range"].fillna(False)
-
-listings.loc[has_cc_range, engine_columns].head(4).rename(columns={
-    "model": "araç modeli", "engine_cc_low": "hacim alt", "engine_cc_up": "hacim üst", "engine_cc_val": "hacim (kural)",
-    "power_hp_low": "güç alt", "power_hp_up": "güç üst", "power_hp_val": "güç (kural)"})
-
-# %% [markdown]
-# ### 2.2 Kesin, aralıklı, boş
-#
-# Hesap hacim ve güç için aynı. Kodu iki kez yazmamak için iki ölçüyü alt alta tek bir tabloda topluyoruz: her ilan
-# iki satır olur, biri hacim (`engine_cc`), biri güç (`power_hp`). Her satırda araç modeli, sitenin verdiği alt ve
-# üst sınır ve "aralık mı" bayrağı var. Kesin değerde alt ve üst sınır aynı sayıdır.
-
-# %%
 MEASURES = {"engine_cc": "hacim (cc)", "power_hp": "güç (hp)"}   # kimlik -> gösterilen ad
-
 bounds = pd.concat([pd.DataFrame({"measure": measure,
                                   "model": listings["model"],
                                   "low": listings[f"{measure}_low"],
                                   "up": listings[f"{measure}_up"],
                                   "is_range": listings[f"{measure}_is_range"].fillna(False).astype(bool)})
                     for measure in MEASURES], ignore_index=True)
-print("Satır:", len(bounds), "(her ilan iki kez)")
-
-# %% [markdown]
-# Her satır üç türden birine girer: **kesin** (aralık değil ve değeri var), **aralıklı** (bazıları açık uçlu: yalnız
-# bir sınırı var) ya da **değer yok**.
-
-# %%
 bounds["is_exact"] = ~bounds["is_range"] & bounds["up"].notna()
 bounds["is_open_ended"] = bounds["is_range"] & (bounds["low"].isna() != bounds["up"].isna())
 bounds["has_no_value"] = bounds["low"].isna() & bounds["up"].isna()
 
 split_counts = bounds.groupby("measure")[["is_exact", "is_range", "is_open_ended", "has_no_value"]].sum()
-
 split_counts.rename(index=MEASURES, columns={"is_exact": "kesin", "is_range": "aralıklı",
                                              "is_open_ended": "aralıklı: açık uçlu",
                                              "has_no_value": "değer yok"}).rename_axis("ölçü")
 
 # %% [markdown]
-# **Ne görüyoruz.** İki ölçüde de ilanların kayda değer bir kısmı aralıklı. Açık uçlu aralık az; orada tahmin
-# modeli bilinen tek sınırı kullanıyor.
+# **Ne görüyoruz.** Güçte kural veritabanıyla aynı değeri veriyor; hacimde ise aralık verilmiş ilanlarda orta nokta
+# yerine üst sınır alınıyor. İki ölçüde de ilanların kayda değer bir kısmı aralıklı; açık uçlu aralık az ve orada
+# tahmin modeli bilinen tek sınırı kullanıyor.
 #
-# ### 2.3 Referans: aynı araç modelinin kesin değeri
+# ### 2.2 Üç adayın sınanması
 #
 # Aralıklı bir ilanın gerçek değerini bilmiyoruz. En iyi vekili, aynı araç modelinin değeri kesin verilmiş ilanları:
 # onların medyanı o araç modelinin **referansı**. Karşılaştırmaya yalnız iki sınırı da bilinen ve araç modelinin en
-# az bir kesin değerli ilanı olan aralıklı ilanlar girer.
+# az bir kesin değerli ilanı olan aralıklı ilanlar girer. Her aday için referanstan mutlak uzaklığın medyanını ve
+# referansın kendi aralığındaki **konum** = (referans − alt sınır) / (üst sınır − alt sınır) dağılımını hesaplıyoruz
+# (0 alt sınır, 1 üst sınır).
 
 # %%
 exact = bounds[bounds["is_exact"]]
@@ -540,17 +487,6 @@ ranged = bounds[bounds["is_range"] & bounds["low"].notna() & bounds["up"].notna(
 ranged = ranged.merge(reference, on=["measure", "model"], how="left")
 ranged = ranged[ranged["reference"].notna()].copy()
 
-ranged.groupby("measure").agg(listings=("model", "size"), models=("model", "nunique")).rename(
-    index=MEASURES, columns={"listings": "referanslı aralıklı ilan", "models": "araç modeli"}).rename_axis("ölçü")
-
-# %% [markdown]
-# ### 2.4 Üç aday, üç uzaklık
-#
-# Her aralıklı ilan için üç aday var: alt sınır, orta nokta ve üst sınır. Her adayın referanstan mutlak uzaklığını
-# hesaplayıp ölçü başına medyanını alıyoruz (cc ve hp cinsinden). Medyan uzaklığı en küçük aday, tek kural olarak en
-# iyisi. Son iki kolon seçilen adayı ve medyanı en küçük adayı gösteriyor.
-
-# %%
 CANDIDATES = {"lower": "alt sınır", "mid": "orta nokta", "upper": "üst sınır"}   # kimlik -> gösterilen ad
 CHOSEN = {"engine_cc": "upper", "power_hp": "mid"}                                 # projenin kuralı
 
@@ -561,14 +497,18 @@ ranged["upper"] = (ranged["up"] - ranged["reference"]).abs()
 median_gaps = ranged.groupby("measure")[list(CANDIDATES)].median()
 gap_table = median_gaps.assign(chosen=pd.Series(CHOSEN), closest=median_gaps.idxmin(axis=1))
 
-gap_table.replace({"chosen": CANDIDATES, "closest": CANDIDATES}).rename(
-    index=MEASURES, columns={**CANDIDATES, "chosen": "seçilen", "closest": "en yakın"}).rename_axis("ölçü")
+width = ranged["up"] - ranged["low"]
+ranged["position"] = (ranged["reference"] - ranged["low"]) / width.where(width > 0)   # genişliği 0 olan yok sayılır
+ranged["inside"] = (ranged["reference"] >= ranged["low"]) & (ranged["reference"] <= ranged["up"])
 
-# %% [markdown]
-# **Ne görüyoruz.** Hacimde üst sınır referansa öteki iki adaydan çok daha yakın; güçte orta nokta en yakın, üst ve
-# alt sınır onu izliyor. İki ölçüde de seçilen aday en yakın aday: kural veriyle uyumlu.
-#
-# Uzaklıkların dağılımı: kutu çeyrekleri, kutudaki çizgi medyanı, bıyıklar %5 ve %95 yüzdeliklerini gösteriyor.
+position_table = ranged.groupby("measure")["position"].quantile([0.25, 0.5, 0.75]).unstack().round(3)
+position_table["inside_pct"] = (100 * ranged.groupby("measure")["inside"].mean()).round(1)
+
+display(gap_table.replace({"chosen": CANDIDATES, "closest": CANDIDATES}).rename(
+    index=MEASURES, columns={**CANDIDATES, "chosen": "seçilen", "closest": "en yakın"}).rename_axis("ölçü"))
+position_table.rename(index=MEASURES, columns={0.25: "konum: alt çeyrek", 0.5: "konum: medyan",
+                                               0.75: "konum: üst çeyrek", "inside_pct": "aralığın içinde (%)"}
+                      ).rename_axis("ölçü")
 
 # %%
 fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))
@@ -585,247 +525,53 @@ fig.tight_layout()
 plt.show()
 
 # %% [markdown]
-# ### 2.5 Referans aralığın neresinde?
-#
-# Uzaklığın arkasındaki yapı: referans kendi aralığının neresine düşüyor? **Konum** = (referans - alt sınır) / (üst
-# sınır - alt sınır); 0 alt sınır, 1 üst sınır demek. Referans aralığın dışındaysa konum 0'ın altında ya da 1'in
-# üstünde olur. Ayrıca referansın aralığın içinde kaldığı ilanların payını sayıyoruz.
-
-# %%
-width = ranged["up"] - ranged["low"]
-ranged["position"] = (ranged["reference"] - ranged["low"]) / width.where(width > 0)   # genişliği 0 olan yok sayılır
-ranged["inside"] = (ranged["reference"] >= ranged["low"]) & (ranged["reference"] <= ranged["up"])
-
-position_table = ranged.groupby("measure")["position"].quantile([0.25, 0.5, 0.75]).unstack().round(3)
-position_table["inside_pct"] = (100 * ranged.groupby("measure")["inside"].mean()).round(1)
-
-position_table.rename(index=MEASURES, columns={0.25: "konum: alt çeyrek", 0.5: "konum: medyan",
-                                               0.75: "konum: üst çeyrek", "inside_pct": "aralığın içinde (%)"}
-                      ).rename_axis("ölçü")
-
-# %% [markdown]
-# **Ne görüyoruz.** Hacimde referans neredeyse hep aralığın üst ucunda: medyan konum 1'e çok yakın, alt çeyrek bile
-# yüksek; referans ilanların çok büyük kısmında aralığın içinde. Güçte konum dağınık (çeyrekler birbirinden uzak) ve
-# referans aralığın dışına daha sık düşüyor. Dağınık bir konumda orta nokta en iyi tutan tek sayı.
-#
-# ### 2.6 Aralık aralık en yakın aday
-#
-# Tek kural bütün aralıklı ilanlara bakıyor. Aralık bazında da aynı mı? En az 100 ilanı olan her aralık için üç
-# adayın medyan uzaklığını hesaplayıp en yakını seçiyoruz. İki aday berabere kalırsa ikisi de yazılır.
-
-# %%
-MIN_BUCKET_N = 100
-
-bucket_medians = ranged.groupby(["measure", "low", "up"]).agg(
-    n=("lower", "size"), lower=("lower", "median"), mid=("mid", "median"), upper=("upper", "median"))
-big_buckets = bucket_medians[bucket_medians["n"] >= MIN_BUCKET_N].copy()
-
-closest = []
-for _, row in big_buckets.iterrows():
-    best = row[list(CANDIDATES)].min()
-    closest.append("+".join(c for c in CANDIDATES if row[c] == best))
-big_buckets["closest"] = closest
-
-# %%
-shown = big_buckets.reset_index()
-shown["measure"] = shown["measure"].map(MEASURES)
-shown["closest"] = shown["closest"].map(lambda ids: " ile ".join(CANDIDATES[c] for c in ids.split("+")))
-
-shown.rename(columns={"measure": "ölçü", "low": "alt sınır", "up": "üst sınır", "n": "ilan",
-                      "lower": "uzaklık: alt", "mid": "uzaklık: orta", "upper": "uzaklık: üst",
-                      "closest": "en yakın"})
-
-# %% [markdown]
-# **Ne görüyoruz.** Hacimde en az 100 ilanlı aralıkların hepsinde en yakın aday üst sınır. Güçte en yakın aday güç
-# düzeyine göre değişiyor: düşük güçte orta nokta, ardından üst sınır, daha yüksek güçte alt sınır (bir aralıkta alt
-# sınır ile orta nokta berabere). Hiçbiri her yerde kazanmıyor; tek bir kural olarak orta nokta, bütün aralıklı
-# ilanlarda medyan uzaklığı en küçük aday.
-#
-# ### 2.7 Bir örnek ve aralığın dışına düşen referans
-#
-# Somut bir örnek: her ölçüde en sık görülen aralık hangisi ve o aralıktaki araç modellerinin kesin değerli
-# ilanlarında en sık hangi değer yazıyor?
-
-# %%
-examples = {}
-for measure in MEASURES:
-    part = ranged[ranged["measure"] == measure]
-    sizes = part.groupby(["low", "up"]).size().sort_values(ascending=False)
-    low, up = sizes.index[0]
-    models_in_range = part.loc[(part["low"] == low) & (part["up"] == up), "model"].unique()
-    measure_exact = exact[exact["measure"] == measure]
-    values = measure_exact.loc[measure_exact["model"].isin(models_in_range), "up"].value_counts()
-    examples[measure] = {"low": low, "up": up, "n": sizes.iloc[0],
-                         "exact_value": values.index[0], "exact_n": values.iloc[0]}
-example_table = pd.DataFrame(examples).T.astype(int)
-
-example_table.rename(index=MEASURES, columns={"low": "alt sınır", "up": "üst sınır", "n": "referanslı ilan",
-                                              "exact_value": "en sık kesin değer", "exact_n": "o değerde ilan"})
-
-# %% [markdown]
-# Hacimdeki örnekte üç aday en sık kesin değere ne kadar uzak?
-
-# %%
-cc_low, cc_up, cc_value = example_table.loc["engine_cc", ["low", "up", "exact_value"]]
-for name, value in [("alt sınır", cc_low), ("orta nokta", (cc_low + cc_up) / 2), ("üst sınır", cc_up)]:
-    print(f"{name} {value:g} cc: en sık kesin değerden {abs(value - cc_value):g} cc uzak")
-
-# %% [markdown]
-# Sebep motorların litre etiketi: "1.6" diye satılan bir motorun gerçek hacmi etiketin birkaç cc altında. Sitenin
-# aralıkları da bu etiket değerlerinde bitiyor, bu yüzden gerçek hacim neredeyse her zaman üst sınırın dibinde. Güçte
-# böyle bir etiket yok; gerçek değerler aralığın içine dağılıyor.
-#
-# Referans aralığın dışına düştüğünde suçlu kim: sitenin aralığı mı, referans mı? Bir araç modeli adı birden çok
-# motor seçeneğini kapsayabilir; o zaman kesin değerli ilanları birden çok farklı değer taşır ve medyanları kaba bir
-# referanstır. Aralığın dışına düşen ilanlarda, araç modelinin birden çok kesin değeri olanların payı:
-
-# %%
-n_exact_values = exact.groupby(["measure", "model"])["up"].nunique().rename("n_exact_values").reset_index()
-outside = ranged[~ranged["inside"]].merge(n_exact_values, on=["measure", "model"], how="left")
-outside_multi_pct = (100 * (outside["n_exact_values"] > 1).groupby(outside["measure"]).mean()).round(1)
-
-outside_multi_pct.rename(index=MEASURES).rename_axis("ölçü").rename(
-    "birden çok kesin değeri olan araç modeli (%)").to_frame()
-
-# %% [markdown]
-# **Ne görüyoruz.** Güçte referansın aralık dışında kaldığı ilanların çok büyük kısmında araç modelinin birden çok
-# kesin güç değeri var: aynı araç modeli adı farklı motor seçenekleri taşıyor. Yani güçteki "dışarıda" payı sitenin
-# aralığının değil, referansın kabalığını gösteriyor.
-#
-# ### 2.8 Sitenin verdiği değerler
-#
-# Son olarak sitenin bir ölçü için verdiği bütün (alt sınır, üst sınır) çiftleri ve her çiftin ilan sayısı. Kesin
-# değer köşegende durur (alt = üst), aralık köşegenin üstünde. Açık uçlu aralıklar ve değeri olmayan ilanlar
-# çizilmez.
-
-# %%
-pairs = (bounds.dropna(subset=["low", "up"]).groupby(["measure", "is_range", "low", "up"]).size()
-         .rename("n").reset_index())
-print("Farklı (alt, üst) çifti:", pairs.groupby("measure").size().rename(MEASURES).to_dict())
-
-# %%
-fig, axes = plt.subplots(1, 2, figsize=(9, 4.4))
-for ax, (measure, label) in zip(axes, MEASURES.items()):
-    part = pairs[pairs["measure"] == measure]
-    for is_range, name in [(False, "kesin değer"), (True, "aralık")]:
-        p = part[part["is_range"] == is_range]
-        ax.scatter(p["low"], p["up"], s=6 + 260 * p["n"] / part["n"].max(), alpha=0.55, lw=0,
-                   label=f"{name} ({p['n'].sum()} ilan)")
-    lim = [part[["low", "up"]].min().min() * 0.95, part[["low", "up"]].max().max() * 1.02]
-    ax.plot(lim, lim, "--", color="grey", lw=0.8)
-    ax.set(xlim=lim, ylim=lim, aspect="equal", title=label, xlabel="alt sınır", ylabel="üst sınır")
-    ax.legend(loc="upper left", frameon=False, fontsize=8)
-fig.suptitle("Sitenin verdiği değerler: alt ve üst sınır (nokta büyüklüğü = ilan sayısı)", fontsize=11)
-fig.tight_layout()
-plt.show()
-
-# %% [markdown]
-# **Ne görüyoruz.** Hacimde aralıklar az sayıda geniş basamak; kesin değerler köşegende bu basamakların üst ucuna
-# yakın kümeleniyor. Güçte aralıklar dar ve sık; kesin değerler aralıkların içine yayılıyor.
+# **Ne görüyoruz.** Hacimde üst sınır referansa öteki iki adaydan çok daha yakın ve referans neredeyse hep aralığın
+# üst ucunda: "1.6" diye satılan motorların gerçek hacmi etiketin birkaç cc altında olduğundan gerçek hacim üst
+# sınırın dibinde kümeleniyor. Güçte böyle bir etiket yok; konum aralığın içine dağılıyor ve orta nokta en yakın
+# aday. İki ölçüde de projenin seçtiği kural veriyle uyumlu.
 
 # %% [markdown]
 # ## 3. Belirtilmemiş paneller
 #
-# **Soru.** Site her ilan için 13 kaporta parçasının her birine beş cevaptan birini veriyor: orijinal,
-# belirtilmemiş, boyalı, lokal boyalı, değişmiş. Veritabanı her parçayı üç bayrakla tutar (değişen, boyalı, lokal
-# boyalı); "belirtilmemiş" cevabında üç bayrak da boş kalır. `data.add_features` boş bayrağı 0 sayar, yani
-# belirtilmemiş parça tahmin modeline orijinal görünür. Bu bilinçli bir karar: satıcı hasarı yazmayı unutmuş
-# olabilir, ama hasar olmaması daha olası sayıldı. Kararın kapsamı ne: kaç parça ve kaç ilan belirtilmemiş cevap
-# taşıyor?
-#
-# Sayım sitenin ham cevaplarından yapılıyor. Önce ham cevapların veritabanının bayraklarıyla bire bir aynı olduğu
-# gösteriliyor, sonra sayılıyor.
-#
-# ### 3.1 Sitenin cevapları ve veritabanının kodları
-#
-# Ham cevabı koda çeviren eşleme `db/dblib/damage_mappings.json` dosyasında; veritabanını kuran kod da aynı dosyayı
-# okuyor. İki sözlük var: parça adı → durum kolonu ve cevap → kod.
+# **Soru.** Site her ilan için 13 kaporta parçasının her birine beş cevaptan birini veriyor: orijinal, belirtilmemiş,
+# boyalı, lokal boyalı, değişmiş. Veritabanı her parçayı üç bayrakla tutar (`degisen`, `boyali`, `lokal`);
+# "belirtilmemiş" cevabında üç bayrak da boş kalır (`tests/lib/test_real_data.py` ham `details.jsonl` sayfalarındaki
+# cevapların veritabanındaki bayraklarla bire bir aynı olduğunu ve üç bayrağı birden boş olan parçanın tam olarak
+# "belirtilmemiş" cevabına karşılık geldiğini sınar). `data.add_features` boş bayrağı 0 sayar, yani belirtilmemiş parça
+# tahmin modeline orijinal görünür. Kaç parça ve kaç ilan belirtilmemiş cevap taşıyor?
 
 # %%
 damage_maps = json.loads(data.DAMAGE_MAPPINGS.read_text(encoding="utf-8"))
-panel_map = damage_maps["panels"]      # sitedeki parça adı -> durum kolonu (ör. "Tavan" -> "roof_status")
-status_map = damage_maps["statuses"]   # sitedeki cevap -> kod (ör. "Belirtilmemiş" -> "unspecified")
+panel_map = damage_maps["panels"]
+status_map = damage_maps["statuses"]
 status_columns = list(panel_map.values())
 unspecified = status_map["Belirtilmemiş"]
 
-print(len(panel_map), "parça:", ", ".join(panel_map))
-pd.Series(status_map).rename_axis("sitedeki cevap").rename("kod").to_frame()
-
-# %% [markdown]
-# ### 3.2 Ham sayfalardan hasar listeleri
-#
-# Veri toplama kodunun kaydettiği ham sayfalar `data/raw/<marka>/<tarama>/details.jsonl` dosyalarında: her satır bir
-# ilan sayfasının bir taramadaki hâli. `cleaning.read_damage_lists` her sayfadan yalnız üç alan okur: ilan numarası,
-# tarama günü ve hasar listesi ("parça: cevap" biçiminde 13 metin). Parça ve cevabı yukarıdaki eşlemeden geçirir;
-# eşlemede olmayan bir parça ya da cevap görülürse durur. Hasar listesi olmayan sayfalar atlanır. Öteki alanlara,
-# satıcı açıklaması dahil, dokunulmaz; dosyalar yalnız okunur. Bütün ham dosyaları okuduğu için bu hücre biraz sürer.
-
-# %%
-damage = cleaning.read_damage_lists(panel_map, status_map)
-print("Hasar listesi olan sayfa:", len(damage))
-
-# %% [markdown]
-# Aynı ilan aynı taramada iki kez görüldüyse hangisinin doğru olduğu bilinemez; ikisi de atılır. Ardından tablonun
-# ilk üç satırı, ilan numarası olmadan; tablo yan çevrildi (`.T`), yani her kolon bir sayfa.
-
-# %%
-duplicated_pages = damage.duplicated(["ad_id", "snap"], keep=False)
-damage_unique = damage[~duplicated_pages]
-print("Aynı taramada iki kez görülen sayfa:", duplicated_pages.sum())
-
-damage_unique.drop(columns="ad_id").head(3).T
-
-# %% [markdown]
-# ### 3.3 İlanlarla eşleştirme
-#
-# Ham cevaplar ilanlara ilan numarası ve tarama günüyle bağlanıyor: her ilan, son görüldüğü taramadaki hasar
-# listesiyle. `validate="one_to_one"` iki tarafta da tekrar varsa hata verir.
-
-# %%
-matched = listings.merge(damage_unique, on=["ad_id", "snap"], how="inner", validate="one_to_one")
-print("Eşleşen ilan:", len(matched), "/", len(listings))
-
-# %% [markdown]
-# Ham cevaplar veritabanıyla aynı mı? `cleaning.flags_from_statuses` her parçanın üç bayrağını ham cevaptan yeniden
-# kurar ("değişmiş" cevabı değişen bayrağını, "boyalı" boyalı bayrağını, "lokal boyalı" lokal bayrağını 1 yapar).
-# Bunlar veritabanının bayraklarıyla, boş bayrak 0 sayılarak karşılaştırılıyor. Ayrıca veritabanında bir parçanın üç
-# bayrağı birden boşsa ham cevabın "belirtilmemiş" olup olmadığına bakılıyor.
-
-# %%
-rebuilt = cleaning.flags_from_statuses(matched[status_columns], status_map)
-db_flags = matched[rebuilt.columns].fillna(0).astype(int)
-flag_differences = (rebuilt != db_flags).sum().sum()
-print(rebuilt.shape[1], "bayrak, bütün eşleşen ilanlarda; ham cevaptan farklı değer:", flag_differences)
-
-empty_vs_unspecified = 0
+panel_answers = {}
 for column in status_columns:
-    flags = [f"{cleaning.flag_prefix(column)}_{suffix}" for suffix in cleaning.FLAG_OF_ANSWER.values()]
-    all_empty = matched[flags].isna().all(axis=1)
-    empty_vs_unspecified += (all_empty != (matched[column] == unspecified)).sum()
-print("Üç bayrağı birden boş olma ile 'belirtilmemiş' cevabın ayrıştığı parça:", empty_vs_unspecified)
+    prefix = cleaning.flag_prefix(column)
+    flags = [f"{prefix}_{suffix}" for suffix in cleaning.FLAG_OF_ANSWER.values()]
+    changed = raw_listings[f"{prefix}_degisen"].fillna(0) == 1
+    painted = raw_listings[f"{prefix}_boyali"].fillna(0) == 1
+    local = raw_listings[f"{prefix}_lokal"].fillna(0) == 1
+    all_empty = raw_listings[flags].isna().all(axis=1)
+    panel_answers[column] = np.select(
+        [changed, painted, local, all_empty],
+        [status_map["Değişmiş"], status_map["Boyalı"], status_map["Lokal boyalı"], unspecified],
+        default=status_map["Orjinal"],
+    )
+answers = pd.DataFrame(panel_answers, index=raw_listings.index)
 
-# %% [markdown]
-# **Ne görüyoruz.** Ham cevaptan kurulan bayraklar veritabanıyla birebir aynı, ve veritabanında üç bayrağı birden
-# boş olan parça tam olarak "belirtilmemiş" cevabı. Yani ayrım veritabanında duruyor; belirtilmemiş parçanın 0
-# sayılması `data.add_features`'ta oluyor.
-#
-# ### 3.4 Sayım
-#
-# Önce bütün parça cevaplarının dağılımı, sonra ilan başına kaç parçanın belirtilmemiş olduğu.
-
-# %%
-answers = matched[status_columns]
-n_panel_answers = answers.notna().sum().sum()
-n_unspecified = (answers == unspecified).sum().sum()
+n_panel_answers = int(answers.notna().sum().sum())
+n_unspecified = int((answers == unspecified).sum().sum())
 print(f"Parça cevabı: {n_panel_answers}, belirtilmemiş: {n_unspecified} (%{100 * n_unspecified / n_panel_answers:.1f})")
 
-site_label = {code: label for label, code in status_map.items()}   # kod -> sitedeki cevap, yalnız gösterim için
-answers.stack().value_counts().rename(index=site_label).rename_axis("cevap").rename("parça").to_frame()
+site_label = {code: label for label, code in status_map.items()}
+display(answers.stack().value_counts().rename(index=site_label).rename_axis("cevap").rename("parça").to_frame())
 
-# %%
 unspecified_per_listing = (answers == unspecified).sum(axis=1)
-print("En az bir parçası belirtilmemiş ilan:", (unspecified_per_listing > 0).sum())
-print("13 parçasının hepsi belirtilmemiş ilan:", (unspecified_per_listing == len(status_columns)).sum())
+print("En az bir parçası belirtilmemiş ilan:", int((unspecified_per_listing > 0).sum()))
+print("13 parçasının hepsi belirtilmemiş ilan:", int((unspecified_per_listing == len(status_columns)).sum()))
 
 per_listing_counts = unspecified_per_listing.value_counts().sort_index()
 per_listing_counts.rename_axis("belirtilmemiş parça sayısı").rename("ilan").to_frame().T
@@ -893,12 +639,12 @@ missing_list.rename_axis("kolon").rename("boş (%)").to_frame()
 
 # %%
 BLOCK_RATE, BLOCK_DIST = 20, 0.02
-block_candidates = list(missing_list[missing_list > BLOCK_RATE].index)
+block_candidates = list(missing_pct[missing_pct > BLOCK_RATE].index)
 blocks = missing.comissing_blocks(raw_listings, block_candidates, BLOCK_DIST)
 
 block_table = pd.DataFrame({
     "n_columns": [len(block) for block in blocks],
-    "mean_missing_pct": [round(missing_list[block].mean(), 1) for block in blocks],
+    "mean_missing_pct": [round(missing_pct[block].mean(), 1) for block in blocks],
     "co_missing_pct": [round(100 * missing.co_missing_share(raw_listings, block), 1) for block in blocks],
     "columns": [", ".join(block) for block in blocks]}, index=range(1, len(blocks) + 1))
 
@@ -953,8 +699,9 @@ print(len(used), "ham kolon tahmin modeline giriyor; bunların", len(flag_column
 # atılmış bir taraf kalırsa fonksiyon durur.
 #
 # Elle verilen tek gerekçe kasa tipinde: `kb_body_type` daha genel olduğu için seçildi; `gb_body_type` aynı bilgiyi
-# koltuk sayısıyla birleştiriyor. Kasa tipi iki tarafta da boş olan ilanlarda kasa tipi araç modeli adından
-# çıkarılmıyor: aynı araç modeli adı farklı kasa tiplerinde satılabiliyor. Bu ilanlar `missing` kategorisinde kalıyor.
+# koltuk sayısıyla birleştiriyor. Kasa tipi iki tarafta da boş olan araç modellerinin bazılarında tek bilinen kasa tipi,
+# bazılarında birden çok kasa tipi görülüyor, bazılarında ise hiç kasa tipi yok; bu yüzden kasa tipi araç modeli adından
+# çıkarılmıyor ve boş ilanlar `missing` kategorisinde kalıyor.
 
 # %%
 TWIN_BY_HAND = {"gb_body_type": "kb daha genel: gb kasa tipini koltuk sayısıyla birleştiriyor"}
@@ -1111,22 +858,22 @@ rows = [
     ("max_age", int(footprint["max_age"]), "olabilecek en büyük yaş", "1.4"),
     ("strict_duplicate_pct", float(duplicate_table.loc["strict", "pct"]), "katı tanımla içerik tekrarı (%)", "1.5"),
     ("no_price_duplicate_pct", float(duplicate_table.loc["no_price", "pct"]), "fiyat hariç içerik tekrarı (%)", "1.5"),
-    ("cc_ranged_listings", int(split_counts.loc["engine_cc", "is_range"]), "hacmi aralıklı ilan", "2.2"),
-    ("hp_ranged_listings", int(split_counts.loc["power_hp", "is_range"]), "gücü aralıklı ilan", "2.2"),
-    ("cc_gap_lower", float(gaps.loc["engine_cc", "lower"]), "hacim: alt sınırın medyan uzaklığı (cc)", "2.4"),
-    ("cc_gap_mid", float(gaps.loc["engine_cc", "mid"]), "hacim: orta noktanın medyan uzaklığı (cc)", "2.4"),
-    ("cc_gap_upper", float(gaps.loc["engine_cc", "upper"]), "hacim: üst sınırın medyan uzaklığı (cc)", "2.4"),
-    ("hp_gap_lower", float(gaps.loc["power_hp", "lower"]), "güç: alt sınırın medyan uzaklığı (hp)", "2.4"),
-    ("hp_gap_mid", float(gaps.loc["power_hp", "mid"]), "güç: orta noktanın medyan uzaklığı (hp)", "2.4"),
-    ("hp_gap_upper", float(gaps.loc["power_hp", "upper"]), "güç: üst sınırın medyan uzaklığı (hp)", "2.4"),
+    ("cc_ranged_listings", int(split_counts.loc["engine_cc", "is_range"]), "hacmi aralıklı ilan", "2.1"),
+    ("hp_ranged_listings", int(split_counts.loc["power_hp", "is_range"]), "gücü aralıklı ilan", "2.1"),
+    ("cc_gap_lower", float(gaps.loc["engine_cc", "lower"]), "hacim: alt sınırın medyan uzaklığı (cc)", "2.2"),
+    ("cc_gap_mid", float(gaps.loc["engine_cc", "mid"]), "hacim: orta noktanın medyan uzaklığı (cc)", "2.2"),
+    ("cc_gap_upper", float(gaps.loc["engine_cc", "upper"]), "hacim: üst sınırın medyan uzaklığı (cc)", "2.2"),
+    ("hp_gap_lower", float(gaps.loc["power_hp", "lower"]), "güç: alt sınırın medyan uzaklığı (hp)", "2.2"),
+    ("hp_gap_mid", float(gaps.loc["power_hp", "mid"]), "güç: orta noktanın medyan uzaklığı (hp)", "2.2"),
+    ("hp_gap_upper", float(gaps.loc["power_hp", "upper"]), "güç: üst sınırın medyan uzaklığı (hp)", "2.2"),
     ("cc_inside_pct", float(position_table.loc["engine_cc", "inside_pct"]),
-     "hacim: referans aralığın içinde (%)", "2.5"),
-    ("hp_inside_pct", float(position_table.loc["power_hp", "inside_pct"]), "güç: referans aralığın içinde (%)", "2.5"),
+     "hacim: referans aralığın içinde (%)", "2.2"),
+    ("hp_inside_pct", float(position_table.loc["power_hp", "inside_pct"]), "güç: referans aralığın içinde (%)", "2.2"),
     ("unspecified_panel_pct", float(round(100 * n_unspecified / n_panel_answers, 1)),
-     "belirtilmemiş parça cevabı (%)", "3.4"),
+     "belirtilmemiş parça cevabı (%)", "3"),
     ("at_least_one_unspecified", int((unspecified_per_listing > 0).sum()),
-     "en az bir parçası belirtilmemiş ilan", "3.4"),
-    ("all_unspecified", int(n_all_unspecified), "13 parçası da belirtilmemiş ilan", "3.4"),
+     "en az bir parçası belirtilmemiş ilan", "3"),
+    ("all_unspecified", int(n_all_unspecified), "13 parçası da belirtilmemiş ilan", "3"),
     ("heavy_damage_unspecified_pct", float(coded_pct["is_heavy_damaged"]), "ağır hasar kaydı belirtilmemiş (%)", "4.1"),
     ("missing_columns_over_2pct", len(missing_list), "%2'den fazla boş ham kolon", "4.2"),
     ("comissing_blocks", len(blocks), "birlikte boş blok", "4.3"),

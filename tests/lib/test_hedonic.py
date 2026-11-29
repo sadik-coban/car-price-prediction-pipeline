@@ -125,3 +125,31 @@ def test_oof_predictions_with_an_unseen_dummy():
     folds = [(np.array([0, 1, 2]), np.array([3])), (np.array([1, 2, 3]), np.array([0]))]
     pred = hedonic.oof_predictions(X, y, folds)
     assert pred[3] == pytest.approx(2.0)                              # ilk üç satırın ortalaması
+
+
+def test_oof_predictions_with_group_fallback():
+    """
+    group verildiğinde eğitimde görülen gruplar grup sabit etkisini alır; hiç görülmeyen grup alfabetik ilk grubun
+    değerine değil, grup olmadan kurulan regresyona (yalnız sabit terimse eğitim genel ortalamasına) düşer.
+    """
+    # 1. Yalnız sabit terim: alfabetik ilk grup ("a") genel ortalamadan farklı; görülmeyen ("c") genel ortalamayı almalı
+    groups = np.array(["a", "a", "b", "b", "c"])
+    X_const = np.ones((5, 1))
+    y_const = np.array([10.0, 10.0, 20.0, 20.0, 99.0])
+    folds = [(np.array([0, 1, 2, 3]), np.array([4])), (np.array([0, 2, 3, 4]), np.array([1]))]
+    pred_const = hedonic.oof_predictions(X_const, y_const, folds, group=groups)
+    assert pred_const[4] == pytest.approx(15.0)                       # eğitim genel ortalaması (10 değildir)
+    assert pred_const[1] == pytest.approx(10.0)                       # görülen "a" grubunun eğitim ortalaması
+
+    # 2. Ortak değişkenli tasarım: görülen gruplar açık kuklalı OLS ile aynı, görülmeyen grup X @ beta_base ile aynı
+    x = np.array([0.0, 1.0, 0.0, 1.0, 2.0])
+    X_cov = np.column_stack([np.ones(5), x])
+    y_cov = np.array([1.0, 3.0, 11.0, 13.0, 50.0])
+    pred_cov = hedonic.oof_predictions(X_cov, y_cov, folds, group=groups)
+    tr0, va0 = folds[0]
+    beta_base = np.linalg.lstsq(X_cov[tr0], y_cov[tr0], rcond=None)[0]
+    assert pred_cov[4] == pytest.approx(float(X_cov[4] @ beta_base))
+    tr1, va1 = folds[1]
+    X_dum = np.column_stack([X_cov, np.isin(groups, "b").astype(float), np.isin(groups, "c").astype(float)])
+    beta_dum = np.linalg.lstsq(X_dum[tr1], y_cov[tr1], rcond=None)[0]
+    assert pred_cov[1] == pytest.approx(float(X_dum[1] @ beta_dum), abs=1e-10)

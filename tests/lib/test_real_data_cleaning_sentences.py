@@ -21,12 +21,7 @@ tekrarlanmaz.
     de kayda değer bir kısım aralıklı; açık uçlu az ve orada bilinen sınır kullanılıyor.
   - 2.4-2.5: hacimde üst sınır öteki iki adaydan çok yakın; güçte orta nokta, sonra üst, sonra alt sınır; seçilen aday
     en yakın aday; hacimde konum üst uçta ve referans çoğunlukla içeride; güçte konum dağınık ve dışarısı daha sık.
-  - 2.6-2.7: hacimde her büyük aralıkta üst sınır; güçte orta nokta, üst sınır, alt sınır sırası ve tek beraberlik;
-    örnekte hacmin en sık kesin değeri üst sınırın birkaç cc altında; güçte dışarıdakilerin çoğunda birden çok kesin
-    değer.
-  - 2.8: hacimde basamak az ve değerlerin yayılımına göre geniş, kesin değerler basamağın üst ucunda; güçte basamak
-    sık ve dar, kesin değerler basamağın içine yayılıyor.
-  - 3.4 ve Özet 3: belirtilmemiş, orijinalden sonra en sık cevap; ilan başına dağılım iki uçlu (0 ve 13); aradakilerin
+  - 3: belirtilmemiş, orijinalden sonra en sık cevap; ilan başına dağılım iki uçlu (0 ve 13); aradakilerin
     çoğunda parçaların çoğu belirtilmemiş; belirtilmemiş tek parça orijinal, hepsi belirtilmemiş ilanda hasar sayıları
     0, boş ağır hasar kaydı 0.
   - 4.1: ağır hasar kaydı çoğunlukla belirtilmemiş; parça bayrakları her parçada küçük bir kısımda; ilk sahip ve hasar
@@ -45,7 +40,6 @@ tekrarlanmaz.
 İlan numaraları yalnız eşleştirmede kullanılır; her sayım sayıya çevrilip öyle karşılaştırılır, böylece düşen bir
 test ilan numarası basmaz.
 """
-import itertools
 import json
 
 import numpy as np
@@ -61,7 +55,6 @@ NO_PRICE_KEY = [column for column in STRICT_KEY if column != "price"]
 MEASURES = ["engine_cc", "power_hp"]
 CANDIDATES = ["lower", "mid", "upper"]
 CHOSEN = {"engine_cc": "upper", "power_hp": "mid"}
-MIN_BUCKET_N = 100
 BLOCK_RATE, BLOCK_DIST = 20, 0.02
 FEATURE_SOURCES = {"vehicle_age": ["gb_year", "search_date"], "power_hp_val": ["power_hp_low", "power_hp_up"],
                    "engine_cc_val": ["engine_cc_up"], "segment": ["series", "model"]}
@@ -121,7 +114,7 @@ def build_columns(raw_listings):
     coded = [column for rule in fill_rules["fill"] for column in rule["columns"]]
     missing_pct = 100 * raw_listings.drop(columns=coded).isna().mean()
     missing_list = missing_pct[missing_pct > 2].round(1).sort_values(ascending=False, kind="stable")
-    blocks = missing.comissing_blocks(raw_listings, list(missing_list[missing_list > BLOCK_RATE].index), BLOCK_DIST)
+    blocks = missing.comissing_blocks(raw_listings, list(missing_pct[missing_pct > BLOCK_RATE].index), BLOCK_DIST)
     block_of = {column: i for i, block in enumerate(blocks) for column in block}
     flag_columns = [column for column in raw_listings.columns if column.endswith(FLAG_SUFFIXES)]
     used = set()
@@ -145,37 +138,6 @@ def build_columns(raw_listings):
 @pytest.fixture(scope="module")
 def columns(rows):
     return build_columns(rows["raw_listings"])
-
-
-def closest_candidates(ranged):
-    """Defterin 2.6'daki tablosu: en az MIN_BUCKET_N ilanlı her aralıkta medyan uzaklığı en küçük aday(lar)."""
-    bucket_medians = ranged.groupby(["measure", "low", "up"]).agg(
-        n=("lower", "size"), lower=("lower", "median"), mid=("mid", "median"), upper=("upper", "median"))
-    big_buckets = bucket_medians[bucket_medians["n"] >= MIN_BUCKET_N].copy()
-    closest = []
-    for _, row in big_buckets.iterrows():
-        best = row[CANDIDATES].min()
-        closest.append("+".join(c for c in CANDIDATES if row[c] == best))
-    big_buckets["closest"] = closest
-    return big_buckets
-
-
-def positions_in_steps(part):
-    """
-    2.8: bir ölçünün (alt, üst) çiftlerinden (defterin `pairs` tablosu) kesin değerlerin, onları içine alan aralık
-    basamağındaki konumu (0 alt, 1 üst sınır) ve basamak genişliğinin kesin değerlerin %5-%95 yayılımına oranı; ilan
-    ağırlıklı.
-    """
-    steps = part[part["is_range"]].sort_values("low")
-    exact = part[~part["is_range"]]
-    values = np.repeat(exact["up"].to_numpy(), exact["n"].to_numpy())
-    step_low, step_up = steps["low"].to_numpy(), steps["up"].to_numpy()
-    i = np.searchsorted(step_low, values, side="right") - 1
-    low, up = step_low[i.clip(0)], step_up[i.clip(0)]
-    inside = (i >= 0) & (values <= up)
-    widths = np.repeat(step_up - step_low, steps["n"].to_numpy())
-    spread = np.percentile(values, 95) - np.percentile(values, 5)
-    return (values[inside] - low[inside]) / (up[inside] - low[inside]), widths.mean() / spread
 
 
 @pytest.mark.data
@@ -321,56 +283,31 @@ def test_candidate_distances_and_positions(engine):
 
 
 @pytest.mark.data
-def test_buckets_example_and_outside_references(engine):
-    exact, ranged = engine["exact"], engine["ranged"]
-    big_buckets = closest_candidates(ranged)                                          # 2.6
-    assert (big_buckets.loc["engine_cc", "closest"] == "upper").all()                 # hacimde hep üst sınır
-    hp_closest = list(big_buckets.loc["power_hp", "closest"].sort_index())            # güç düzeyi sırasında
-    runs = [key for key, _ in itertools.groupby(c.split("+")[0] for c in hp_closest)]
-    assert runs == ["mid", "upper", "lower"]                                          # orta, üst, sonra alt
-    assert hp_closest.count("lower+mid") == 1 and all("+" not in c or c == "lower+mid" for c in hp_closest)
-    part = ranged[ranged["measure"] == "engine_cc"]                                   # 2.7
-    sizes = part.groupby(["low", "up"]).size().sort_values(ascending=False)
-    low, up = sizes.index[0]
-    models_in_range = part.loc[(part["low"] == low) & (part["up"] == up), "model"].unique()
-    cc_exact = exact[exact["measure"] == "engine_cc"]
-    cc_value = cc_exact.loc[cc_exact["model"].isin(models_in_range), "up"].value_counts().index[0]
-    assert 0 < up - cc_value < 10                                                     # etiketin birkaç cc altında
-    n_exact_values = exact.groupby(["measure", "model"])["up"].nunique().rename("n_exact_values").reset_index()
-    outside = ranged[~ranged["inside"]].merge(n_exact_values, on=["measure", "model"], how="left")
-    multi_pct = 100 * (outside["n_exact_values"] > 1).groupby(outside["measure"]).mean()
-    assert multi_pct["power_hp"] > 80                                                 # güçte çok büyük kısmı
-
-
-@pytest.mark.data
-def test_site_value_grid(engine):
-    pairs = (engine["bounds"].dropna(subset=["low", "up"]).groupby(["measure", "is_range", "low", "up"]).size()
-             .rename("n").reset_index())                                              # 2.8
-    steps = pairs[pairs["is_range"]].groupby("measure").size()
-    assert steps["engine_cc"] < steps["power_hp"]                                     # hacimde az, güçte sık basamak
-    cc_position, cc_width = positions_in_steps(pairs[pairs["measure"] == "engine_cc"])
-    hp_position, hp_width = positions_in_steps(pairs[pairs["measure"] == "power_hp"])
-    assert cc_width > 1.3 * hp_width                                                  # hacimde geniş, güçte dar
-    assert np.median(cc_position) > 0.9                                               # kesin hacim üst uca yakın
-    assert np.percentile(hp_position, 75) - np.percentile(hp_position, 25) > 0.3      # kesin güç içeride yayılıyor
-
-
-@pytest.mark.data
 def test_unspecified_panels(rows):
     listings, raw_listings = rows["listings"], rows["raw_listings"]
     maps = json.loads(data.DAMAGE_MAPPINGS.read_text(encoding="utf-8"))
     status_map, status_columns = maps["statuses"], list(maps["panels"].values())
     unspecified = status_map["Belirtilmemiş"]
-    damage = cleaning.read_damage_lists(maps["panels"], status_map)
-    damage_unique = damage[~damage.duplicated(["ad_id", "snap"], keep=False)]
-    matched = listings.merge(damage_unique, on=["ad_id", "snap"], how="inner", validate="one_to_one")
-    answers = matched[status_columns]                                                 # 3.4
+    panel_answers = {}
+    for column in status_columns:
+        prefix = cleaning.flag_prefix(column)
+        flags = [f"{prefix}_{suffix}" for suffix in cleaning.FLAG_OF_ANSWER.values()]
+        changed = raw_listings[f"{prefix}_degisen"].fillna(0) == 1
+        painted = raw_listings[f"{prefix}_boyali"].fillna(0) == 1
+        local = raw_listings[f"{prefix}_lokal"].fillna(0) == 1
+        all_empty = raw_listings[flags].isna().all(axis=1)
+        panel_answers[column] = np.select(
+            [changed, painted, local, all_empty],
+            [status_map["Değişmiş"], status_map["Boyalı"], status_map["Lokal boyalı"], unspecified],
+            default=status_map["Orjinal"],
+        )
+    answers = pd.DataFrame(panel_answers, index=raw_listings.index)                  # 3
     order = list(answers.stack().value_counts().index)
     assert order[:2] == ["original", unspecified]                                     # orijinalden sonra en sık
     unspecified_per_listing = (answers == unspecified).sum(axis=1)
     per_listing_counts = unspecified_per_listing.value_counts().sort_index()
     n_panels = len(status_columns)
-    assert per_listing_counts[0] > 0.5 * len(matched)                                 # çoğunda hiç yok
+    assert per_listing_counts[0] > 0.5 * len(listings)                                # çoğunda hiç yok
     assert set(per_listing_counts.nlargest(2).index) == {0, n_panels}                 # iki uçlu
     between = per_listing_counts.drop([0, n_panels])
     assert between[between.index > n_panels / 2].sum() > 0.5 * between.sum()         # aradakilerde çoğu belirtilmemiş
@@ -378,9 +315,9 @@ def test_unspecified_panels(rows):
     for column in status_columns:
         prefix = cleaning.flag_prefix(column)
         if prefix in state_of:
-            assert (matched.loc[matched[column] == unspecified, state_of[prefix]] == "original").all(), column
+            assert (listings.loc[answers[column] == unspecified, state_of[prefix]] == "original").all(), column
     counts = [c for c in data.NUM if c.startswith(("door_", "fender_", "bumper_"))]
-    assert (matched.loc[unspecified_per_listing == n_panels, counts] == 0).all().all()
+    assert (listings.loc[unspecified_per_listing == n_panels, counts] == 0).all().all()
     assert (listings.loc[raw_listings["is_heavy_damaged"].isna(), "is_heavy_damaged"] == 0).all()
 
 

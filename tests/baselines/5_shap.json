@@ -1,5 +1,5 @@
 {
-  "accepted": "ilk kayıt: eski zincirin dört SHAP kaydıyla (metrics/shap/02_oof_shap, 03_what_sets_price, 04_variants, 06_one_listing) karşılaştırılan 465 sayının 316'sı aynı, 149'u bilerek hesaplanmıyor (üye toplamı payları, kendi metin işleyişli CatBoost'un kategorik ve metin katkıları), farklı çıkan yok; kullanıcı onayı 2026-11-28",
+  "accepted": "clean-notebooks: hedonik OOF ve R2 ayrıştırma düzeltmesi, PRICE_CAP tutarlılığı, bozuk catboost_native SHAP çıkarıldı ve 5 defter sadeleştirildi",
   "headline": {
     "shap_listings": 29988,
     "example_abs_resid_pct": 4.68,
@@ -28,9 +28,6 @@
     "age_ends_age_gap_pct": 75.89,
     "hp_band_ratio": 1.6825,
     "km_first_step_pct": 8.67,
-    "cohort_split": "vehicle_age <= 9.5",
-    "cohort_age_mean_abs_left": 0.3958,
-    "cohort_age_mean_abs_right": 0.23,
     "km_band_young_median": -0.0304,
     "km_band_old_median": -0.0058,
     "final_oof_max_share_gap": 1.36,
@@ -38,7 +35,6 @@
     "catboost_share_mileage_pct": 22.1,
     "catboost_corr_age_mileage": 0.997,
     "catboost_corr_mileage": 0.9626,
-    "catboost_km_first_step_pct": 17.61,
-    "catboost_name_columns_ratio": 2.216
+    "catboost_km_first_step_pct": 17.61
   }
 }

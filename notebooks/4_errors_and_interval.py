@@ -58,8 +58,8 @@
 #
 # İlk hücre kütüphaneleri ve `lib` klasöründen bu defterin modüllerini yükler: `data`, `folds`, `model` ve `cache` (1.
 # ve 3. defter), `errors` (artık ve büyük hata), `spec_rule` (motor tutarlılık kuralı; 2. defter), `interval` (aralık,
-# ölçek modeli, isabet olasılığı), `early_stop` (ağaç sayısı kata bakılmadan seçilen koşum; 3. defter), `forward`
-# (ileri test) ve `free_text` (açıklamalı koşum). Her modülün ne yaptığı kullanıldığı yerde anlatılıyor.
+# ölçek modeli, isabet olasılığı), `forward` (ileri test) ve `free_text` (açıklamalı koşum). Her modülün ne yaptığı
+# kullanıldığı yerde anlatılıyor.
 
 # %%
 import matplotlib.pyplot as plt
@@ -67,7 +67,7 @@ import numpy as np
 import pandas as pd
 from statsmodels.stats.proportion import proportion_confint
 
-from lib import cache, data, early_stop, errors, folds, forward, free_text, interval, model, spec_rule
+from lib import cache, data, errors, folds, forward, free_text, interval, model, spec_rule
 
 pd.set_option("display.max_colwidth", None)   # uzun etiketler tablolarda kesilmesin
 
@@ -293,27 +293,14 @@ plt.show()
 #
 # ### 2.3 Yaş ve segment
 #
-# Büyük hata oranı her yaşta (grafik) ve her kesim noktasında: t yaş ve üstü ile t yaşın altı, ve ikisinin oranı
-# (tablo, t = 8 … en büyük yaş). Oran düzgün değişiyorsa tek bir kesim noktası (ör. 18) "sert bir kırılma" diye
-# okunmamalı.
+# Büyük hata oranı her yaşta (grafik), 18 yaş ve üstü ile F/S segmentinde ve aynı oranlar emsal hücresi kovaları
+# içinde (30'dan az ilanlı hücreler boş bırakılır):
 
 # %%
 age = listings["vehicle_age"].to_numpy()
 by_age = pd.DataFrame({"age": age, "large": large}).groupby("age")["large"].agg(n="size", pct="mean")
 by_age["pct"] *= 100
 
-cuts = {}
-for t in range(8, int(age.max()) + 1):
-    older, younger = large[age >= t].mean(), large[age < t].mean()
-    cuts[t] = {"n_older": (age >= t).sum(), "older_pct": 100 * older, "younger_pct": 100 * younger,
-               "ratio": older / younger}
-cuts = pd.DataFrame(cuts).T
-
-cuts.round(2).astype({"n_older": int}).rename(columns={
-    "n_older": "t ve üstü (ilan)", "older_pct": "t ve üstü (%)", "younger_pct": "t altı (%)", "ratio": "oran"}
-).rename_axis("t (yaş)")
-
-# %%
 fig, ax = plt.subplots(figsize=(7.4, 3.2))
 ax.bar(by_age.index, by_age["pct"], width=0.8)
 for a, row in by_age.iterrows():
@@ -323,10 +310,6 @@ ax.set_title("Yaşa göre büyük hata oranı", fontsize=10)
 fig.tight_layout()
 plt.show()
 
-# %% [markdown]
-# F ve S segmenti (en pahalı ve spor sınıf) ile öteki segmentler:
-
-# %%
 OLD_AGE = 18
 groups_2_3 = {"age_18_plus": age >= OLD_AGE, "age_under_18": age < OLD_AGE,
               "segment_f_s": listings["segment"].isin(["F", "S"]).to_numpy()}
@@ -334,15 +317,10 @@ groups_2_3["segment_other"] = ~groups_2_3["segment_f_s"]
 GROUPS_2_3_TR = {"age_18_plus": "18 yaş ve üstü", "age_under_18": "18 yaşın altı", "segment_f_s": "F ya da S segmenti",
                  "segment_other": "öteki segmentler"}
 
-pd.DataFrame({name: {"n": mask.sum(), "large_pct": 100 * large[mask].mean()} for name, mask in groups_2_3.items()}
-             ).T.round(2).astype({"n": int}).rename(index=GROUPS_2_3_TR, columns={"n": "ilan",
-                                                                                 "large_pct": "büyük hata (%)"})
+display(pd.DataFrame({name: {"n": mask.sum(), "large_pct": 100 * large[mask].mean()} for name, mask in groups_2_3.items()}
+                     ).T.round(2).astype({"n": int}).rename(index=GROUPS_2_3_TR, columns={"n": "ilan",
+                                                                                         "large_pct": "büyük hata (%)"}))
 
-# %% [markdown]
-# Yaşlı araçların ve F/S segmentinin emsali de daha az. Aynı oranlar hücre büyüklüğünün kovaları içinde: bir kovada iki
-# grubun oranı birbirine yaklaşıyorsa yukarıdaki farkın bir kısmı emsal farkıdır. Hücresi 30'dan az ilanlı gruplar boş.
-
-# %%
 MIN_SHOWN = 30
 within = {}
 for name, mask in groups_2_3.items():
@@ -355,14 +333,12 @@ within.round(2).astype({"n_f_s": int}).rename(index=SIZE_BINS, columns={"n_f_s":
     name: f"{label} (%)" for name, label in GROUPS_2_3_TR.items()}}).rename_axis("hücredeki ilan")
 
 # %% [markdown]
-# **Ne görüyoruz.** Büyük hata yaşla düzenli artıyor; orta yaşlardan sonra hızlanıyor. Kesim tablosunda oran (t ve üstü
-# / t altı) t büyüdükçe önce azalıyor, sonra hemen hemen sabit kalıyor; 18'de ya da başka bir yaşta bir sıçrama yok,
-# yani tek bir kesim noktası "kırılma" diye okunmamalı. F ve S segmentinde büyük hata öteki segmentlerin birkaç katı.
-# İki grup da emsalce fakir: F/S ilanlarının hepsi 20'den az ilanlı hücrelerde. Hücre kovaları içinde yaşlı araçların
-# oranı her kovada belirgin yüksek kalıyor; F/S'nin farkı kovalar içinde daralıyor ama kapanmıyor, gruplar da küçük.
-# Yaşlı araç aynı zamanda ucuz ve çok km'li, F/S aracı pahalı; bu tablolar yaşın ya da segmentin payını bunlardan
-# ayırmıyor. Söylenebilen şu: bu ilanlarda büyük hata sık. "F/S ayrı bir etken" ya da "yaş tek başına hatayı büyütüyor"
-# diye okunmamalı.
+# **Ne görüyoruz.** Büyük hata yaşla düzenli artıyor, tek bir yaşta sert bir kırılma yok. F ve S segmentinde büyük
+# hata öteki segmentlerin birkaç katı. İki grup da emsalce fakir: F/S ilanlarının hepsi 20'den az ilanlı hücrelerde.
+# Hücre kovaları içinde yaşlı araçların oranı her kovada belirgin yüksek kalıyor; F/S'nin farkı kovalar içinde
+# daralıyor ama kapanmıyor, gruplar da küçük. Yaşlı araç aynı zamanda ucuz ve çok km'li, F/S aracı pahalı; bu
+# tablolar yaşın ya da segmentin payını bunlardan ayırmıyor. Söylenebilen şu: bu ilanlarda büyük hata sık. "F/S ayrı
+# bir etken" ya da "yaş tek başına hatayı büyütüyor" diye okunmamalı.
 #
 # ### 2.4 En büyük ₺ hataları
 #
@@ -480,21 +456,10 @@ single_q.to_frame("q").assign(lower_pct=lambda t: 100 * np.expm1(-t["q"]), upper
 # - **k** iç içe skorların (hata / s) %90 yüzdeliği; skoru veren s o ilanın katını hiç görmemiştir
 #   (`interval.nested_scale`).
 #
-# Ayarlar bir kez kondu ve aranmadı:
+# Ayarlar `interval` modülünde bir kez kondu ve aranmadı (`interval.SCALE_PARAMS`, `s_floor`, `monotone: emsal = -1`):
 
 # %%
-SCALE_NOTES = {"n_estimators": "ağaç sayısı (sabit, erken durdurma yok)", "learning_rate": "her ağacın katkı oranı",
-               "num_leaves": "bir ağacın en çok yaprak sayısı", "min_child_samples": "bir yaprakta en az kaç ilan",
-               "subsample": "her ağaçta kullanılan ilan payı", "subsample_freq": "ilan payı her ağaçta yeniden çekilir",
-               "colsample_bytree": "her ağaçta kullanılan kolon payı", "random_state": "tohum",
-               "verbose": "LightGBM'in kendi iletileri kapalı", "deterministic": "aynı girdi ve ayarla aynı ağaçlar",
-               "force_row_wise": "deterministic'in çok iş parçacığında da tutması için",
-               "n_jobs": "iş parçacığı sayısı"}
-
-settings = pd.DataFrame({"value": pd.Series(interval.SCALE_PARAMS).astype(str), "note": pd.Series(SCALE_NOTES)})
-settings.loc["s_floor"] = [str(interval.S_FLOOR), "s'nin alt sınırı (log puan)"]
-settings.loc["monotone"] = ["emsal: −1", "emsal arttıkça s artamaz"]
-settings.rename_axis("ayar").rename(columns={"value": "değer", "note": "ne"})
+print("Ölçek modeli ayarları:", {**interval.SCALE_PARAMS, "s_floor": interval.S_FLOOR, "monotone": "emsal -1"})
 
 # %% [markdown]
 # **Çapraz kalibreli ölçek kolu** (`interval.cross_scale`). Puanlanan bir kat için hem s hem k yalnız öteki dört kattan
@@ -622,19 +587,22 @@ def labelled(values):
 
 series_n = listings["series"].map(listings["series"].value_counts())
 city = listings["location"].astype(str).str.split(",").str[-1].str.strip()
-input_axes = {"age": pd.cut(listings["vehicle_age"], [-1, 3, 7, 12, 18, 25, 99]).astype(str),
+input_axes = {"age": pd.cut(listings["vehicle_age"], [-1, 3, 7, 12, 18, 25, 99],
+                            labels=["0–3", "4–7", "8–12", "13–18", "19–25", "26+"]).astype(str),
               "mileage": fifths(listings["gb_mileage"]), "power": fifths(listings["power_hp_val"]),
               "segment": listings["segment"], "fuel": listings["kb_fuel"], "transmission": listings["kb_transmission"],
               "body_type": listings["kb_body_type"], "heavy_damage": labelled(listings["is_heavy_damaged"]),
-              "changed_parts": pd.cut(listings["count_changed"].fillna(0), [-1, 0, 1, 3, 99]).astype(str),
-              "series_listings": pd.cut(series_n, [0, 20, 100, 500, np.inf]).astype(str)}
+              "changed_parts": pd.cut(listings["count_changed"].fillna(0), [-1, 0, 1, 3, 99],
+                                      labels=["0", "1", "2–3", "4+"]).astype(str),
+              "series_listings": pd.cut(series_n, [0, 20, 100, 500, np.inf],
+                                        labels=["1–20", "21–100", "101–500", "501+"]).astype(str)}
 unseen_axes = {"seller_type": labelled(listings["kb_seller_type"]),
                "city": city.where(city.isin(city.value_counts().index[:8]), "rest"),
                "colour": labelled(listings["kb_color"]), "warranty": labelled(listings["gb_warranty_status"]),
                "first_owner": labelled(listings["gb_is_first_owner"]),
                "trade_in": labelled(listings["kb_trade_available"]),
-               "damage_record": pd.cut(listings["tramer_fee"].fillna(-1), [-2, -0.5, 0, 20_000, 100_000, np.inf]
-                                       ).astype(str)}
+               "damage_record": pd.cut(listings["tramer_fee"].fillna(-1), [-2, -0.5, 0, 20_000, 100_000, np.inf],
+                                       labels=["boş", "0", "1–20 bin", "20–100 bin", "100 bin+"]).astype(str)}
 
 
 def group_coverage(axes_):
@@ -800,56 +768,7 @@ dependence.round(4).rename_axis("emsal").rename("ortalama s").to_frame().T
 # ölçekte simetrik aralık ₺'de yukarı doğru uzun. s emsal arttıkça azalıyor; ilk birkaç emsalde hızlı, 20 emsalden sonra
 # neredeyse düz. Monotonluk kısıtı yalnız yönü sabitliyor, eğrinin biçimi veriden geliyor.
 #
-# ### 3.6 Araç türüne göre
-#
-# Araç türü başına iki kolun kapsaması, ölçek modelinin payı (grubun medyan yarı genişliğinden, %) ve grubun medyan
-# tahmini etrafında iki kolun aralığı (bin ₺'ye yuvarlanmış). Son iki kolon isabet olasılığının öngörülen ortalaması ve
-# gerçekleşen payı (4. bölüm).
-
-# %%
-hit = log_err <= np.log1p(interval.WITHIN)
-top_km = pd.qcut(listings["gb_mileage"].rank(method="first"), 5, labels=False).to_numpy() == 4
-PROFILES = {"all": np.ones(len(price), dtype=bool), "age_0_3": age <= 3, "age_4_7": (age >= 4) & (age <= 7),
-            "age_8_12": (age >= 8) & (age <= 12), "age_13_18": (age >= 13) & (age <= 18), "age_19_plus": age >= 19,
-            "no_comparable": no_comparable, "comparables_20_plus": comparables >= 20,
-            "cheapest_quarter": quarter == "Q1", "dearest_quarter": quarter == "Q4", "top_mileage_fifth": top_km,
-            "heavy_damaged": listings["is_heavy_damaged"].to_numpy() == 1,
-            "segment_f": listings["segment"].to_numpy() == "F"}
-PROFILES_TR = {"all": "bütün ilanlar", "age_0_3": "0–3 yaş", "age_4_7": "4–7 yaş", "age_8_12": "8–12 yaş",
-               "age_13_18": "13–18 yaş", "age_19_plus": "19 yaş ve üstü", "no_comparable": "emsalsiz",
-               "comparables_20_plus": "20 ve üstü emsal", "cheapest_quarter": "en ucuz çeyrek",
-               "dearest_quarter": "en pahalı çeyrek", "top_mileage_fifth": "km'si en yüksek beşte bir",
-               "heavy_damaged": "ağır hasar kayıtlı", "segment_f": "F segmenti"}
-
-profiles = {}
-for name, mask in PROFILES.items():
-    centre, r_mid, q_mid = np.median(pred[mask]), np.median(r_scale[mask]), np.median(q_single[mask])
-    profiles[name] = {"n": mask.sum(), "cov_single": 100 * covered["single"][mask].mean(),
-                      "cov_scale": 100 * covered["scale"][mask].mean(), "lower_pct": 100 * np.expm1(-r_mid),
-                      "upper_pct": 100 * np.expm1(r_mid),
-                      "single_low": centre * np.exp(-q_mid), "single_high": centre * np.exp(q_mid),
-                      "scale_low": centre * np.exp(-r_mid), "scale_high": centre * np.exp(r_mid),
-                      "hit_predicted": 100 * scale["p"][mask].mean(), "hit_observed": 100 * hit[mask].mean()}
-profiles = pd.DataFrame(profiles).T
-TL_PROFILE = ["single_low", "single_high", "scale_low", "scale_high"]
-
-shown_profiles = profiles.round({"cov_single": 1, "cov_scale": 1, "lower_pct": 1, "upper_pct": 1, "hit_predicted": 1,
-                                 "hit_observed": 1})
-shown_profiles[TL_PROFILE] = (profiles[TL_PROFILE] / 1e3).round().astype(int)
-shown_profiles.astype({"n": int}).rename(index=PROFILES_TR, columns={
-    "n": "ilan", "cov_single": "tek pay: kapsama (%)", "cov_scale": "ölçek: kapsama (%)",
-    "lower_pct": "ölçek: alt pay (%)", "upper_pct": "ölçek: üst pay (%)", "single_low": "tek pay: alt (bin ₺)",
-    "single_high": "tek pay: üst (bin ₺)", "scale_low": "ölçek: alt (bin ₺)", "scale_high": "ölçek: üst (bin ₺)",
-    "hit_predicted": "isabet: öngörülen (%)", "hit_observed": "isabet: gerçekleşen (%)"}).rename_axis("araç türü")
-
-# %% [markdown]
-# **Ne görüyoruz.** Tek payın kapsaması araç türüne göre geniş bir aralığa yayılıyor: yeni araçlarda hedefin çok
-# üstünde; yaşlı, emsalsiz, ucuz, km'si yüksek, ağır hasar kayıtlı araçlarda ve F segmentinde belirgin altında. Ölçek
-# modeli bunların hepsinde hedefe yakın; en uzak olan F segmenti, küçük bir grup. Bunu payı araca göre değiştirerek
-# yapıyor: yeni ve pahalı araçta pay daralıyor, yaşlı ve emsalsiz araçta genişliyor; aralık da (bin ₺) buna göre
-# kayıyor. İsabet olasılığının öngörülen ortalaması her araç türünde gerçekleşen paya yakın, en çok birkaç puan uzak.
-#
-# ### 3.7 Fiyat seviyesi kayarsa
+# ### 3.6 Fiyat seviyesi kayarsa
 #
 # Kapsama bu verinin fiyatlarıyla ölçüldü. Bir varsayım hesabı: bütün ilan fiyatları %2, %5 ya da %10 yüksek olsaydı
 # kapsama ne olurdu? Tahminler ve aralıklar aynı kalıyor, yalnız fiyatlar kaydırılıyor. Bu bir zaman analizi değil:
@@ -878,59 +797,9 @@ shifted.round(2).rename(columns={"single": "tek pay (%)", "scale": "ölçek (%)"
 # **Ne görüyoruz.** Fiyatlar yükselirse kapsama iki kolda da düşüyor; ölçek modelinde daha hızlı, en hızlı da ölçek
 # modelinin en dar aralıklarında. Tek payın aynı ilanlardaki aralığı bol olduğu için kaymayı uzun süre karşılıyor.
 # **Dar aralık önce eskir**: ölçek modelinin keskinliğinin bedeli bu. ±%10 isabet de kaymayla düşüyor. Tablo kaymanın
-# olup olmayacağını ya da ne kadar olacağını söylemiyor; sonradan gelen ilanlardaki durum 6. bölümde.
-
-# %% [markdown]
-# ### 3.8 Erken durdurmanın aralığa etkisi
-#
-# Aralık temel koşumun kat dışı hatalarıyla kalibre ediliyor. O koşumda durma turunu puanlanan katın kendisi seçti
-# (3. defter, 1.3); hatalar bu yüzden biraz iyimser, aralık da biraz dar kalibre edilmiş olabilir. 3. defter (1.5) aynı
-# koşumu ağaç sayısını kata bakmadan seçerek yineliyor (`early_stop.nested_oof`; burada 3. defterin kaydı okunur).
-# O koşumun tahminleriyle iki şeye bakıyoruz:
-#
-# - **Yeniden kalibrasyon:** iki kol o koşumun hatalarıyla baştan kurulur (aynı katlar, aynı emsal sayıları, aynı
-#   ayarlar). q ve k ne kadar değişiyor?
-# - **Bugünkü paylar:** temel koşumun hatalarından gelen paylar olduğu gibi o koşumun tahminlerinin etrafına konur.
-#   Kapsama tutuyor mu?
-#
-# Tabloda q bütün ilanların log hatalarının, k bütün iç içe skorların sonlu örneklem %90 yüzdeliği. Önbellekten:
-
-# %%
-nested = cache.load_or_run(early_stop.nested_oof, model_table, cv_folds)
-nested_pred = np.clip(np.expm1(nested["pred_log"]), 0, errors.PRICE_CAP)
-nested_log_pred = np.log1p(nested_pred)
-nested_log_err = np.abs(np.log1p(price) - nested_log_pred)
-nested_q = interval.cross_single_q(nested_log_err, fold)
-nested_scale = cache.load_or_run(interval.cross_scale, model_table, nested_log_err, nested_log_pred, comparables, fold)
-
-
-def coverage_row(pred_price, q, r):
-    """Bir tahmin ve pay çifti için iki kolun kapsaması (%) ve ölçek kolunun genişlik medyanı (%)."""
-    return {"coverage_single": 100 * interval.inside(price, pred_price, q).mean(),
-            "coverage_scale": 100 * interval.inside(price, pred_price, r).mean(),
-            "width_scale": float(np.median(interval.width_pct(pred_price, r)))}
-
-
-today_qk = {"q": interval.conformal_quantile(log_err), "k": k_all}
-stop_check = pd.DataFrame({
-    "today": {**today_qk, **coverage_row(pred, q_single, r_scale)},
-    "recalibrated": {"q": interval.conformal_quantile(nested_log_err),
-                     "k": interval.conformal_quantile(nested_scale["scores"]),
-                     **coverage_row(nested_pred, nested_q, nested_scale["r"])},
-    "today_r": {**today_qk, **coverage_row(nested_pred, q_single, r_scale)}}).T
-
-stop_check.round({"q": 4, "k": 4, "coverage_single": 2, "coverage_scale": 2, "width_scale": 1}).rename(
-    index={"today": "bugünkü: temel koşumun tahmini ve payı",
-           "recalibrated": "yeniden kalibre: ağaç sayısı kata bakılmadan",
-           "today_r": "bugünkü paylar, öteki koşumun tahmini etrafında"},
-    columns={"coverage_single": "tek pay: kapsama (%)", "coverage_scale": "ölçek: kapsama (%)",
-             "width_scale": "ölçek: genişlik medyanı (%)"})
-
-# %% [markdown]
-# **Ne görüyoruz.** q ve k çok az oynuyor: ilk üç anlamlı haneleri aynı. Kapsamadaki oynama puanın onda birinin
-# altında, genişlik fiilen aynı. Bugünkü paylar öteki koşumun tahminlerinin etrafında da hedefi tutuyor. Aralığın
-# kalibrasyonu erken durdurmanın iyimserliğinden ölçülebilir biçimde etkilenmiyor; iki koşumun tahminleri ilan başına
-# çok az ayrılıyor (3. defter, 1.5).
+# olup olmayacağını ya da ne kadar olacağını söylemiyor; sonradan gelen ilanlardaki durum 6. bölümde. Erken
+# durdurmanın aralığa etkisi (3. defter 1.5'teki koşumun hatalarıyla yeniden kalibre edildiğinde) üçüncü anlamlı hanede
+# bile neredeyse sıfır olduğu için burada ayrıca yinelenmiyor.
 
 # %% [markdown]
 # ## 4. İsabet olasılığı
@@ -949,6 +818,7 @@ stop_check.round({"q": 4, "k": 4, "coverage_single": 2, "coverage_scale": 2, "wi
 # isabet payını veren sabit öngörü; iyileşme, Brier skorunun bu sabit öngörüye göre yüzde düşüşü.
 
 # %%
+hit = log_err <= np.log1p(interval.WITHIN)
 reliability = interval.reliability(scale["p"], hit)
 confidence = pd.Series({"mean_predicted": reliability["mean_predicted"], "mean_observed": reliability["mean_observed"],
                         "brier": reliability["brier"], "brier_constant": reliability["brier_constant"],
@@ -995,7 +865,9 @@ reliability["by_shown"].round(1).astype({"n": int}).rename(columns={"n": "ilan",
 # - **Tahmin:** 3. defterin son tahmin modeli (`model.fit_final`, bütün ilanlarla); log tahmin 0 ile 15 milyon ₺
 #   arasına kırpılır.
 # - **s:** bütün ilanların kat dışı hatasıyla eğitilmiş ölçek modeli (`interval.fit_scale_all`, 3.5'teki); kategori
-#   kodları bütün ilanlardan, son tahmin modelininkilerle aynı. Eğitimde emsal ilanın kendi katı sayılmadan sayılmıştı.
+#   kodları bütün ilanlardan, son tahmin modelininkilerle aynı. Eğitimde emsal ilanın kendi katı sayılmadan (~%80
+#   veri), serviste ise bütün ilanlar üzerinden sayılır; emsaldeki monotonluk kısıtı nedeniyle servis payı eğitimdeki
+#   ölçeğe göre hafifçe daha dar olabilir.
 # - **k ve isabet olasılığının skorları:** 3.2'deki bütün iç içe skorlardan (her ilanı kendi katını görmemiş bir s
 #   puanlar).
 # - **Emsal tablosu:** her (araç modeli, yaş) hücresindeki ilan sayısı; araç modeli adı birebir aranır, bulunamazsa
@@ -1109,10 +981,11 @@ print("Eğitim kümesinin katlarında ağaç sayısı:", ahead["cv_trees"], "| m
 # %%
 N_BOOT = 1000
 test_price = test["price"].to_numpy(dtype=float)
-forward_ape = np.abs(test_price - np.expm1(ahead["test_pred_log"])) / test_price * 100
+test_pred = np.clip(np.expm1(ahead["test_pred_log"]), 0, errors.PRICE_CAP)
+forward_ape = np.abs(test_price - test_pred) / test_price * 100
 position = pd.Series(np.arange(len(listings)), index=listings["ad_id"].to_numpy())
 same = position.loc[test["ad_id"].to_numpy()].to_numpy()
-oof_ape = np.abs(price[same] - oof["pred_price"].to_numpy()[same]) / price[same] * 100
+oof_ape = np.abs(price[same] - pred[same]) / price[same] * 100
 draws = forward.cluster_bootstrap(test["model"], [forward_ape, oof_ape], n_boot=N_BOOT, seed=SEED)
 draws = np.column_stack([draws, draws[:, 0] - draws[:, 1]])
 
@@ -1278,20 +1151,16 @@ text_table.round({"r2_log": 4, "mape": 2, "mae": 0}).astype({"mae": int}).rename
     "r2_log": "R² (log fiyat)", "mape": "MAPE (%)", "mae": "MAE (₺)"}).rename_axis("koşum")
 
 # %% [markdown]
-# Aynı fark kat kat: her katın kendi doğrulama ilanlarında açıklamalı koşumun MAPE'si eksi temel koşumunki.
+# Beş katta MAPE farkı (açıklamalı eksi temel) ve farkın eşli bootstrap %95 aralığı (`model.paired_bootstrap`, 2.000
+# çekiliş, tohum 42):
 
 # %%
 text_by_fold = pd.Series({k: model.price_metrics(price[valid], np.expm1(text_run["pred_log"][valid]))["mape"]
                           - model.price_metrics(price[valid], np.expm1(base_log[valid]))["mape"]
                           for k, (_, valid) in enumerate(cv_folds, 1)})
-text_by_fold.round(3).rename_axis("kat").rename("ΔMAPE (puan)").to_frame().T
+print(f"Kat kat ΔMAPE (puan): {int((text_by_fold < 0).sum())}/{folds.N_FOLDS} katta düştü | "
+      f"aralık [{text_by_fold.min():.3f}, {text_by_fold.max():.3f}]")
 
-# %% [markdown]
-# Farkın belirsizliği eşli bootstrap ile (`model.paired_bootstrap`; 3. defter, 4.2): ilanlar 2.000 kez yerine koyarak
-# çekilir (tohum 42), her çekilişte iki koşumun RMSE'si ve MAPE'si aynı ilanlarda hesaplanır ve fark alınır. %95 aralık
-# bu farkların 2,5 ve 97,5 yüzdelikleri. Tahminler sabit tutulur, tahmin modelleri yeniden kurulmaz.
-
-# %%
 N_RESAMPLES = 2000
 text_boot = model.paired_bootstrap(price, np.expm1(base_log), {"text": np.expm1(text_run["pred_log"])}, N_RESAMPLES,
                                    SEED)["text"]
@@ -1332,8 +1201,7 @@ text_diff.round(3).rename(index={"rmse": "RMSE (₺)", "mape": "MAPE (puan)"},
 # - **%90 aralık (3):** tek pay genelde tutuyor ama gruplarda tutmuyor: yeni araçta geniş, yaşlı, ucuz ve emsalsiz
 #   araçta dar; gruplardaki sapmalar rastlantıdan büyük. Ölçek modeli payı araca göre ayarlıyor; gördüğü eksenlerin
 #   her grubunda hedefe yakın. Görmediği eksenlerde tek payın büyük açıklarını daraltıyor ama kapatmıyor, birkaç küçük
-#   grupta kendisi altta. Aralığı çoğu ilanda daha dar ve aralık skoru daha iyi. Kalibrasyon erken durdurmanın
-#   iyimserliğinden ölçülebilir biçimde etkilenmiyor (3.8).
+#   grupta kendisi altta. Aralığı çoğu ilanda daha dar ve aralık skoru daha iyi.
 # - **İsabet olasılığı (4):** "fiyat tahminin ±%10 yakınında" olasılığı kat dışında kalibre ve araçları ayırıyor.
 # - **Servis edilen aralık (5):** aynı tarif, s ve emsal bütün ilanlardan; emsal bulunamazsa pay genişliyor.
 # - **İleri test (6):** sonradan gelen ilanlarda hata biraz büyüyor; farkın bir kısmı o ilanların kendisinden, daha
@@ -1345,7 +1213,7 @@ text_diff.round(3).rename(index={"rmse": "RMSE (₺)", "mape": "MAPE (puan)"},
 # **Bu sayılar nasıl okunmalı.** %90 yaklaşık tutar ve yalnız aynı dönemin ilanları için: sonradan gelen ilanlarda
 # birkaç puan düşük (6). Ölçek modelinin yöntemi, ayarları, monotonluk kısıtı, alt sınırı ve ±%10 toleransı sonuçlar
 # görüldükten sonra kondu; hiçbirinde arama yapılmadı, ama elde bağımsız bir test de kalmadı. Fiyat seviyesi kayarsa dar
-# aralıklar kapsamayı ilk kaybeder (3.7). Tahmin modeli zamanı görmez; bu bir sınırlama, bu defterde analiz edilmiyor.
+# aralıklar kapsamayı ilk kaybeder (3.6). Tahmin modeli zamanı görmez; bu bir sınırlama, bu defterde analiz edilmiyor.
 # Kapsama ve isabet ilan fiyatı içindir, satış fiyatı için değil.
 
 # %% [markdown]
@@ -1404,13 +1272,7 @@ rows = [
     ("scale_unseen_groups_below", int(axis_summary.loc["scale", "unseen_below_3_interval"]),
      "ölçek: görülmeyen eksenlerde 3 puan altta ve aralığı da altta olan grup", "3.4"),
     ("narrow_fifth_scale_coverage_at_5pct_pct", float(round(shifted.loc[5, "narrow_scale"], 2)),
-     "fiyatlar %5 yüksek olsaydı: en dar beşte birde ölçek kapsaması (%)", "3.7"),
-    ("recalibrated_scale_k", float(round(stop_check.loc["recalibrated", "k"], 4)),
-     "ağaç sayısı kata bakılmadan seçilince: ölçek modelinin k'sı", "3.8"),
-    ("recalibrated_scale_coverage_pct", float(round(stop_check.loc["recalibrated", "coverage_scale"], 2)),
-     "ağaç sayısı kata bakılmadan seçilince: ölçek kapsaması (%)", "3.8"),
-    ("today_r_scale_coverage_pct", float(round(stop_check.loc["today_r", "coverage_scale"], 2)),
-     "bugünkü paylar, öteki koşumun tahmini etrafında: ölçek kapsaması (%)", "3.8"),
+     "fiyatlar %5 yüksek olsaydı: en dar beşte birde ölçek kapsaması (%)", "3.6"),
     ("hit_mean_predicted_pct", float(round(reliability["mean_predicted"], 1)), "isabet: ortalama öngörülen (%)", "4"),
     ("hit_mean_observed_pct", float(round(reliability["mean_observed"], 1)), "isabet: gerçekleşen (%)", "4"),
     ("hit_brier_skill_pct", float(round(reliability["skill_pct"], 1)), "isabet: Brier iyileşmesi (%)", "4"),

@@ -1,9 +1,8 @@
 """
 test_shap_summary.py
 notebooks/lib/shap_summary.py uydurma katkılarla: grup önemi işaretli toplamdan (zıt işaretli üyeler birbirini
-götürür) ve gruplar kalemleri tam bir kez kapsamazsa durur; pencere adımları 100 bin başına; bir kalemin katkısının
-kendi kolonuna bağlılığı; örnek ilanın kuralı (alt medyan) ve eşitlikte durması; şelale tahminde biter, arı kovanı her
-kalemi çizer. Gerçek veri okunmaz.
+götürür) ve gruplar kalemleri tam bir kez kapsamazsa durur; pencere adımları 100 bin başına; örnek ilanın kuralı
+(alt medyan) ve eşitlikte durması; şelale tahminde biter, arı kovanı her kalemi çizer. Gerçek veri okunmaz.
 """
 import matplotlib
 
@@ -38,18 +37,6 @@ def test_window_steps_per_100k():
     assert steps["drop_per_100k"].iloc[0] == pytest.approx((1 - np.exp(-0.1)) * 100)
     with pytest.raises(ValueError, match="boş pencere"):
         shap_summary.window_steps(x, contribution, [(0, 10), (500_000, 600_000)])
-
-
-def test_own_share_follows_the_items_own_column():
-    rng = np.random.default_rng(0)
-    own, other = rng.choice(["a", "b", "c"], 3000), rng.choice(["x", "y"], 3000)
-    contribution = pd.Series(own).map({"a": -1.0, "b": 0.0, "c": 1.0}).to_numpy() + rng.normal(0, 0.01, 3000)
-    assert shap_summary.own_share(contribution, own) > 0.99
-    assert shap_summary.own_share(contribution, other) < 0.01                  # başka bir kolona bağlı değil
-    x = rng.uniform(0, 100, 3000)
-    x[:10] = np.nan                                                              # boş değer ayrı grup
-    assert shap_summary.own_share(-0.01 * np.nan_to_num(x), x) > 0.99           # sayısal kolon dilimlerle
-    assert np.isnan(shap_summary.own_share(np.zeros(5), ["a"] * 5))
 
 
 def test_median_listing_rule():

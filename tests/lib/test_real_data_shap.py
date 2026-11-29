@@ -10,22 +10,17 @@ kayıt yoksa koşar (birkaç dakika).
     yakıtta aşağı iten ilanlar yarının çok altında; yaş + km payın yarısından fazlası.
   - 3.4: yaş ve motor her katta ilk iki sırada; km ile ad bir katta yer değiştiriyor ve o katta adın payı en büyük,
     segmentinki en küçük; çekiş ile marka da bir katta yer değiştiriyor.
-  - 4.1-4.3: yaş ve km arttıkça katkı azalıyor, güç arttıkça artıyor; gücün bant medyanları her bantta büyüyor; km
-    adımlarında ortadaki en büyük, sonuncusu en küçük; yaşın ortalama |katkısı| V biçiminde; tek bölmeyi yaş veriyor ve
-    genç tarafta yaşın ortalama |katkısı| büyük.
-  - 4.4 ve 5.4: aynı km bandında km'nin katkısı LightGBM'de genç araçta daha eksi, iki CatBoost'ta yaşlı araçta;
+  - 4.1-4.2: yaş ve km arttıkça katkı azalıyor, güç arttıkça artıyor; gücün bant medyanları her bantta büyüyor; km
+    adımlarında ortadaki en büyük, sonuncusu en küçük; yaşın ortalama |katkısı| V biçiminde.
+  - 4.3 ve 5.2: aynı km bandında km'nin katkısı LightGBM'de genç araçta daha eksi, CatBoost'ta yaşlı araçta;
     yaş + km toplamının ilan başına korelasyonu ayrı ayrı katkılarınkinden yüksek.
-  - 5.1 ve 5.3: üç tahmin modelinin taban değerleri ve kat dışı MAPE'leri birbirine yakın; son LightGBM'in payları
+  - 5.1: iki tahmin modelinin taban değerleri ve kat dışı MAPE'leri birbirine yakın; son LightGBM'in payları
     kat dışı paylara yakın, en büyük fark adda; CatBoost yaşa daha az, km'ye ve ada daha çok pay veriyor; ilk üç grup
     ikisinde de yaş, motor ve km, sıraları farklı; marka ikisinde de sıfıra yakın.
-  - 5.2: LightGBM'de ve aynı matrisli CatBoost'ta tavan, kaput, bagaj, vites ve kasa tipi kalemleri kendi kolonlarını
-    izliyor; kendi metin işleyişli CatBoost'ta dokuz kategorik kalemin hiçbiri izlemiyor ve "seri adı" kalemini en
-    çok kaput durumu açıklıyor.
 """
 import numpy as np
 import pandas as pd
 import pytest
-from sklearn.tree import DecisionTreeRegressor
 
 from lib import cache, data, errors, folds, model, shap_summary, shap_tools
 
@@ -51,8 +46,7 @@ def run():
     explained = cache.load_or_run(shap_tools.oof_shap, table, cv, oof["pred_log"].to_numpy())
     trees = int(np.median(cache.load_or_run(model.oof_lightgbm, table, cv)["trees"]))
     variants = {"lightgbm": cache.load_or_run(shap_tools.final_lightgbm_shap, table, trees),
-                "catboost": cache.load_or_run(shap_tools.final_catboost_shap, table),
-                "catboost_native": cache.load_or_run(shap_tools.final_catboost_native_shap, table)}
+                "catboost": cache.load_or_run(shap_tools.final_catboost_shap, table)}
     return {"listings": listings, "oof": oof, "explained": explained, "variants": variants}
 
 
@@ -110,11 +104,6 @@ def test_direction_and_shape(run):
     age, age_s = listings["vehicle_age"].to_numpy(dtype=float), values["vehicle_age"].to_numpy()
     by_band = [np.abs(age_s[(age >= low) & (age < high)]).mean() for low, high in AGE_BANDS]
     assert np.argmin(by_band) == 2 and by_band[0] > by_band[1] > by_band[2] < by_band[3] < by_band[4]
-    fine = shap_summary.group_sums(values, {**{c: [c] for c in data.CAT + data.NUM}, "model_series": data.TEXT})
-    tree = DecisionTreeRegressor(max_leaf_nodes=2, random_state=42).fit(listings[data.NUM], fine)
-    assert data.NUM[tree.tree_.feature[0]] == "vehicle_age"
-    left = tree.apply(listings[data.NUM]) == tree.tree_.children_left[0]
-    assert np.abs(age_s[left]).mean() > np.abs(age_s[~left]).mean()
 
 
 @pytest.mark.data
@@ -122,28 +111,13 @@ def test_age_and_mileage_split_depends_on_the_model(run):
     listings, variants = run["listings"], run["variants"]
     young, old = km_band_medians(listings, run["explained"]["values"]["gb_mileage"])
     assert young < old                                                      # LightGBM: genç araçta daha eksi
-    for name in ["catboost", "catboost_native"]:
-        young, old = km_band_medians(listings, variants[name]["values"]["gb_mileage"])
-        assert young > old                                                  # CatBoost: yaşlı araçta daha eksi
-        base, other = variants["lightgbm"]["values"], variants[name]["values"]
-        corr = {key: np.corrcoef(base[cols].sum(axis=1), other[cols].sum(axis=1))[0, 1]
-                for key, cols in {"age": ["vehicle_age"], "km": ["gb_mileage"],
-                                  "both": ["vehicle_age", "gb_mileage"]}.items()}
-        assert corr["both"] > corr["age"] and corr["both"] > corr["km"]
-
-
-@pytest.mark.data
-def test_native_catboost_labels_do_not_follow_their_columns(run):
-    listings, variants = run["listings"], run["variants"]
-    for name in ["lightgbm", "catboost"]:
-        for item in ["roof_state", "hood_state", "trunk_state", "kb_transmission", "kb_body_type"]:
-            assert shap_summary.own_share(variants[name]["values"][item], listings[item]) > 0.5
-    native = variants["catboost_native"]["values"]
-    assert all(shap_summary.own_share(native[item], listings[item]) < 0.2 for item in data.CAT)
-    series_by = {column: shap_summary.own_share(native["series"], listings[column]) for column in data.CAT + ["series"]}
-    assert max(series_by, key=series_by.get) == "hood_state"
-    assert all(shap_summary.own_share(native[item], listings[item]) > 0.8
-               for item in ["vehicle_age", "gb_mileage", "power_hp_val"])
+    young, old = km_band_medians(listings, variants["catboost"]["values"]["gb_mileage"])
+    assert young > old                                                      # CatBoost: yaşlı araçta daha eksi
+    base, other = variants["lightgbm"]["values"], variants["catboost"]["values"]
+    corr = {key: np.corrcoef(base[cols].sum(axis=1), other[cols].sum(axis=1))[0, 1]
+            for key, cols in {"age": ["vehicle_age"], "km": ["gb_mileage"],
+                              "both": ["vehicle_age", "gb_mileage"]}.items()}
+    assert corr["both"] > corr["age"] and corr["both"] > corr["km"]
 
 
 @pytest.mark.data
@@ -178,20 +152,19 @@ def test_group_order_across_folds(run):
 
 
 @pytest.mark.data
-def test_three_models_side_by_side(run):
+def test_two_models_side_by_side(run):
     listings, variants = run["listings"], run["variants"]
     bases = [variants[name]["base"] for name in variants]                   # 5.1
     assert max(bases) - min(bases) < 0.01
     table = listings[data.FEATURES + ["price"]]
     cv = folds.make_folds(len(table))
     price = listings["price"].to_numpy(dtype=float)
-    mape = [model.price_metrics(price, run["oof"]["pred_price"])["mape"]] + [
-        model.price_metrics(price, np.expm1(cache.load_or_run(function, table, cv)))["mape"]
-        for function in (model.oof_catboost, model.oof_catboost_native)]
+    mape = [model.price_metrics(price, run["oof"]["pred_price"])["mape"],
+            model.price_metrics(price, np.expm1(cache.load_or_run(model.oof_catboost, table, cv)))["mape"]]
     assert max(mape) - min(mape) < 0.2
     share = pd.DataFrame({name: group_table(values)["share"] for name, values in
                           {"oof": run["explained"]["values"], "lightgbm": variants["lightgbm"]["values"],
-                           "catboost": variants["catboost"]["values"]}.items()})            # 5.3
+                           "catboost": variants["catboost"]["values"]}.items()})
     final_gap = (share["lightgbm"] - share["oof"]).abs()
     assert final_gap.max() < 2 and final_gap.idxmax() == "model_series"
     assert share.at["vehicle_age", "catboost"] < share.at["vehicle_age", "lightgbm"] - 5

@@ -1,7 +1,6 @@
 """
 SHAP katkılarının özetleri ve iki grafik (5. defter): grup önemi (işaretli toplam), grup toplamları, pencereler arasında
-katkının değişimi, bir kalemin katkısının kendi kolonuna bağlılığı, örnek ilanın seçim kuralı, arı kovanı ve şelale
-grafikleri. Ağır hesap yok; katkılar
+katkının değişimi, örnek ilanın seçim kuralı, arı kovanı ve şelale grafikleri. Ağır hesap yok; katkılar
 lib/shap_tools.py'den gelir. Ayrı bir modülde durur: burada bir değişiklik shap_tools'un önbellek kayıtlarını
 geçersiz kılmaz.
 Modülü import etmek hiçbir dosya okumaz, yazmaz.
@@ -50,25 +49,6 @@ def window_steps(x, contribution, windows):
                           "drop_per_100k": (1 - np.exp(np.diff(table["median"].to_numpy()))) * 100
                           / (np.diff(table["centre"].to_numpy()) / 1e5)})
     return table, steps
-
-
-def own_share(contribution, column, bins=20):
-    """
-    Bir kalemin katkısının kendi kolonuna ne kadar bağlı olduğu: katkının ilanlar arasındaki varyansının, kolonun
-    değerlerine göre gruplanınca grup ortalamalarıyla açıklanan payı (eta kare, 0-1). Sayısal kolon önce bins eşit
-    sayılı dilime bölünür (boş değer ayrı grup). Katkı her ilanda aynıysa NaN. Döndürür: sayı.
-    """
-    contribution = pd.Series(np.asarray(contribution, dtype=float))
-    column = pd.Series(np.asarray(column))
-    missing = column.isna().to_numpy()
-    if pd.api.types.is_numeric_dtype(column):
-        column = pd.qcut(column.rank(method="first"), bins, labels=False)
-    groups = np.where(missing, "missing", column.astype(object).astype(str).to_numpy())
-    total = ((contribution - contribution.mean()) ** 2).sum()
-    if total == 0:
-        return float("nan")
-    means = contribution.groupby(groups).transform("mean")
-    return float(((means - contribution.mean()) ** 2).sum() / total)
 
 
 def median_listing(abs_error):

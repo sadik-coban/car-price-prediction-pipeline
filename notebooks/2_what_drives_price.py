@@ -23,7 +23,7 @@
 # | 1. Öznitelikler birbirine nasıl bağlı | Hangi kolon ötekini belirliyor, hangi sayısal kolonlar birlikte değişiyor? |
 # | 2. Segment nereden geliyor | Segment nasıl türetiliyor, sitenin verdiği segment neden kullanılmıyor? |
 # | 3. Hedef: fiyat | Fiyat nasıl dağılıyor, tahmin modeli neden log fiyatı hedef alıyor? |
-# | 4. Piyasa | Ham fiyat segmente, kasa tipine, yaşa, km'ye ve markaya göre nasıl değişiyor; doğal kümeler var mı? |
+# | 4. Piyasa | Ham fiyat segmente, kasa tipine, yaşa, km'ye ve markaya göre nasıl değişiyor? |
 # | 5. Hedonik regresyon | Fiyatı ne kadar kimlik, ne kadar durum açıklıyor; kimlik sabitken durum ve motor ne diyor? |
 # | Özet | Defterin gösterdikleri |
 # | Başlık sayıları | Defterin sayıları, hesaplandıkları bölümle, tek tabloda |
@@ -59,9 +59,6 @@ import numpy as np
 import pandas as pd
 import patsy
 from scipy import stats
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
-from sklearn.preprocessing import StandardScaler
 from statsmodels.stats.diagnostic import het_breuschpagan
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 
@@ -75,7 +72,7 @@ pd.set_option("display.max_colwidth", None)   # uzun etiketler tablolarda kesilm
 # türetildiği 1. defterde.
 
 # %%
-SEED = 42   # defterin rastgele adımlarının (karıştırma, KMeans) tohumu
+SEED = 42   # defterin rastgele adımlarının (karıştırma) tohumu
 rows_raw = data.load_rows()
 listings = data.add_features(rows_raw)
 print("İlanlar (satır, kolon):", listings.shape)
@@ -362,8 +359,8 @@ by_segment.round().astype(int).rename_axis("segment").rename(columns={"median": 
 
 # %% [markdown]
 # Kasa tipi başına aynı tablo, en az 80 ilanı olan kasa tipleri. Kasa tipi kısa bilgi sekmesindeki daha genel kolon
-# (`kb_body_type`, 2.2). Kasa tipi verilmemiş ilanlarda kasa tipi araç modeli adından çıkarılmıyor, çünkü aynı ad
-# farklı kasa tiplerinde satılıyor; bu ilanlar ayrı bir grup (`missing`).
+# (`kb_body_type`, 2.2). Kasa tipi verilmemiş ilanlarda kasa tipi araç modeli adından çıkarılmıyor (1. defter, 4.4);
+# bu ilanlar ayrı bir grup (`missing`).
 
 # %%
 MIN_BODY_N = 80
@@ -452,43 +449,10 @@ print("Cliff's delta (BMW ile Audi):", round(delta, 3))
 by_brand.round().astype(int).rename(index={"bmw": "BMW", "audi": "Audi"}).rename_axis("marka").rename(
     columns={"n": "ilan", "median": "medyan fiyat (₺)", "mean": "ortalama fiyat (₺)"})
 
-# %%
-fig, ax = plt.subplots(figsize=(4.4, 3))
-ax.bar(["BMW", "Audi"], by_brand["median"] / 1e6)
-ax.set_ylabel("medyan fiyat (milyon ₺)")
-ax.set_title("Ham medyan fiyat: BMW ve Audi\n(araç modeli karmasını da yansıtır)", fontsize=10)
-fig.tight_layout()
-plt.show()
-
 # %% [markdown]
 # **Ne görüyoruz.** BMW'nin ham medyanı Audi'ninkinden biraz yüksek, ama delta sıfıra çok yakın: iki markanın fiyat
 # dağılımları neredeyse tamamen iç içe. Ham fark iki markanın araç modeli karmasını da yansıtıyor; 1. bölümde marka
 # araç modelinden ve seriden tamamen okunuyordu. Markanın tahmin modeline katkısı 3. defterde ölçülüyor.
-#
-# ### 4.4 Doğal kümeler var mı
-#
-# Piyasayı segment ve kasa tipi gibi açık kolonlarla okuyoruz. Bunların yerine geçebilecek doğal kümeler var mı? 14
-# sayısal öznitelikte boş değerler kolon medyanıyla dolduruluyor, her kolon standartlaştırılıyor (ortalama 0,
-# standart sapma 1) ve KMeans k = 2 … 8 küme için kuruluyor. Her k için silhouette skoru: −1 ile 1 arasında; 1'e yakın
-# değer kümelerin iyi ayrıldığını, 0'a yakın değer iç içe olduğunu söyler. Kümeler de skor da bütün ilanlarda
-# hesaplanıyor; bu hücre defterin en uzun süren hücresi (yarım dakika kadar).
-
-# %%
-K_RANGE = range(2, 9)
-numeric = listings[data.NUM].fillna(listings[data.NUM].median())
-scaled = StandardScaler().fit_transform(numeric)
-
-silhouette = {}
-for k in K_RANGE:
-    labels = KMeans(k, random_state=SEED, n_init=10).fit(scaled).labels_
-    silhouette[k] = silhouette_score(scaled, labels)
-
-pd.Series(silhouette).round(3).rename_axis("k").rename("silhouette").to_frame().T
-
-# %% [markdown]
-# **Ne görüyoruz.** Silhouette denenen bütün k değerlerinde düşük: bu ölçekte belirgin bir küme yapısı yok. k
-# değerleri arasındaki farklar da küçük; en yüksek skoru veren k "doğru küme sayısı" diye okunmamalı. Kümeler bu
-# yüzden analizde kullanılmıyor; piyasa segment ve kasa tipi gibi açık özniteliklerle okunuyor.
 
 # %% [markdown]
 # ## 5. Hedonik regresyon
@@ -580,24 +544,28 @@ TERM_NAMES = list(TERM_TR)
 # %% [markdown]
 # ### 5.3 Fiyatı ne açıklıyor
 #
-# Aynı ilanlarda altı regresyon: yalnız kimlik (iki düzeyde), yalnız durum, durum ve motor, sonra ikisi birlikte. Her
-# biri için R² (log fiyatın açıklanan payı) iki kez: örneklem içi, yani regresyonun kurulduğu ilanlarda, ve kat dışı.
-# Kat dışı için ilanlar `folds.make_folds` ile beş kata bölünüyor (karıştırılmış, tohum 42). Tahmin modelinin katları
-# da aynı fonksiyonla kurulur (3. defter), ama orada bütün ilanlar bölünür, burada yalnız regresyona giren ilanlar:
-# fonksiyon aynı, bölme aynı değil. `hedonic.oof_predictions` her katın ilanlarını öteki dört katta kurulan
-# regresyonla tahmin eder; eğitim katlarında hiç görülmeyen bir araç modelinin kuklası sıfır alır, yani o ilan kalan
-# kolonlardan tahmin edilir. İki R² de log fiyatın genel ortalaması etrafındaki kareler toplamına göre.
+# Aynı ilanlarda yedi regresyon: yalnız kimlik (üç düzeyde: kaba kimlik, yalnız araç modelinin adı, ve araç modeli +
+# kontroller + motor), yalnız durum, durum ve motor, sonra ikisi birlikte. Her biri için R² (log fiyatın açıklanan
+# payı) iki kez: örneklem içi, yani regresyonun kurulduğu ilanlarda, ve kat dışı. Kat dışı için ilanlar
+# `folds.make_folds` ile beş kata bölünüyor (karıştırılmış, tohum 42). Tahmin modelinin katları da aynı fonksiyonla
+# kurulur (3. defter), ama orada bütün ilanlar bölünür, burada yalnız regresyona giren ilanlar: fonksiyon aynı, bölme
+# aynı değil. `hedonic.oof_predictions` araç modeli sabit etkisi içeren basamaklarda (`group="model"`) eğitimde
+# görülen araç modellerine kendi sabit etkilerini ekler, eğitim katlarında hiç görülmemiş bir araç modelindeki ilanı
+# ise grup olmadan kurulan regresyondan (yalnız araç modelinde eğitim genel ortalamasından) tahmin eder. İki R² de
+# log fiyatın genel ortalaması etrafındaki kareler toplamına göre.
 
 # %%
 LADDER = {
-    "identity_segment": CONTROLS,
-    "identity_model": "C(model)",
-    "condition": CONDITION,
-    "condition_engine": TERMS,
-    "segment_control": f"{TERMS} + {CONTROLS}",
-    "model_control": f"{TERMS} + {CONTROLS} + C(model)",
+    "identity_segment": (CONTROLS, None),
+    "identity_model": ("1", "model"),
+    "identity_full": (f"{ENGINE} + {CONTROLS}", "model"),
+    "condition": (CONDITION, None),
+    "condition_engine": (TERMS, None),
+    "segment_control": (f"{TERMS} + {CONTROLS}", None),
+    "model_control": (f"{TERMS} + {CONTROLS}", "model"),
 }
 LADDER_TR = {"identity_segment": "yalnız segment, marka, yakıt, vites", "identity_model": "yalnız araç modelinin adı",
+             "identity_full": "araç modeli + kontroller + motor (tam kimlik)",
              "condition": "yalnız durum", "condition_engine": "durum + motor",
              "segment_control": "durum + motor + segment, marka, yakıt, vites (segment kontrolü)",
              "model_control": "segment kontrolü + araç modelinin adı (araç modeli kontrolü)"}   # yalnız gösterim için
@@ -608,11 +576,23 @@ total_ss = ((y - y.mean()) ** 2).sum()
 cv_folds = folds.make_folds(len(reg_table))
 
 ladder = {}
-for name, rhs in LADDER.items():
-    X = patsy.dmatrix(rhs, reg_table, return_type="dataframe").to_numpy()
-    in_sample = X @ np.linalg.lstsq(X, y, rcond=None)[0]
-    out_of_fold = hedonic.oof_predictions(X, y, cv_folds)
-    ladder[name] = {"n_columns": X.shape[1], "r2_in_sample": 1 - ((y - in_sample) ** 2).sum() / total_ss,
+for name, (rhs, group_col) in LADDER.items():
+    X_df = patsy.dmatrix(rhs, reg_table, return_type="dataframe")
+    X = X_df.to_numpy()
+    if group_col is None:
+        in_sample = X @ np.linalg.lstsq(X, y, rcond=None)[0]
+        out_of_fold = hedonic.oof_predictions(X, y, cv_folds)
+        n_cols = X.shape[1]
+    else:
+        group = reg_table[group_col].to_numpy()
+        X_d = (X_df - X_df.groupby(group).transform("mean")).to_numpy()
+        y_d = y - pd.Series(y).groupby(group).transform("mean").to_numpy()
+        beta_w = np.linalg.lstsq(X_d, y_d, rcond=None)[0]
+        fe = pd.Series(y - X @ beta_w).groupby(group).mean()
+        in_sample = X @ beta_w + pd.Series(group).map(fe).to_numpy()
+        out_of_fold = hedonic.oof_predictions(X, y, cv_folds, group=group)
+        n_cols = X.shape[1] + reg_table[group_col].nunique() - 1
+    ladder[name] = {"n_columns": n_cols, "r2_in_sample": 1 - ((y - in_sample) ** 2).sum() / total_ss,
                     "r2_out_of_fold": 1 - ((y - out_of_fold) ** 2).sum() / total_ss}
 ladder = pd.DataFrame.from_dict(ladder, orient="index")
 
@@ -620,13 +600,14 @@ ladder.round(4).rename(index=LADDER_TR, columns={"n_columns": "kolon (sabit dahi
                                                  "r2_out_of_fold": "R² kat dışı"}).rename_axis("regresyon")
 
 # %% [markdown]
-# Kat dışı R²'yi üç parçaya ayırıyoruz. **Yalnız durumun kattığı**: araç modeli kontrolü eksi yalnız araç modelinin
-# adı. **Yalnız kimliğin kattığı**: araç modeli kontrolü eksi yalnız durum (motor burada kimlik tarafında sayılıyor).
-# **Ortak**: geri kalanı; durum ve kimlik birbirinden bağımsız değil, bu kısmı ikisinden biri tek başına da açıklıyor.
+# Kat dışı R²'yi üç parçaya ayırıyoruz (`model_control` = tam kimlik ∪ durum): **yalnız durumun kattığı** araç modeli
+# kontrolü eksi tam kimlik (`identity_full`), **yalnız kimliğin kattığı** araç modeli kontrolü eksi yalnız durum
+# (`condition`; motor ve kontroller kimlik tarafında), **ortak** ise kalan kısım. İki küme üst modeli tam örttüğü için
+# üç parça tam olarak `model_control`'e toplanır.
 
 # %%
 oof_r2 = ladder["r2_out_of_fold"]
-parts = pd.Series({"condition_only": oof_r2["model_control"] - oof_r2["identity_model"],
+parts = pd.Series({"condition_only": oof_r2["model_control"] - oof_r2["identity_full"],
                    "identity_only": oof_r2["model_control"] - oof_r2["condition"]})
 parts["shared"] = oof_r2["model_control"] - parts.sum()
 
@@ -635,11 +616,10 @@ parts.round(4).rename({"condition_only": "yalnız durumun kattığı", "identity
 
 # %% [markdown]
 # **Ne görüyoruz.** Yalnız segment, marka, yakıt ve vites log fiyatın küçük bir kısmını açıklıyor. Yalnız durum çok
-# daha fazlasını, yalnız araç modelinin adı ondan da fazlasını açıklıyor. Durum ve motor birlikte kaba kimliğin çok
-# üstünde; kimlik ve durum birlikte en yüksek. Üç parçanın en büyüğü ortak kısım: fiyat farklarının çoğunu durum da
-# kimlik de tek başına açıklayabiliyor, çünkü ikisi birlikte değişiyor. Örneklem içi R² kat dışından en çok yalnız araç
-# modelinin adında yüksek: az ilanlı araç modellerinde kukla kendi ilanlarına uyuyor, görmediği ilanda o kadar
-# tutmuyor; okunan sayı bu yüzden kat dışı R².
+# daha fazlasını, yalnız araç modelinin adı ondan da fazlasını açıklıyor; kimlik ve durum birlikte en yüksek. Üç
+# parçanın en büyüğü ortak kısım: fiyat farklarının çoğunu durum da kimlik de tek başına açıklayabiliyor, çünkü ikisi
+# birlikte değişiyor. Örneklem içi R² kat dışından en çok yalnız araç modelinin adında yüksek: az ilanlı araç
+# modellerinde sabit etki kendi ilanlarına uyuyor, görmediği ilanda o kadar tutmuyor; okunan sayı bu yüzden kat dışı R².
 #
 # ### 5.4 Kimlik sabitken etkiler: üç sütun
 #
@@ -650,14 +630,10 @@ parts.round(4).rename({"condition_only": "yalnız durumun kattığı", "identity
 # - **araç modeli kontrolü**: bunlara araç modelinin adı da eklenir; her etki aynı araç modelinin ilanları arasında
 #   ölçülür.
 #
-# `hedonic.fit_clustered` regresyonu kurar. Araç modeli kontrolünde araç modelinin kuklaları tasarıma açıkça konmaz:
-# log fiyat ve her kolon kendi araç modelinin ortalamasından çıkarılır (grup içi dönüşüm). Bu, kuklalarla aynı
-# katsayıları verir ve tasarımı tam ranklı tutar; araç modelinin içinde sabit kalan kolonlar (sabit terim, marka, çoğu
-# segment kuklası) düşer. Fonksiyon on terimden biri düşerse ya da tabloda boş değer varsa durur.
-#
-# Standart hatalar **araç modeline göre kümeli**: aynı araç modelinin ilanları birbirinden bağımsız değil (aynı katalog
-# değerleri, benzer fiyatlama), her araç modeli bir küme. %95 aralıklar küme sayısı eksi bir serbestlik dereceli t
-# dağılımından. Fonksiyon R²'yi de verir; araç modeli kontrolünde bu, kuklalı regresyonun R²'si.
+# `hedonic.fit_clustered` regresyonu kurar. Araç modeli kontrolünde araç modelinin sabit etkisi grup içi dönüşümle
+# alınır (log fiyat ve her kolon kendi araç modelinin ortalamasından çıkarılır); sabit kalan kolonlar (sabit terim,
+# marka, çoğu segment kuklası) düşer. Standart hatalar **araç modeline göre kümeli**, %95 aralıklar küme sayısı eksi
+# bir serbestlik dereceli t dağılımından.
 
 # %%
 COLUMNS = {"no_identity": (f"log_price ~ {TERMS}", None),
@@ -670,16 +646,10 @@ fits, r2 = {}, {}
 for name, (formula, absorb) in COLUMNS.items():
     fits[name], r2[name] = hedonic.fit_clustered(reg_table, formula, cluster="model", absorb=absorb, tracked=TERM_NAMES)
 
-pd.Series(r2).round(4).rename(COLUMNS_TR).rename_axis("sütun").to_frame("R² (örneklem içi)")
-
-# %% [markdown]
-# `hedonic.coefficient_table` her terimin katsayısını, kümeli standart hatasını ve %95 aralığını verir; bunları fiyata
-# yüzde etkiye çevirir: etki = 100 · (e^katsayı − 1). Tabloda her sütun için etki ve aralığın alt ve üst sınırı (%).
-
-# %%
 coefs = {name: hedonic.coefficient_table(fit, TERM_NAMES) for name, fit in fits.items()}
 effects = pd.concat({COLUMNS_TR[name]: table[["pct", "pct_lo", "pct_hi"]] for name, table in coefs.items()}, axis=1)
 
+print("R² (örneklem içi):", {COLUMNS_TR[k]: round(v, 4) for k, v in r2.items()})
 effects.round(2).rename(index=TERM_TR, columns={"pct": "etki %", "pct_lo": "alt", "pct_hi": "üst"}).rename_axis(
     "terim")
 
@@ -706,131 +676,20 @@ fig.tight_layout()
 plt.show()
 
 # %% [markdown]
-# Kimlik sabitlenince bir katsayı neden değişir? Araç modeli kontrolü regresyonu log fiyatı üç parçaya ayırır: on
-# terimin katkısı, **kimlik bileşeni** (segment, marka, yakıt ve vites kuklaları ile araç modelinin sabit etkisi) ve
-# artık. Kimlik bileşeni aynı on terime regreslenince çıkan katsayı, öteki terimler sabitken o terim bir birim
-# artınca kimlik bileşeninin ne kadar değiştiğini söyler: artıysa, o terimi yüksek olan ilanlar daha pahalı araç
-# modellerindendir. Bu katsayı iki sütunun farkına cebirsel olarak eşittir (dışarıda bırakılan değişken formülü):
-# kimliksiz katsayı = araç modeli kontrolündeki katsayı + bu katsayı. Tabloda katsayı, araç modeline göre kümeli %95
-# aralığı ve iki sütunun farkı, log ölçekte. Aralığı sıfırı dışlayan terimde iki sütunun farkı örnekleme hatasından
-# büyüktür.
-
-# %%
-model_fit = fits["model_control"]
-term_columns = patsy.dmatrix(TERMS, reg_table, return_type="dataframe")[TERM_NAMES]
-identity_part = reg_table["log_price"] - term_columns @ model_fit.params[TERM_NAMES] - model_fit.resid
-identity_fit, _ = hedonic.fit_clustered(reg_table.assign(identity_part=identity_part), f"identity_part ~ {TERMS}",
-                                        cluster="model", tracked=TERM_NAMES)
-identity_link = hedonic.coefficient_table(identity_fit, TERM_NAMES)[["coef", "ci_lo", "ci_hi", "contains_zero"]]
-identity_link["column_gap"] = coefs["no_identity"]["coef"] - coefs["model_control"]["coef"]
-print("Aralığı sıfırı dışlayan terimler:",
-      ", ".join(TERM_TR[term] for term in TERM_NAMES if not identity_link.loc[term, "contains_zero"]))
-
-identity_link.drop(columns="contains_zero").round(4).rename(index=TERM_TR, columns={
-    "coef": "kimlik bileşeniyle ilişki", "ci_lo": "alt", "ci_hi": "üst",
-    "column_gap": "kimlik yok − araç modeli kontrolü"}).rename_axis("terim")
-
-# %% [markdown]
 # **Ne görüyoruz.** Yaş, km, ağır hasar, boyalı ve değişen parça üç sütunda da fiyatla eksi yönde ilişkili ve
-# aralıkları dar. Kimlik sabitlenince birkaç terim örnekleme hatasından fazla değişiyor; bunlardan etki tablosunda en
-# belirgin değişen ikisi km ve +100 hp. +1 litre de kayıyor, ama farkı örnekleme hatasının içinde. **Km** kimlik
-# olmadan daha zayıf görünüyor ve son tablo nedenini gösteriyor: km'nin kimlik bileşeniyle ilişkisi artıda. Yaşı,
-# hasarı ve motoru aynı ilanlar arasında km'si yüksek olanlar ortalamada fiyatı daha yüksek araç modellerinden;
-# kimliksiz katsayı bunu da taşıdığı için km'nin fiyatla ilişkisini küçük gösteriyor. **+100 hp** ise kimlik olmadan çok daha büyük: log ölçekte kimliksiz etkinin yarıdan fazlası segment,
-# marka, yakıt ve vites girince gidiyor; büyük kısmı motorun kendisi değil, aracın sınıfı. Yaşta, boyalı ve değişen
-# parçada da fark sıfırdan ayrılıyor ama etki tablosunda küçük. +100 hp'nin aralığı araç modeli kontrolünde segment
-# kontrolündekinden belirgin geniş: araç modelinin adı motoru büyük ölçüde belirlediği için orada güç yalnız aynı araç
-# modelinin ilanları arasındaki farktan ölçülüyor (5.9). +1 litre'nin aralığı ise üç sütunda da geniş ve iki kontrollü
-# sütunda neredeyse aynı.
+# aralıkları dar. Kimlik sabitlenince en belirgin değişen iki terim km ve +100 hp. **Km** kimlik olmadan daha zayıf
+# görünüyor: yaşı, hasarı ve motoru aynı ilanlar arasında km'si yüksek olanlar ortalamada daha pahalı araç
+# modellerinden, kimlik girince bu etki ayrılıyor. **+100 hp** ise kimlik olmadan çok daha büyük: log ölçekte
+# kimliksiz etkinin yarıdan fazlası segment, marka, yakıt ve vites girince gidiyor; büyük kısmı motorun kendisi değil,
+# aracın sınıfı. +100 hp'nin aralığı araç modeli kontrolünde belirgin geniş: araç modelinin adı motoru büyük ölçüde
+# belirlediği için güç yalnız aynı araç modelinin ilanları arasındaki farktan ölçülüyor (5.6). +1 litre'nin aralığı
+# ise üç sütunda da geniş ve iki kontrollü sütunda neredeyse aynı.
 #
-# ### 5.5 Güven aralıkları ve sütunların farkı
+# ### 5.5 Doğrusal olmayan etkiler: yaş ve hasar
 #
-# Kümeli standart hatanın ikinci gerekçesi: hata varyansı ilandan ilana eşit değilse sıradan standart hatalar
-# yanlıştır. Breusch–Pagan testi bunu segment kontrolü sütununun artıklarında sınar: test istatistiği (LM) büyüdükçe
-# p küçülür; küçük p, eşit varyansın reddedilmesi demek. p bilgisayarın gösterebildiği en küçük sayının da altına
-# düşerse `0` diye hesaplanır; hücre o durumda sayıyı değil bunu yazar.
-
-# %%
-bp_lm, bp_p = het_breuschpagan(fits["segment_control"].resid, fits["segment_control"].model.exog)[:2]
-print(f"Breusch-Pagan LM: {bp_lm:.0f} (serbestlik derecesi {fits['segment_control'].model.exog.shape[1] - 1})")
-print("p:", f"{bp_p:.3g}" if bp_p > 0 else f"gösterilebilen en küçük sayının ({np.finfo(float).tiny:.0e}) altında")
-
-# %% [markdown]
-# Komşu sütunların farkı örnekleme hatasından büyük mü? Regresyonlar aynı ilanlarda kurulduğu için farkları, bağımsız
-# iki tahminin farkı gibi sınanamaz. `hedonic.difference_test` her terim için farkın standart hatasını iki regresyonun
-# ilan başına etkilerinin (influence) farkından, yine araç modeline göre kümeli olarak hesaplar ve %5 düzeyinde
-# sınar. Tabloda kimliğin girdiği iki adım, fark log ölçekte: kimlik yok eksi segment kontrolü, sonra segment kontrolü
-# eksi araç modeli kontrolü. İki ucun farkı (kimlik yok eksi araç modeli kontrolü) 5.4'teki son tabloda.
-
-# %%
-STEPS = [("no_identity", "segment_control"), ("segment_control", "model_control")]
-differences = {step: hedonic.difference_test(fits[step[0]], fits[step[1]], reg_table["model"], TERM_NAMES)
-               for step in STEPS}
-difference = differences["segment_control", "model_control"]
-print("Küme (araç modeli):", reg_table["model"].nunique())
-
-shown = pd.concat({f"{COLUMNS_TR[a]} − {COLUMNS_TR[b]}": table.round({"diff": 5, "se": 5, "t": 2}).assign(
-    significant=table["significant"].map({True: "evet", False: "hayır"})) for (a, b), table in differences.items()},
-    axis=1)
-shown.rename(index=TERM_TR, columns={"diff": "fark (log)", "se": "standart hata", "significant": "anlamlı (%5)"}
-             ).rename_axis("terim")
-
-# %% [markdown]
-# Duyarlılık: standart hatalar seriye göre kümelenince hangi terimlerin aralığı sıfırı içeriyor? Seri az sayıda ve
-# büyüklükleri çok dengesiz olduğu için bu yalnız karşılaştırma için; araç modeline göre kümeyle yan yana. Tablonun
-# her hücresi, aralığı sıfırı içeren terimler.
-
-# %%
-zero_terms = {}
-for name in ["segment_control", "model_control"]:
-    formula, absorb = COLUMNS[name]
-    by_series, _ = hedonic.fit_clustered(reg_table, formula, cluster="series", absorb=absorb, tracked=TERM_NAMES)
-    for cluster, fit in [("model", fits[name]), ("series", by_series)]:
-        contains_zero = hedonic.coefficient_table(fit, TERM_NAMES)["contains_zero"]
-        zero_terms[name, cluster] = ", ".join(TERM_TR[term] for term in TERM_NAMES if contains_zero[term]) or "yok"
-print("Küme (seri):", reg_table["series"].nunique())
-
-pd.Series(zero_terms).unstack().loc[["segment_control", "model_control"]].rename(index=COLUMNS_TR, columns={
-    "model": "araç modeline göre küme", "series": "seriye göre küme"}).rename_axis(index="sütun", columns=None)
-
-# %% [markdown]
-# **Ne görüyoruz.** Breusch–Pagan eşit varyansı açıkça reddediyor; kümeli standart hata bu yüzden de gerekli. İlk
-# adımda, segment, marka, yakıt ve vites girince, km, ağır hasar, boyalı ve değişen parça ile +100 hp örnekleme
-# hatasından fazla değişiyor; en büyük iki fark km ve +100 hp'de (5.4). İkinci adımda, araç modelinin adı girince,
-# fark yaş, yaş×km, ağır hasar ve boyalı parçada örnekleme hatasından büyük; km, değişen parça ve motor terimlerinde
-# değil. İkinci adımın anlamlı farkları etki tablosunda küçük: araç modelini sabitlemek bu terimleri biraz kaydırıyor,
-# yönlerini değiştirmiyor. Seriye göre kümelenince aralığı sıfırı içeren terimler artıyor: aynı
-# serinin araç modelleri de birbirinden bağımsız değil, bu terimlerin anlamlılığı kümelemenin seçimine bağlı.
-#
-# ### 5.6 Çoklu bağlantı
-#
-# VIF (varyans şişme çarpanı) bir terimin tasarımdaki öteki kolonlardan ne kadar okunabildiğini ölçer: 1 hiç; 10'un
-# üstü, katsayının belirsizliğinin bu yüzden belirgin büyüdüğü demek. Segment kontrolü sütununun tasarımında her terim
-# için iki kez hesaplanıyor: ortalanmış (regresyonun kendisi) ve aynı tasarımın ortalanmamış hâli (ham yaş ve km).
-
-# %%
-RHS = f"{TERMS} + {CONTROLS}"
-uncentred = reg_table.assign(age=reg_table["vehicle_age"], km100k=reg_table["gb_mileage"] / 1e5)
-designs = {"centred": patsy.dmatrix(RHS, reg_table, return_type="dataframe"),
-           "uncentred": patsy.dmatrix(RHS, uncentred, return_type="dataframe")}
-vif = pd.DataFrame({name: [variance_inflation_factor(x.to_numpy(), x.columns.get_loc(term)) for term in TERM_NAMES]
-                    for name, x in designs.items()}, index=TERM_NAMES)
-
-vif.round(2).rename(index=TERM_TR, columns={"centred": "ortalanmış", "uncentred": "ortalanmamış"}).rename_axis("terim")
-
-# %% [markdown]
-# **Ne görüyoruz.** Ortalanmış tasarımda bütün VIF'ler 10'un altında. Ortalanmamış tasarımda yaş, km ve onlardan
-# türeyen kare ve etkileşim terimlerinin VIF'i çok yüksek: beşi aynı iki değişkenden türediği için yapısal olarak
-# bağlı. Medyan araca ortalamak bu bağı büyük ölçüde gideriyor; tahminler ve R² değişmiyor. Motor terimlerinin VIF'i
-# ortalamadan etkilenmiyor; güç ve hacim birbirine bağlı (5.9).
-#
-# ### 5.7 Yaş: yıllık basamaklar
-#
-# İkinci dereceden terim yaşın fiyatla ilişkisini medyan araçta tek bir sayıya indiriyor; bu sayı seçilen fonksiyon
-# biçimine bağlı. Burada yaş her yaş (yıl) için bir kuklayla, kilometre esnek bir eğriyle (`bs(...)`: 6 serbestlik
-# dereceli B-spline) giriyor; öteki terimler ve araç modeli kontrolü aynı. Sonra iki yaş arasında log fiyatın yıl
-# başına ortalama değişimi hesaplanıyor: (β_bitiş − β_başlangıç) / (bitiş − başlangıç), kümeli %95 aralığıyla
-# (`t_test`), fiyata yüzde etki olarak.
+# İkinci dereceden terim yaşın fiyatla ilişkisini medyan araçta tek bir sayıya indiriyor. Burada yaş her yaş (yıl) için
+# bir kuklayla, kilometre esnek bir eğriyle (`bs(..., df=6)`) giriyor; öteki terimler ve araç modeli kontrolü aynı.
+# Her basamakta yıl başına ortalama değişim kümeli %95 aralığıyla hesaplanıyor.
 
 # %%
 AGE_STEPS = [(1, 5), (5, 10), (10, 15), (15, 20)]
@@ -841,10 +700,6 @@ steps_table = reg_table.assign(age_years=reg_table["vehicle_age"], km_raw=reg_ta
 fit_steps, _ = hedonic.fit_clustered(steps_table, STEP_FORMULA, cluster="model", absorb="model",
                                      tracked=[f"C(age_years)[T.{age}]" for step in AGE_STEPS for age in step])
 
-# %% [markdown]
-# Her basamak için yıl başına değişim, aralığı ve iki yaş arasındaki (iki uç dahil) ilan sayısı:
-
-# %%
 names = list(fit_steps.params.index)
 steps = []
 for start, end in AGE_STEPS:
@@ -858,30 +713,17 @@ for start, end in AGE_STEPS:
                   "pct_hi": hedonic.pct_effect(high)})
 steps = pd.DataFrame(steps)
 
+age_row = coefs["model_control"].loc["age"]
+outside = ~steps["pct"].between(age_row["pct_lo"], age_row["pct_hi"])
+print(f"İkinci dereceden terim: yılda %{age_row['pct']:.2f} [{age_row['pct_lo']:.2f}, {age_row['pct_hi']:.2f}] | "
+      f"dışında kalan basamak: {outside.sum()}/{len(steps)}")
+
 steps.round(2).rename(columns={"from": "yaştan", "to": "yaşa", "n": "aradaki ilan", "pct": "yıl başına %",
                                "pct_lo": "alt", "pct_hi": "üst"})
 
 # %% [markdown]
-# İkinci dereceden terimin tek sayısı (araç modeli kontrolü sütununda yaş, medyan araçta) ve aralığı; basamakların
-# kaçı bu aralığın dışında?
-
-# %%
-age_row = coefs["model_control"].loc["age"]
-outside = ~steps["pct"].between(age_row["pct_lo"], age_row["pct_hi"])
-print(f"İkinci dereceden terim: yılda %{age_row['pct']:.2f} [{age_row['pct_lo']:.2f}, {age_row['pct_hi']:.2f}]")
-print("Bu aralığın dışında kalan basamak:", outside.sum(), "/", len(steps))
-
-# %% [markdown]
-# **Ne görüyoruz.** Her basamak bir düşüş, ama hızı yaşa göre değişiyor: orta yaşlarda en dik, yaşlı araçlarda en
-# yavaş. Basamakların bir kısmı ikinci dereceden terimin tek sayısının aralığının dışında: tek sayı yaşa göre değişen
-# bir düşüşü tek bir orana indiriyor. Veri tek dönem: ölçülen, aynı dönemde ilanda olan ve model yılı farklı araçların
-# fiyat farkı; bir aracın yaşlandıkça ne kadar değer kaybettiği değil.
-#
-# ### 5.8 Boyalı ve değişen parça sayısı
-#
-# Doğrusal terim her ek parçaya aynı etkiyi verir. Burada boyalı (sonra değişen) parça sayısı, doğrusal terim yerine
-# her sayı için bir kuklayla giriyor; 5 ve fazlası tek grup. Etki hiç boyalı (değişen) parçası olmayan ilanlara göre,
-# aynı araç modeli içinde, öteki terimler sabitken.
+# Boyalı ve değişen parça sayısı, doğrusal terim yerine her sayı için bir kuklayla (5 ve fazlası tek grup); yanında
+# doğrusal katsayının katlanmış hâli ve ilk parçanın etkisinin her parçada tekrarlandığı hâl:
 
 # %%
 COUNT_TOP = 5
@@ -895,11 +737,6 @@ for column in ["painted", "changed"]:
     table.insert(0, "n", bucketed["bucket"].value_counts().reindex(table.index))
     by_count[column] = table
 
-# %% [markdown]
-# Karşılaştırma için iki kolon daha: doğrusal katsayının (araç modeli kontrolü sütunu) o sayıda parçaya katlanmış hâli
-# ve ilk parçanın etkisinin her parçada tekrarlandığı hâl, 100 · ((1 + etki/100)^sayı − 1).
-
-# %%
 COUNT_TR = {"painted": "boyalı", "changed": "değişen"}
 for column, table in by_count.items():
     linear = coefs["model_control"].loc[column, "pct"]
@@ -912,38 +749,60 @@ pd.concat(by_count).round(2).rename(index=COUNT_TR, level=0).rename(index={COUNT
     "first_repeated": "ilk parça tekrarlansa"}).rename_axis(["parça", "sayı"])
 
 # %% [markdown]
-# **Ne görüyoruz.** **Boyalı parça her biri sabit bir tutar değil.** Tek boyalı parça, doğrusal katsayının
-# söylediğinden belirgin fazla düşürüyor; aralığı doğrusal değeri dışlıyor. 5 ve fazlası ise ilk parçanın etkisi her
-# parçada tekrarlansaydı olacağından az düşürüyor. İlk boyalı parça en çok, sonrakiler ortalamada daha az düşürüyor.
-# **Değişen parça doğrusala yakın:** doğrusal katsayının katlanmış hâli 2'den 5 ve fazlasına kadar her satırın
-# aralığına düşüyor; yalnız ilk değişen parça bundan fazla düşürüyor.
+# **Ne görüyoruz.** Yaştaki düşüş orta yaşlarda en dik, yaşlı araçlarda en yavaş (veri tek dönem; yaşlı araçlar aynı
+# dönemdeki farklı model yılları). **Boyalı parçada** ilk boyalı parça en çok düşürüyor, sonrakiler daha az; 5 ve
+# fazlası ilk parçanın tekrarından belirgin az. **Değişen parça** ise doğrusala yakın: doğrusal katsayının katlanmış
+# hâli 2'den 5 ve fazlasına kadar her satırın aralığına düşüyor.
 #
-# ### 5.9 Motor
+# ### 5.6 Sağlamlık kontrolleri
 #
-# Araç modeli kontrolünde güç ve hacim yalnız aynı araç modelinin ilanları arasındaki farktan ölçülüyor. Bu fark ne
-# kadar? Güç kaç araç modelinde ilanlar arasında değişiyor, ve araç modeli içindeki yayılımı (her ilanın gücünün kendi
-# araç modelinin ortalamasından farkının standart sapması) genel yayılımın yanında ne kadar?
+# Dört hızlı denetim: (1) hata varyansı eşitliği (Breusch–Pagan) ve komşu sütun farklarının kümeli testi
+# (`hedonic.difference_test`), (2) çoklu bağlantı (ortalanmış VIF), (3) motor değerleri tutarsız ilanların çıkarılması
+# (`spec_rule`), (4) ağır hasar kaydının "belirtilmemiş" ve "yok" olarak ayrılması.
 
 # %%
+bp_lm, bp_p = het_breuschpagan(fits["segment_control"].resid, fits["segment_control"].model.exog)[:2]
+print(f"Breusch-Pagan LM: {bp_lm:.0f} (sd {fits['segment_control'].model.exog.shape[1] - 1}) | "
+      f"p: {'en küçük sayının altında' if bp_p == 0 else f'{bp_p:.3g}'}")
+
+STEPS = [("no_identity", "segment_control"), ("segment_control", "model_control")]
+differences = {step: hedonic.difference_test(fits[step[0]], fits[step[1]], reg_table["model"], TERM_NAMES)
+               for step in STEPS}
+difference = differences["segment_control", "model_control"]
+
+for name in ["segment_control", "model_control"]:
+    formula, absorb = COLUMNS[name]
+    by_series, _ = hedonic.fit_clustered(reg_table, formula, cluster="series", absorb=absorb, tracked=TERM_NAMES)
+    zero_m = [TERM_TR[t] for t in TERM_NAMES if coefs[name].loc[t, "contains_zero"]]
+    zero_s = [TERM_TR[t] for t in TERM_NAMES if hedonic.coefficient_table(by_series, TERM_NAMES).loc[t, "contains_zero"]]
+    print(f"{COLUMNS_TR[name]} — sıfırı içerenler | araç modeli kümesi ({reg_table['model'].nunique()}): "
+          f"{', '.join(zero_m) or 'yok'} | seri kümesi ({reg_table['series'].nunique()}): {', '.join(zero_s) or 'yok'}")
+
+shown = pd.concat({f"{COLUMNS_TR[a]} − {COLUMNS_TR[b]}": table.round({"diff": 5, "se": 5, "t": 2}).assign(
+    significant=table["significant"].map({True: "evet", False: "hayır"})) for (a, b), table in differences.items()},
+    axis=1)
+shown.rename(index=TERM_TR, columns={"diff": "fark (log)", "se": "standart hata", "significant": "anlamlı (%5)"}
+             ).rename_axis("terim")
+
+# %%
+RHS = f"{TERMS} + {CONTROLS}"
+design_centred = patsy.dmatrix(RHS, reg_table, return_type="dataframe")
+vif = pd.Series([variance_inflation_factor(design_centred.to_numpy(), design_centred.columns.get_loc(term))
+                 for term in TERM_NAMES], index=TERM_NAMES)
+print("En yüksek ortalanmış VIF:", round(float(vif.max()), 2))
+
 hp = reg_table["power_hp_val"]
 hp_by_model = hp.groupby(reg_table["model"])
 hp_sd_within = (hp - hp_by_model.transform("mean")).std()
+print(f"Güç: {hp_by_model.ngroups} araç modelinin {(hp_by_model.nunique() > 1).sum()} tanesinde değişiyor | "
+      f"SD: araç modeli içinde {hp_sd_within:.1f} hp, genelde {hp.std():.1f} hp | "
+      f"güç-hacim Pearson r: {hp.corr(reg_table['engine_cc_val']):.3f}")
 
-print(f"Araç modeli: {hp_by_model.ngroups}; gücü ilanlar arasında değişen: {(hp_by_model.nunique() > 1).sum()}")
-print(f"Gücün standart sapması: araç modeli içinde {hp_sd_within:.1f} hp, genelde {hp.std():.1f} hp")
-
-# %% [markdown]
-# Araç modeli içindeki güç farkının bir kısmı katalog hatası olabilir. Motor tutarlılık kuralı (`spec_rule`; aynı kural
-# 4. defterde büyük hatalara bakarken de kullanılıyor): gücü ya da hacmi kendi araç modelinin medyanından 1.5 kattan
-# fazla sapan ilan işaretlenir; en az 5 ilanı olan araç modellerinde. Kural bütün ilanlara uygulanıyor; işaretli
-# ilanlar regresyon tablosundan çıkarılıp araç modeli kontrolü yeniden kuruluyor.
-
-# %%
 spec_off, _ = spec_rule.spec_outliers(listings)
 reg_table_spec = reg_table[~spec_off.loc[reg_table.index]]
 fit_spec, _ = hedonic.fit_clustered(reg_table_spec, COLUMNS["model_control"][0], cluster="model", absorb="model",
                                     tracked=TERM_NAMES)
-print("İşaretli ilan: bütün ilanlarda", spec_off.sum(), "| regresyon tablosunda", len(reg_table) - len(reg_table_spec))
+print("Motor kuralı (oran 1,5) ile regresyondan çıkan ilan:", len(reg_table) - len(reg_table_spec))
 
 ENGINE_TERMS = ["hp100", "litre"]
 engine_effects = pd.concat({"all": coefs["model_control"].loc[ENGINE_TERMS, ["pct", "pct_lo", "pct_hi"]],
@@ -952,72 +811,29 @@ engine_effects = pd.concat({"all": coefs["model_control"].loc[ENGINE_TERMS, ["pc
 engine_effects.round(2).rename(index=TERM_TR, columns={"all": "bütün ilanlar", "without": "işaretliler olmadan",
                                                        "pct": "etki %", "pct_lo": "alt", "pct_hi": "üst"})
 
-# %% [markdown]
-# Kuralın oranı (1.5) bir seçim. Sonuç ona ne kadar bağlı? Aynı adım daha sıkı (1.25) ve daha gevşek (2) bir oranla:
-# regresyon tablosundan çıkan ilan ve +100 hp'nin etkisi.
-
-# %%
-by_ratio = {}
-for ratio in [1.25, spec_rule.RATIO, 2.0]:
-    flagged, _ = spec_rule.spec_outliers(listings, ratio=ratio)
-    kept = reg_table[~flagged.loc[reg_table.index]]
-    fit, _ = hedonic.fit_clustered(kept, COLUMNS["model_control"][0], cluster="model", absorb="model",
-                                   tracked=TERM_NAMES)
-    by_ratio[ratio] = {"n": len(reg_table) - len(kept),
-                       **hedonic.coefficient_table(fit, ["hp100"]).loc["hp100", ["pct", "pct_lo", "pct_hi"]]}
-
-pd.DataFrame(by_ratio).T.astype({"n": int}).round(2).rename_axis("oran").rename(columns={
-    "n": "çıkarılan ilan", "pct": "+100 hp etki %", "pct_lo": "alt", "pct_hi": "üst"})
-
-# %% [markdown]
-# Güç ve hacim birbirine bağlı; regresyonda ikisi birlikte. Regresyon tablosunda iki kolonun Pearson korelasyonu:
-
-# %%
-print("Güç ile hacmin Pearson korelasyonu:", round(reg_table["power_hp_val"].corr(reg_table["engine_cc_val"]), 3))
-
-# %% [markdown]
-# **Ne görüyoruz.** Güç araç modellerinin ancak yarısına yakınında ilanlar arasında değişiyor ve araç modeli içindeki
-# yayılımı genel yayılımın küçük bir kesri: araç modeli kontrolünde motor terimleri ince bir farktan ölçülüyor,
-# aralıkları geniş (+100 hp'ninki bu yüzden; +1 litre'ninki kimlik olmadan da geniş, 5.4). Bu farkın bir kısmı katalog
-# hatası: motor değeri tutarsız az sayıda ilan çıkarılınca +100
-# hp'nin noktası belirgin kayıyor, aralığı yine geniş. Kayma oranın seçimine bağlı değil: işaretlenen ilan sayısı
-# orana göre çok değişiyor, ama +100 hp'nin noktası üç oranda da aynı yere gidiyor; kaymayı en uçtaki birkaç ilan
-# yapıyor. Güç ve hacim güçlü biçimde bağlı: hacmin etkisi güç sabitken kalan kısım; iki katsayı birlikte okunmalı,
-# birimleri farklı olduğu için doğrudan kıyaslanmaz.
-#
-# ### 5.10 Ağır hasar: "belirtilmemiş" ile "yok" aynı mı
-#
-# Ağır hasar terimi kaydı olan ilanı 1, ötekileri 0 sayıyor. Ötekilerin çoğunda sayfa "yok" demiyor, bilgi
-# vermiyor (1. defter, 4.1). Bu iki grubu birleştirmek katsayıyı bozuyor mu? Ham kayıt üç durumlu: var, yok, boş
-# (belirtilmemiş). Terim burada 0/1 yerine üç durumla giriyor, referans "yok"; öteki terimler ve üç sütun aynı. Her
-# sütun için üç satır: bugünkü terim (var, ötekilerin hepsine karşı), "var" ve "belirtilmemiş" (ikisi de "yok"a karşı).
-
 # %%
 record = rows_raw.loc[reg_table.index, "is_heavy_damaged"].astype("boolean")
 damage_table = reg_table.assign(damage_record=np.select(
     [record.isna().to_numpy(), record.fillna(False).to_numpy(dtype=bool)], ["unspecified", "yes"], default="no"))
-print("Regresyon tablosunda:", damage_table["damage_record"].value_counts().rename(
-    {"unspecified": "belirtilmemiş", "no": "yok", "yes": "var"}).to_dict())
 
 DAMAGE_TERM = "C(damage_record, Treatment('no'))"
 DAMAGE_LEVELS = {f"{DAMAGE_TERM}[T.yes]": "var (yok'a karşı)",
                  f"{DAMAGE_TERM}[T.unspecified]": "belirtilmemiş (yok'a karşı)"}   # terim -> gösterilen ad
-damage_effects = {}
-for name, (formula, absorb) in COLUMNS.items():
-    fit, _ = hedonic.fit_clustered(damage_table, formula.replace("heavy_damage", DAMAGE_TERM), cluster="model",
-                                   absorb=absorb, tracked=list(DAMAGE_LEVELS))
-    damage_effects[name] = pd.concat([
-        coefs[name].loc[["heavy_damage"]].rename(index={"heavy_damage": "var (ötekilerin hepsine karşı)"}),
-        hedonic.coefficient_table(fit, list(DAMAGE_LEVELS)).rename(index=DAMAGE_LEVELS)])[["pct", "pct_lo", "pct_hi"]]
+fit_dmg, _ = hedonic.fit_clustered(damage_table, COLUMNS["model_control"][0].replace("heavy_damage", DAMAGE_TERM),
+                                   cluster="model", absorb="model", tracked=list(DAMAGE_LEVELS))
+damage_effect = pd.concat([
+    coefs["model_control"].loc[["heavy_damage"]].rename(index={"heavy_damage": "var (ötekilerin hepsine karşı)"}),
+    hedonic.coefficient_table(fit_dmg, list(DAMAGE_LEVELS)).rename(index=DAMAGE_LEVELS)])[["pct", "pct_lo", "pct_hi"]]
 
-pd.concat(damage_effects).round(2).rename(index=COLUMNS_TR, level=0).rename(columns={
-    "pct": "etki %", "pct_lo": "alt", "pct_hi": "üst"}).rename_axis(["sütun", "karşılaştırma"])
+damage_effect.round(2).rename(columns={"pct": "etki %", "pct_lo": "alt", "pct_hi": "üst"}).rename_axis("ağır hasar (araç modeli kontrolü)")
 
 # %% [markdown]
-# **Ne görüyoruz.** Kimlik sabitken "belirtilmemiş" ilanlar kaydı olmayanlardan neredeyse ayrılmıyor: fark iki
-# kontrollü sütunda da ağır hasar kaydının etkisinin yanında çok küçük. "Var"ın etkisi iki kodlamada birbirine yakın,
-# aralıkları örtüşüyor. Belirtilmemişi "yok" saymak bu regresyonda katsayıyı bozmuyor. Kimlik olmadan belirtilmemiş
-# ilanlar biraz pahalı görünüyor; bu, o ilanların hangi araçlar olduğunu yansıtıyor, kimlik girince küçülüyor.
+# **Ne görüyoruz.** Breusch–Pagan eşit varyansı reddediyor ve seriye göre kümelenince sıfırı içeren terim sayısı
+# artıyor. İlk adımda (kimlik yok → segment kontrolü) en büyük iki fark km ve +100 hp'de; ikinci adımda anlamlı
+# farklar küçük ve yön değiştirmiyor. Medyan araca ortalamak bütün VIF'leri 10'un altında tutuyor. Motor değeri
+# tutarsız az sayıda ilan çıkarılınca +100 hp'nin noktası belirgin kayıyor ama aralığı yine geniş; güç ve hacim
+# güçlü biçimde bağlı. Ağır hasar kaydı belirtilmemiş ilanlar kaydı olmayanlardan neredeyse ayrılmıyor; "var"ın
+# etkisi iki kodlamada çok yakın.
 
 # %% [markdown]
 # ## Özet
@@ -1030,21 +846,19 @@ pd.concat(damage_effects).round(2).rename(index=COLUMNS_TR, level=0).rename(colu
 # - **Hedef (3):** fiyat sağa çarpık, log fiyat simetriğe yakın; tahmin modeli ve bu defterin regresyonları log fiyat
 #   üzerinde.
 # - **Piyasa (4):** ham fiyat segmentle yükseliyor, yaşla ve kilometreyle düşüyor; BMW ve Audi'nin fiyat dağılımları
-#   neredeyse iç içe. Belirgin doğal küme yok.
+#   neredeyse iç içe.
 # - **Hedonik regresyon (5):** kimlik ve durum log fiyatın büyük kısmını birlikte açıklıyor ve bu kısmın çoğu ortak.
 #   Aynı araç modeli içinde yaş, km, ağır hasar, boyalı ve değişen parça fiyatla eksi yönde ilişkili. Yaşın yıllık
 #   etkisi yaşa göre değişiyor; ilk boyalı parça sonrakilerden çok düşürüyor, değişen parça doğrusala yakın. Kimlik
-#   olmadan bakınca km zayıf, güç büyük görünüyor: km'si yüksek ilanlar daha pahalı araç modellerinden. Motor
-#   terimleri belirsiz: güç araç modeli içinde ince bir farktan ölçülüyor, hacmin aralığı her sütunda geniş. Ağır hasar
-#   kaydı belirtilmemiş ilanlar, kimlik sabitken, kaydı olmayanlardan neredeyse ayrılmıyor.
+#   olmadan bakınca km zayıf, güç büyük görünüyor. Motor terimleri belirsiz: güç araç modeli içinde ince bir farktan
+#   ölçülüyor, hacmin aralığı her sütunda geniş. Ağır hasar kaydı belirtilmemiş ilanlar, kimlik sabitken, kaydı
+#   olmayanlardan neredeyse ayrılmıyor.
 
 # %% [markdown]
 # ## Başlık sayıları
 #
-# Defterin sayıları tek tabloda, her biri hesaplandığı bölümle. Tablo iki iş görüyor: sonuçları bir arada gösteriyor
-# ve defter yeniden çalıştırıldığında sayıların değişip değişmediği bu tablodan denetleniyor; bu yüzden kısa
-# tutulmadı. Anahtarlar kod adı olduğu için İngilizce; sayılar yukarıdaki tablolardaki gibi yuvarlandı. Yüzde etkiler
-# araç modeli kontrolü sütunundan, aksi yazılmadıkça.
+# Defterin sayıları tek tabloda, her biri hesaplandığı bölümle. Anahtarlar kod adı olduğu için İngilizce; sayılar
+# yukarıdaki tablolardaki gibi yuvarlandı. Yüzde etkiler araç modeli kontrolü sütunundan, aksi yazılmadıkça.
 
 # %%
 effect = coefs["model_control"]["pct"].round(2)
@@ -1066,13 +880,15 @@ rows = [
     ("bmw_median", int(by_brand.round().loc["bmw", "median"]), "BMW medyan fiyatı (₺)", "4.3"),
     ("audi_median", int(by_brand.round().loc["audi", "median"]), "Audi medyan fiyatı (₺)", "4.3"),
     ("cliffs_delta", round(delta, 3), "Cliff's delta, BMW ile Audi", "4.3"),
-    ("best_silhouette", float(round(max(silhouette.values()), 3)), "en yüksek silhouette (k = 2 … 8)", "4.4"),
     ("hedonic_listings", len(reg_table), "hedonik regresyondaki ilan", "5.1"),
     ("car_model_clusters", int(reg_table["model"].nunique()), "küme: araç modeli", "5.1"),
 ]
 rows += [(f"r2_oof_{name}", float(round(ladder.loc[name, "r2_out_of_fold"], 4)), f"kat dışı R²: {LADDER_TR[name]}",
           "5.3") for name in LADDER]
 rows += [
+    ("r2_condition_only", float(round(parts["condition_only"], 4)), "kat dışı R² ayrıştırma: yalnız durumun kattığı", "5.3"),
+    ("r2_identity_only", float(round(parts["identity_only"], 4)), "kat dışı R² ayrıştırma: yalnız kimliğin kattığı", "5.3"),
+    ("r2_shared", float(round(parts["shared"], 4)), "kat dışı R² ayrıştırma: ortak", "5.3"),
     ("age_pct", float(effect["age"]), "yaş, yıl başına, medyan araçta (%)", "5.4"),
     ("km100k_pct", float(effect["km100k"]), "+100 bin km, medyan araçta (%)", "5.4"),
     ("heavy_damage_pct", float(effect["heavy_damage"]), "ağır hasar kaydı (%)", "5.4"),
@@ -1082,19 +898,18 @@ rows += [
     ("litre_pct", float(effect["litre"]), "+1 litre (%)", "5.4"),
     ("no_identity_km100k_pct", float(effect_no_identity["km100k"]), "kimlik yok: +100 bin km (%)", "5.4"),
     ("no_identity_hp100_pct", float(effect_no_identity["hp100"]), "kimlik yok: +100 hp (%)", "5.4"),
+    ("age_step_5_10_pct", float(step_pct[5, 10]), "yaş 5-10 arası, yıl başına (%)", "5.5"),
+    ("age_step_15_20_pct", float(step_pct[15, 20]), "yaş 15-20 arası, yıl başına (%)", "5.5"),
+    ("painted_1_pct", float(count_pct["painted"][1]), "tek boyalı parça (%)", "5.5"),
+    ("painted_5plus_pct", float(count_pct["painted"][COUNT_TOP]), "5 ve fazla boyalı parça (%)", "5.5"),
+    ("changed_1_pct", float(count_pct["changed"][1]), "tek değişen parça (%)", "5.5"),
     ("significant_differences", int(difference["significant"].sum()),
-     "iki kontrol sütununun farkı anlamlı terim", "5.5"),
-    ("vif_max_centred", float(vif["centred"].round(2).max()), "en yüksek VIF, ortalanmış", "5.6"),
+     "iki kontrol sütununun farkı anlamlı terim", "5.6"),
+    ("vif_max_centred", float(vif.round(2).max()), "en yüksek VIF, ortalanmış", "5.6"),
     ("hp100_pct_without_spec_outliers", float(engine_effects.round(2).loc["hp100", ("without", "pct")]),
-     "+100 hp, motor değeri tutarsız ilanlar olmadan (%)", "5.9"),
-    ("age_step_5_10_pct", float(step_pct[5, 10]), "yaş 5-10 arası, yıl başına (%)", "5.7"),
-    ("age_step_15_20_pct", float(step_pct[15, 20]), "yaş 15-20 arası, yıl başına (%)", "5.7"),
-    ("painted_1_pct", float(count_pct["painted"][1]), "tek boyalı parça (%)", "5.8"),
-    ("painted_5plus_pct", float(count_pct["painted"][COUNT_TOP]), "5 ve fazla boyalı parça (%)", "5.8"),
-    ("changed_1_pct", float(count_pct["changed"][1]), "tek değişen parça (%)", "5.8"),
-    ("damage_unspecified_pct",
-     float(damage_effects["model_control"].round(2).loc["belirtilmemiş (yok'a karşı)", "pct"]),
-     "ağır hasar kaydı belirtilmemiş, kaydı olmayana karşı (%)", "5.10"),
+     "+100 hp, motor değeri tutarsız ilanlar olmadan (%)", "5.6"),
+    ("damage_unspecified_pct", float(damage_effect.round(2).loc["belirtilmemiş (yok'a karşı)", "pct"]),
+     "ağır hasar kaydı belirtilmemiş, kaydı olmayana karşı (%)", "5.6"),
 ]
 headline = {key: value for key, value, _, _ in rows}
 

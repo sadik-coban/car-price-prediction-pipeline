@@ -57,9 +57,6 @@ import pandas as pd
 import patsy
 import pytest
 from scipy import stats
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
-from sklearn.preprocessing import StandardScaler
 from statsmodels.stats.diagnostic import het_breuschpagan
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 
@@ -68,7 +65,6 @@ from lib import association, cleaning, data, folds, hedonic, market, spec_rule
 SEED, SHUFFLES, HIGH_CORR = 42, 10, 0.5
 BIN, MIN_BODY_N = 250_000, 80
 MAX_AGE, MIN_AGE_N, KM_BIN, KM_LIMIT = 25, 10, 25_000, 400_000
-K_RANGE = range(2, 9)
 CONDITION = "age + I(age ** 2) + km100k + I(km100k ** 2) + age:km100k + heavy_damage + painted + changed"
 ENGINE = "hp100 + litre"
 CONTROLS = "C(segment) + C(brand) + C(kb_fuel) + C(kb_transmission)"
@@ -77,9 +73,15 @@ TERM_NAMES = ["age", "I(age ** 2)", "km100k", "I(km100k ** 2)", "age:km100k", "h
               "hp100", "litre"]
 AGE_KM_TERMS, ENGINE_TERMS = TERM_NAMES[:5], ["hp100", "litre"]
 SIGNED_TERMS = ["age", "km100k", "heavy_damage", "painted", "changed"]     # 5.4: eksi yönde ilişkili terimler
-LADDER = {"identity_segment": CONTROLS, "identity_model": "C(model)", "condition": CONDITION,
-          "condition_engine": TERMS, "segment_control": f"{TERMS} + {CONTROLS}",
-          "model_control": f"{TERMS} + {CONTROLS} + C(model)"}
+LADDER = {
+    "identity_segment": (CONTROLS, None),
+    "identity_model": ("1", "model"),
+    "identity_full": (f"{ENGINE} + {CONTROLS}", "model"),
+    "condition": (CONDITION, None),
+    "condition_engine": (TERMS, None),
+    "segment_control": (f"{TERMS} + {CONTROLS}", None),
+    "model_control": (f"{TERMS} + {CONTROLS}", "model"),
+}
 COLUMNS = {"no_identity": (f"log_price ~ {TERMS}", None),
            "segment_control": (f"log_price ~ {TERMS} + {CONTROLS}", None),
            "model_control": (f"log_price ~ {TERMS} + {CONTROLS}", "model")}   # sütun -> (formül, emilen grup)
@@ -132,21 +134,30 @@ def fitted(run):
 
 @pytest.fixture(scope="module")
 def ladder(fitted):
-    """5.3: altı regresyonun örneklem içi ve kat dışı R²'si; araç modeli kontrolünün kuklalı katsayıları."""
+    """5.3: yedi regresyonun örneklem içi ve kat dışı R²'si; araç modeli kontrolünün kuklalı katsayıları."""
     reg_table = fitted["reg_table"]
     y = reg_table["log_price"].to_numpy()
     total_ss = ((y - y.mean()) ** 2).sum()
     cv_folds = folds.make_folds(len(reg_table))
     table, dummy_coef = {}, None
-    for name, rhs in LADDER.items():
-        design = patsy.dmatrix(rhs, reg_table, return_type="dataframe")
-        X = design.to_numpy()
-        beta = np.linalg.lstsq(X, y, rcond=None)[0]
-        out_of_fold = hedonic.oof_predictions(X, y, cv_folds)
-        table[name] = {"r2_in_sample": 1 - ((y - X @ beta) ** 2).sum() / total_ss,
+    for name, (rhs, group_col) in LADDER.items():
+        X_df = patsy.dmatrix(rhs, reg_table, return_type="dataframe")
+        X = X_df.to_numpy()
+        if group_col is None:
+            in_sample = X @ np.linalg.lstsq(X, y, rcond=None)[0]
+            out_of_fold = hedonic.oof_predictions(X, y, cv_folds)
+        else:
+            group = reg_table[group_col].to_numpy()
+            X_d = (X_df - X_df.groupby(group).transform("mean")).to_numpy()
+            y_d = y - pd.Series(y).groupby(group).transform("mean").to_numpy()
+            beta_w = np.linalg.lstsq(X_d, y_d, rcond=None)[0]
+            fe = pd.Series(y - X @ beta_w).groupby(group).mean()
+            in_sample = X @ beta_w + pd.Series(group).map(fe).to_numpy()
+            out_of_fold = hedonic.oof_predictions(X, y, cv_folds, group=group)
+        table[name] = {"r2_in_sample": 1 - ((y - in_sample) ** 2).sum() / total_ss,
                        "r2_out_of_fold": 1 - ((y - out_of_fold) ** 2).sum() / total_ss}
         if name == "model_control":
-            dummy_coef = pd.Series(beta, index=design.columns)[TERM_NAMES]
+            dummy_coef = pd.Series(beta_w, index=X_df.columns)[TERM_NAMES]
     return {"table": pd.DataFrame.from_dict(table, orient="index"), "dummy_coef": dummy_coef}
 
 
@@ -315,16 +326,6 @@ def test_raw_market_tables(run):
 
 
 @pytest.mark.data
-def test_no_natural_clusters(run):
-    listings = run["listings"]                                            # 4.4
-    numeric = listings[data.NUM].fillna(listings[data.NUM].median())
-    scaled = StandardScaler().fit_transform(numeric)
-    silhouette = pd.Series({k: silhouette_score(scaled, KMeans(k, random_state=SEED, n_init=10).fit(scaled).labels_)
-                            for k in K_RANGE})
-    assert silhouette.max() < 0.3 and silhouette.max() - silhouette.min() < 0.1
-
-
-@pytest.mark.data
 def test_what_explains_log_price(ladder):
     table = ladder["table"]                                               # 5.3
     oof = table["r2_out_of_fold"]
@@ -332,13 +333,14 @@ def test_what_explains_log_price(ladder):
     assert oof["condition"] > oof["identity_segment"] + 0.2 and oof["identity_model"] > oof["condition"] + 0.05
     assert oof["condition_engine"] > oof["identity_segment"] + 0.3
     assert oof.idxmax() == "model_control" and table["r2_in_sample"].idxmax() == "model_control"
-    condition_only = oof["model_control"] - oof["identity_model"]
+    condition_only = oof["model_control"] - oof["identity_full"]
     identity_only = oof["model_control"] - oof["condition"]
     shared = oof["model_control"] - condition_only - identity_only
     assert shared > max(condition_only, identity_only) and shared > 0.5 * oof["model_control"]
     assert oof["model_control"] > 0.9                                     # Özet: birlikte büyük kısmı
     gap = (table["r2_in_sample"] - oof).sort_values(ascending=False)
-    assert gap.index[0] == "identity_model" and gap.iloc[0] > 3 * gap.iloc[1]
+    assert gap.index[0] == "identity_model" and gap.loc["identity_model"] > 3 * gap.loc["model_control"]
+    assert set(gap.index[:3]) == {"identity_model", "identity_full", "model_control"}
 
 
 @pytest.mark.data
@@ -468,52 +470,36 @@ def test_painted_and_changed_part_counts(fitted):
 
 @pytest.mark.data
 def test_engine_within_car_model(run, fitted):
-    listings, reg_table, coefs = run["listings"], fitted["reg_table"], fitted["coefs"]   # 5.9
+    listings, reg_table, coefs = run["listings"], fitted["reg_table"], fitted["coefs"]   # 5.6
     hp = reg_table["power_hp_val"]
     hp_by_model = hp.groupby(reg_table["model"])
     assert 0.38 < (hp_by_model.nunique() > 1).mean() < 0.6               # yarısına yakınında değişiyor
     assert (hp - hp_by_model.transform("mean")).std() < 0.3 * hp.std()   # genel yayılımın küçük bir kesri
     model_control = coefs["model_control"].loc[ENGINE_TERMS]
     assert (model_control["pct_hi"] - model_control["pct_lo"] > model_control["pct"].abs()).all()   # aralıklar geniş
-    by_ratio = {}
-    for ratio in [1.25, spec_rule.RATIO, 2.0]:
-        flagged, _ = spec_rule.spec_outliers(listings, ratio=ratio)
-        kept = reg_table[~flagged.loc[reg_table.index]]
-        fit, _ = hedonic.fit_clustered(kept, COLUMNS["model_control"][0], cluster="model", absorb="model",
-                                       tracked=TERM_NAMES)
-        by_ratio[ratio] = {"n": len(reg_table) - len(kept),
-                           **hedonic.coefficient_table(fit, ["hp100"]).loc["hp100", ["pct", "pct_lo", "pct_hi"]]}
-    by_ratio = pd.DataFrame(by_ratio).T
-    rule = by_ratio.loc[spec_rule.RATIO]
-    assert rule["n"] < 0.001 * len(reg_table)                             # az sayıda ilan
-    shift = by_ratio["pct"] - coefs["model_control"].at["hp100", "pct"]
-    assert shift[spec_rule.RATIO] > 4 and rule["pct_hi"] - rule["pct_lo"] > rule["pct"]   # belirgin kayma, geniş
-    assert by_ratio["n"].is_monotonic_decreasing and by_ratio["n"].iloc[0] > 10 * by_ratio["n"].iloc[-1]
-    assert (shift > 4).all() and by_ratio["pct"].max() - by_ratio["pct"].min() < 0.3 * shift.min()   # aynı yer
-    assert by_ratio["n"].iloc[-1] < 20 and shift.iloc[-1] > 0.75 * shift[spec_rule.RATIO]   # birkaç uç ilan
+    flagged, _ = spec_rule.spec_outliers(listings)
+    kept = reg_table[~flagged.loc[reg_table.index]]
+    fit, _ = hedonic.fit_clustered(kept, COLUMNS["model_control"][0], cluster="model", absorb="model",
+                                   tracked=TERM_NAMES)
+    rule = hedonic.coefficient_table(fit, ["hp100"]).loc["hp100", ["pct", "pct_lo", "pct_hi"]]
+    assert len(reg_table) - len(kept) < 0.001 * len(reg_table)           # az sayıda ilan
+    assert rule["pct"] - coefs["model_control"].at["hp100", "pct"] > 4   # belirgin kayma
+    assert rule["pct_hi"] - rule["pct_lo"] > rule["pct"]                 # aralığı yine geniş
     assert reg_table["power_hp_val"].corr(reg_table["engine_cc_val"]) > 0.6   # güçlü biçimde bağlı
 
 
 @pytest.mark.data
 def test_unspecified_heavy_damage_is_close_to_none(run, fitted):
-    reg_table, coefs = fitted["reg_table"], fitted["coefs"]              # 5.10
+    reg_table, coefs = fitted["reg_table"], fitted["coefs"]              # 5.6
     record = run["rows_raw"].loc[reg_table.index, "is_heavy_damaged"].astype("boolean")
     damage_table = reg_table.assign(damage_record=np.select(
         [record.isna().to_numpy(), record.fillna(False).to_numpy(dtype=bool)], ["unspecified", "yes"], default="no"))
-    effects = {}
-    for name, (formula, absorb) in COLUMNS.items():
-        fit, _ = hedonic.fit_clustered(damage_table, formula.replace("heavy_damage", DAMAGE_TERM), cluster="model",
-                                       absorb=absorb, tracked=[DAMAGE_YES, DAMAGE_UNSPECIFIED])
-        effects[name] = pd.concat([coefs[name].loc[["heavy_damage"]],
-                                   hedonic.coefficient_table(fit, [DAMAGE_YES, DAMAGE_UNSPECIFIED])])
-    for name in ["segment_control", "model_control"]:
-        table = effects[name]
-        assert abs(table.at[DAMAGE_UNSPECIFIED, "pct"]) < 0.15 * abs(table.at[DAMAGE_YES, "pct"])   # çok küçük
-    for name, table in effects.items():
-        old, new = table.loc["heavy_damage"], table.loc[DAMAGE_YES]
-        assert old["pct_lo"] < new["pct_hi"] and new["pct_lo"] < old["pct_hi"], name   # aralıklar örtüşüyor
-        assert abs(old["pct"] - new["pct"]) < 2.5, name                   # iki kodlamada yakın
-    unspecified = {name: table.loc[DAMAGE_UNSPECIFIED] for name, table in effects.items()}
-    assert unspecified["no_identity"]["pct_lo"] > 0 and unspecified["no_identity"]["pct"] < 5   # biraz pahalı
-    for name in ["segment_control", "model_control"]:
-        assert abs(unspecified[name]["pct"]) < abs(unspecified["no_identity"]["pct"])   # kimlik girince küçülüyor
+    formula, absorb = COLUMNS["model_control"]
+    fit, _ = hedonic.fit_clustered(damage_table, formula.replace("heavy_damage", DAMAGE_TERM), cluster="model",
+                                   absorb=absorb, tracked=[DAMAGE_YES, DAMAGE_UNSPECIFIED])
+    table = pd.concat([coefs["model_control"].loc[["heavy_damage"]],
+                       hedonic.coefficient_table(fit, [DAMAGE_YES, DAMAGE_UNSPECIFIED])])
+    assert abs(table.at[DAMAGE_UNSPECIFIED, "pct"]) < 0.15 * abs(table.at[DAMAGE_YES, "pct"])   # çok küçük
+    old, new = table.loc["heavy_damage"], table.loc[DAMAGE_YES]
+    assert old["pct_lo"] < new["pct_hi"] and new["pct_lo"] < old["pct_hi"]   # aralıklar örtüşüyor
+    assert abs(old["pct"] - new["pct"]) < 2.5                               # iki kodlamada yakın
