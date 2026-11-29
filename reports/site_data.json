@@ -1,0 +1,1187 @@
+{
+  "_meta": {
+    "schema_version": 2,
+    "baseline_digests": {
+      "1_data_and_cleaning": "04065711cfe402c460e12f797c2ed5bc9d40f9e7caa836417192ebad3166d6f3",
+      "2_what_drives_price": "bc89389763767b9c375aaf6c17a8941fea6ebb62ee3f2822ac92fbe4d68f42c2",
+      "3_price_model": "0929b528c11ad31e1eda7243cfb07cb41c8bff0762e31f4393e4128e0356a3bf",
+      "4_errors_and_interval": "908d4330d916b00dd22646c82751ee6955c5a11a7d08006a31019ede3fb30ddc",
+      "5_shap": "84fc3d94e5f0717f8fab85b12fe51e9c6aa7dba392f89d894533bb8492d5ad05"
+    },
+    "data_period": {
+      "start": "2026-01-18",
+      "end": "2026-06-27",
+      "snapshots": [
+        "2026-01-18",
+        "2026-01-27",
+        "2026-03-21",
+        "2026-06-27"
+      ]
+    }
+  },
+  "overview": {
+    "n_raw": 45159,
+    "n_listings": 29988,
+    "n_snapshots": 4,
+    "snapshots": [
+      "2026-01-18",
+      "2026-01-27",
+      "2026-03-21",
+      "2026-06-27"
+    ],
+    "date_start": "2026-01-18",
+    "date_end": "2026-06-27",
+    "n_features": 25,
+    "raw_columns": 117,
+    "raw_columns_in_model": 53,
+    "raw_columns_dropped": 63,
+    "raw_columns_not_added": 4,
+    "brands": {
+      "bmw": 17896,
+      "audi": 12092
+    },
+    "price": {
+      "median": 1545000,
+      "mean": 1874931,
+      "p10": 845000,
+      "p25": 1150000,
+      "p75": 2275000,
+      "p90": 3425000,
+      "skew_raw": 1.62,
+      "skew_log": 0.28,
+      "cap": 6500000
+    },
+    "dedup": {
+      "seen_again": 10831,
+      "price_changed": 4703,
+      "price_cuts": 2801,
+      "price_rises": 1854,
+      "plate_dropped": 76,
+      "price_at_cap": 10,
+      "max_age": 21
+    }
+  },
+  "cleaning": {
+    "engine_rule": {
+      "cc_ranged_n": 7865,
+      "hp_ranged_n": 7797,
+      "cc_ref_ranged_n": 7176,
+      "hp_ref_ranged_n": 7148,
+      "cc_gap_lower": 194.0,
+      "cc_gap_mid": 95.5,
+      "cc_gap_upper": 5.0,
+      "hp_gap_lower": 17.0,
+      "hp_gap_mid": 7.0,
+      "hp_gap_upper": 14.0,
+      "cc_inside_pct": 97.9,
+      "hp_inside_pct": 84.2
+    },
+    "damage_unspecified": {
+      "panel_pct": 15.3,
+      "at_least_one_n": 6236,
+      "all_unspecified_n": 1235,
+      "heavy_damage_pct": 68.2
+    }
+  },
+  "drivers": {
+    "segment_ladder": [
+      {
+        "segment": "B",
+        "median": 939500,
+        "n": 127
+      },
+      {
+        "segment": "C",
+        "median": 1310000,
+        "n": 9190
+      },
+      {
+        "segment": "D",
+        "median": 1525000,
+        "n": 12357
+      },
+      {
+        "segment": "E",
+        "median": 1939875,
+        "n": 7870
+      },
+      {
+        "segment": "S",
+        "median": 2490000,
+        "n": 119
+      },
+      {
+        "segment": "F",
+        "median": 2675000,
+        "n": 325
+      }
+    ],
+    "body_median": [
+      {
+        "body": "Hatchback/3",
+        "median": 830000,
+        "n": 844
+      },
+      {
+        "body": "Hatchback/5",
+        "median": 1280000,
+        "n": 5829
+      },
+      {
+        "body": "MPV",
+        "median": 1415000,
+        "n": 227
+      },
+      {
+        "body": "Sedan",
+        "median": 1600000,
+        "n": 20355
+      },
+      {
+        "body": "Station wagon",
+        "median": 1645000,
+        "n": 485
+      },
+      {
+        "body": "Coupe",
+        "median": 2034750,
+        "n": 1856
+      }
+    ],
+    "brand_compare": {
+      "bmw": {
+        "n": 17896,
+        "median": 1575000
+      },
+      "audi": {
+        "n": 12092,
+        "median": 1475000
+      },
+      "cliffs_delta": 0.066
+    },
+    "association": {
+      "theils_series_given_model": 0.999,
+      "theils_model_given_series": 0.387,
+      "spearman_age_mileage": 0.736,
+      "high_spearman_pairs": [
+        {
+          "a": "vehicle_age",
+          "b": "gb_mileage",
+          "rho": 0.736
+        },
+        {
+          "a": "power_hp_val",
+          "b": "engine_cc_val",
+          "rho": 0.606
+        },
+        {
+          "a": "door_painted",
+          "b": "fender_painted",
+          "rho": 0.603
+        }
+      ],
+      "segment_from_model_name": 156,
+      "raw_g_segment_listings": 215,
+      "raw_segment_differs": 404
+    },
+    "hedonic": {
+      "n": 29554,
+      "clusters": 735,
+      "center": {
+        "age": 11,
+        "km": 181000
+      },
+      "ladder": {
+        "identity_segment": {
+          "n_columns": 12,
+          "r2_in_sample": 0.3788,
+          "r2_out_of_fold": 0.3785
+        },
+        "identity_model": {
+          "n_columns": 735,
+          "r2_in_sample": 0.8475,
+          "r2_out_of_fold": 0.8329
+        },
+        "identity_full": {
+          "n_columns": 748,
+          "r2_in_sample": 0.8678,
+          "r2_out_of_fold": 0.8563
+        },
+        "condition": {
+          "n_columns": 9,
+          "r2_in_sample": 0.7311,
+          "r2_out_of_fold": 0.7309
+        },
+        "condition_engine": {
+          "n_columns": 11,
+          "r2_in_sample": 0.872,
+          "r2_out_of_fold": 0.8719
+        },
+        "segment_control": {
+          "n_columns": 22,
+          "r2_in_sample": 0.9312,
+          "r2_out_of_fold": 0.931
+        },
+        "model_control": {
+          "n_columns": 756,
+          "r2_in_sample": 0.9648,
+          "r2_out_of_fold": 0.9612
+        }
+      },
+      "variance_parts": {
+        "condition_only": 0.1049,
+        "identity_only": 0.2303,
+        "shared": 0.626
+      },
+      "terms": {
+        "age": {
+          "no_identity": {
+            "pct": -7.04,
+            "lo": -7.62,
+            "hi": -6.46
+          },
+          "segment_control": {
+            "pct": -6.64,
+            "lo": -6.92,
+            "hi": -6.37
+          },
+          "model_control": {
+            "pct": -5.8,
+            "lo": -6.33,
+            "hi": -5.27
+          }
+        },
+        "I(age ** 2)": {
+          "no_identity": {
+            "pct": 0.03,
+            "lo": -0.05,
+            "hi": 0.11
+          },
+          "segment_control": {
+            "pct": 0.08,
+            "lo": 0.04,
+            "hi": 0.13
+          },
+          "model_control": {
+            "pct": 0.03,
+            "lo": -0.03,
+            "hi": 0.08
+          }
+        },
+        "km100k": {
+          "no_identity": {
+            "pct": -10.16,
+            "lo": -11.88,
+            "hi": -8.41
+          },
+          "segment_control": {
+            "pct": -15.11,
+            "lo": -15.81,
+            "hi": -14.4
+          },
+          "model_control": {
+            "pct": -14.83,
+            "lo": -15.31,
+            "hi": -14.34
+          }
+        },
+        "I(km100k ** 2)": {
+          "no_identity": {
+            "pct": 1.15,
+            "lo": 0.58,
+            "hi": 1.71
+          },
+          "segment_control": {
+            "pct": 1.56,
+            "lo": 1.08,
+            "hi": 2.05
+          },
+          "model_control": {
+            "pct": 1.67,
+            "lo": 1.34,
+            "hi": 2.01
+          }
+        },
+        "age:km100k": {
+          "no_identity": {
+            "pct": -0.39,
+            "lo": -0.73,
+            "hi": -0.05
+          },
+          "segment_control": {
+            "pct": -0.62,
+            "lo": -0.89,
+            "hi": -0.35
+          },
+          "model_control": {
+            "pct": -0.33,
+            "lo": -0.56,
+            "hi": -0.1
+          }
+        },
+        "heavy_damage": {
+          "no_identity": {
+            "pct": -12.83,
+            "lo": -13.84,
+            "hi": -11.81
+          },
+          "segment_control": {
+            "pct": -11.6,
+            "lo": -12.51,
+            "hi": -10.68
+          },
+          "model_control": {
+            "pct": -12.46,
+            "lo": -13.25,
+            "hi": -11.67
+          }
+        },
+        "painted": {
+          "no_identity": {
+            "pct": -1.21,
+            "lo": -1.37,
+            "hi": -1.06
+          },
+          "segment_control": {
+            "pct": -1.05,
+            "lo": -1.17,
+            "hi": -0.92
+          },
+          "model_control": {
+            "pct": -0.98,
+            "lo": -1.09,
+            "hi": -0.88
+          }
+        },
+        "changed": {
+          "no_identity": {
+            "pct": -3.53,
+            "lo": -3.84,
+            "hi": -3.22
+          },
+          "segment_control": {
+            "pct": -3.06,
+            "lo": -3.33,
+            "hi": -2.79
+          },
+          "model_control": {
+            "pct": -3.12,
+            "lo": -3.35,
+            "hi": -2.88
+          }
+        },
+        "hp100": {
+          "no_identity": {
+            "pct": 50.15,
+            "lo": 39.36,
+            "hi": 61.78
+          },
+          "segment_control": {
+            "pct": 19.86,
+            "lo": 13.89,
+            "hi": 26.15
+          },
+          "model_control": {
+            "pct": 19.3,
+            "lo": 6.9,
+            "hi": 33.12
+          }
+        },
+        "litre": {
+          "no_identity": {
+            "pct": 11.66,
+            "lo": 1.72,
+            "hi": 22.57
+          },
+          "segment_control": {
+            "pct": 7.49,
+            "lo": 0.71,
+            "hi": 14.73
+          },
+          "model_control": {
+            "pct": 5.97,
+            "lo": -0.92,
+            "hi": 13.35
+          }
+        }
+      },
+      "age_steps": [
+        {
+          "from": 1,
+          "to": 5,
+          "n": 4812,
+          "pct": -5.51,
+          "lo": -6.73,
+          "hi": -4.28
+        },
+        {
+          "from": 5,
+          "to": 10,
+          "n": 9430,
+          "pct": -6.82,
+          "lo": -7.81,
+          "hi": -5.83
+        },
+        {
+          "from": 10,
+          "to": 15,
+          "n": 15533,
+          "pct": -6.14,
+          "lo": -7.32,
+          "hi": -4.94
+        },
+        {
+          "from": 15,
+          "to": 20,
+          "n": 5204,
+          "pct": -4.69,
+          "lo": -6.06,
+          "hi": -3.31
+        }
+      ],
+      "panel_counts": {
+        "painted": [
+          {
+            "count": 1,
+            "label": "1",
+            "n": 4050,
+            "pct": -2.29,
+            "lo": -2.62,
+            "hi": -1.96
+          },
+          {
+            "count": 2,
+            "label": "2",
+            "n": 2978,
+            "pct": -3.57,
+            "lo": -3.99,
+            "hi": -3.15
+          },
+          {
+            "count": 3,
+            "label": "3",
+            "n": 2022,
+            "pct": -4.21,
+            "lo": -4.74,
+            "hi": -3.67
+          },
+          {
+            "count": 4,
+            "label": "4",
+            "n": 1439,
+            "pct": -5.18,
+            "lo": -5.77,
+            "hi": -4.59
+          },
+          {
+            "count": 5,
+            "label": "5+",
+            "n": 2867,
+            "pct": -7.01,
+            "lo": -7.65,
+            "hi": -6.37
+          }
+        ],
+        "changed": [
+          {
+            "count": 1,
+            "label": "1",
+            "n": 4638,
+            "pct": -3.7,
+            "lo": -4.03,
+            "hi": -3.37
+          },
+          {
+            "count": 2,
+            "label": "2",
+            "n": 2276,
+            "pct": -6.38,
+            "lo": -6.93,
+            "hi": -5.83
+          },
+          {
+            "count": 3,
+            "label": "3",
+            "n": 856,
+            "pct": -9.32,
+            "lo": -10.09,
+            "hi": -8.54
+          },
+          {
+            "count": 4,
+            "label": "4",
+            "n": 258,
+            "pct": -11.72,
+            "lo": -13.23,
+            "hi": -10.19
+          },
+          {
+            "count": 5,
+            "label": "5+",
+            "n": 82,
+            "pct": -11.05,
+            "lo": -15.33,
+            "hi": -6.55
+          }
+        ]
+      }
+    }
+  },
+  "model": {
+    "cv_trees": [
+      274,
+      258,
+      212,
+      212,
+      307
+    ],
+    "final_trees": 258,
+    "comparison": {
+      "lightgbm": {
+        "mae": 109776,
+        "medae": 75320,
+        "rmse": 176225,
+        "mape": 6.49,
+        "r2": 0.9745
+      },
+      "catboost_svd": {
+        "mae": 110085,
+        "medae": 74927,
+        "rmse": 176130,
+        "mape": 6.44,
+        "r2": 0.9745
+      },
+      "catboost_native": {
+        "mae": 112925,
+        "medae": 77660,
+        "rmse": 178312,
+        "mape": 6.58,
+        "r2": 0.9739
+      },
+      "baseline_model_year": {
+        "mae": 191224,
+        "medae": 130000,
+        "rmse": 305050,
+        "mape": 11.2,
+        "r2": 0.9235
+      },
+      "baseline_series_year": {
+        "mae": 203621,
+        "medae": 142500,
+        "rmse": 308976,
+        "mape": 11.65,
+        "r2": 0.9216
+      }
+    },
+    "baseline_tiers": {
+      "key_year": {
+        "n": 29236,
+        "share_pct": 97.49,
+        "mae": 178897,
+        "mape": 10.69,
+        "r2": 0.945
+      },
+      "key": {
+        "n": 596,
+        "share_pct": 1.99,
+        "mae": 559323,
+        "mape": 26.7,
+        "r2": 0.6082
+      },
+      "overall": {
+        "n": 156,
+        "share_pct": 0.52,
+        "mae": 1095135,
+        "mape": 47.38,
+        "r2": -0.2359
+      }
+    },
+    "comparables": {
+      "cells": 2194,
+      "no_comparable_pct": 2.03,
+      "thin_pct": 7.32,
+      "fallback_pct": 2.51
+    },
+    "overall_vs_baseline": {
+      "baseline_mae": 191224,
+      "model_mae": 109776,
+      "gap_tl": 81448,
+      "improvement_pct": 42.6,
+      "gap_100_cars_m": 8.1
+    },
+    "same_listing_vs_baseline": {
+      "n": 29236,
+      "share_pct": 97.49,
+      "baseline_mae": 178897,
+      "model_mae": 105984,
+      "gap_tl": 72913,
+      "improvement_pct": 40.8
+    },
+    "brand_ablation": {
+      "brand_only": {
+        "mae": 162812,
+        "medae": 99426,
+        "rmse": 267224,
+        "mape": 8.8,
+        "r2": 0.9413
+      },
+      "series_model": {
+        "mae": 109775,
+        "medae": 75320,
+        "rmse": 176225,
+        "mape": 6.49,
+        "r2": 0.9745
+      },
+      "brand_series_model": {
+        "mae": 109776,
+        "medae": 75320,
+        "rmse": 176225,
+        "mape": 6.49,
+        "r2": 0.9745
+      }
+    },
+    "lofo": {
+      "gb_mileage": {
+        "d_rmse": 54922,
+        "d_mape": 2.628
+      },
+      "vehicle_age": {
+        "d_rmse": 46049,
+        "d_mape": 1.503
+      },
+      "damage": {
+        "d_rmse": 25473,
+        "d_mape": 1.241
+      },
+      "model_series": {
+        "d_rmse": 19413,
+        "d_mape": 0.662
+      },
+      "engine": {
+        "d_rmse": 524,
+        "d_mape": -0.024
+      }
+    }
+  },
+  "errors": {
+    "summary": {
+      "r2_price": 0.9745,
+      "r2_log": 0.9699,
+      "abs_resid_median_pct": 4.68,
+      "within_10_pct": 80.02,
+      "calibration_slope": 1.0033,
+      "calibration_intercept": 86,
+      "sym_under_n": 812,
+      "sym_over_n": 768
+    },
+    "by_quartile": [
+      {
+        "quarter": "Q1",
+        "n": 7497,
+        "median_abs_pct": 6.95,
+        "mae": 77305,
+        "tl_share_pct": 17.6
+      },
+      {
+        "quarter": "Q2",
+        "n": 7497,
+        "median_abs_pct": 4.97,
+        "mae": 87321,
+        "tl_share_pct": 19.9
+      },
+      {
+        "quarter": "Q3",
+        "n": 7497,
+        "median_abs_pct": 4.2,
+        "mae": 103608,
+        "tl_share_pct": 23.6
+      },
+      {
+        "quarter": "Q4",
+        "n": 7497,
+        "median_abs_pct": 3.55,
+        "mae": 170870,
+        "tl_share_pct": 38.9
+      }
+    ],
+    "quartile_bounds": [
+      1154371,
+      1532722,
+      2256098
+    ],
+    "large_errors": {
+      "n": 1208,
+      "pct": 4.03,
+      "over_n": 768,
+      "under_n": 440,
+      "age_18_plus_pct": 12.04,
+      "segment_f_s_pct": 19.14,
+      "top100_under_n": 73,
+      "top100_sym_under_mean": 67.8
+    },
+    "comparable_buckets": [
+      {
+        "bucket": "1",
+        "n": 610,
+        "large_pct": 19.02
+      },
+      {
+        "bucket": "2–4",
+        "n": 1584,
+        "large_pct": 10.48
+      },
+      {
+        "bucket": "5–19",
+        "n": 5732,
+        "large_pct": 4.73
+      },
+      {
+        "bucket": "20–99",
+        "n": 16505,
+        "large_pct": 2.99
+      },
+      {
+        "bucket": "100+",
+        "n": 5557,
+        "large_pct": 2.9
+      }
+    ],
+    "interval": {
+      "single": {
+        "q_all": 0.1412,
+        "lower_pct": -13.2,
+        "upper_pct": 15.2,
+        "coverage_pct": 89.99,
+        "width_median_pct": 28.3,
+        "interval_score": 0.4211,
+        "no_comparable_pct": 70.74,
+        "input_groups_off_5": 18
+      },
+      "scale": {
+        "k": 2.0874,
+        "coverage_pct": 90.09,
+        "width_median_pct": 24.7,
+        "interval_score": 0.3657,
+        "no_comparable_pct": 90.29,
+        "input_groups_off_5": 0,
+        "narrower_than_single_pct": 62.4
+      },
+      "coverage_by_quartile": {
+        "Q1": {
+          "n": 7497,
+          "single_pct": 80.99,
+          "scale_pct": 89.94
+        },
+        "Q2": {
+          "n": 7497,
+          "single_pct": 90.98,
+          "scale_pct": 90.16
+        },
+        "Q3": {
+          "n": 7497,
+          "single_pct": 93.25,
+          "scale_pct": 89.56
+        },
+        "Q4": {
+          "n": 7497,
+          "single_pct": 94.72,
+          "scale_pct": 90.72
+        }
+      },
+      "hit_probability": {
+        "mean_predicted_pct": 78.3,
+        "mean_observed_pct": 78.3,
+        "brier": 0.1493,
+        "brier_skill_pct": 12.2,
+        "by_shown": [
+          {
+            "shown": 1,
+            "n": 7,
+            "observed_pct": 14.3
+          },
+          {
+            "shown": 2,
+            "n": 106,
+            "observed_pct": 30.2
+          },
+          {
+            "shown": 3,
+            "n": 280,
+            "observed_pct": 40.4
+          },
+          {
+            "shown": 4,
+            "n": 868,
+            "observed_pct": 48.8
+          },
+          {
+            "shown": 5,
+            "n": 2506,
+            "observed_pct": 57.1
+          },
+          {
+            "shown": 6,
+            "n": 4637,
+            "observed_pct": 64.4
+          },
+          {
+            "shown": 7,
+            "n": 6118,
+            "observed_pct": 74.7
+          },
+          {
+            "shown": 8,
+            "n": 6983,
+            "observed_pct": 84.8
+          },
+          {
+            "shown": 9,
+            "n": 8483,
+            "observed_pct": 94.2
+          }
+        ],
+        "deciles": [
+          {
+            "predicted": 49.26,
+            "observed": 51.35
+          },
+          {
+            "predicted": 61.66,
+            "observed": 61.19
+          },
+          {
+            "predicted": 68.25,
+            "observed": 67.89
+          },
+          {
+            "predicted": 73.83,
+            "observed": 72.21
+          },
+          {
+            "predicted": 78.41,
+            "observed": 78.53
+          },
+          {
+            "predicted": 83.26,
+            "observed": 82.43
+          },
+          {
+            "predicted": 87.64,
+            "observed": 87.49
+          },
+          {
+            "predicted": 90.91,
+            "observed": 90.6
+          },
+          {
+            "predicted": 93.93,
+            "observed": 94.2
+          },
+          {
+            "predicted": 96.35,
+            "observed": 96.8
+          }
+        ]
+      }
+    },
+    "forward_test": {
+      "train_until": "2026-03-21",
+      "test_snap": "2026-06-27",
+      "train_n": 21099,
+      "test_n": 8889,
+      "trees": 211,
+      "mape": 6.78,
+      "oof_same_mape": 6.6,
+      "mape_difference": 0.18,
+      "mape_diff_ci": [
+        0.1,
+        0.26
+      ],
+      "signed_log_mean": 2.46,
+      "signed_log_median": 2.02,
+      "single_coverage_pct": 87.4,
+      "scale_coverage_pct": 86.83,
+      "scale_no_comparable_coverage_pct": 88.55,
+      "scale_k": 2.0997,
+      "hit_mean_predicted_pct": 79.1,
+      "hit_mean_observed_pct": 75.1,
+      "deciles": [
+        {
+          "predicted": 49.72,
+          "observed": 50.73
+        },
+        {
+          "predicted": 62.06,
+          "observed": 57.26
+        },
+        {
+          "predicted": 69.67,
+          "observed": 63.67
+        },
+        {
+          "predicted": 75.58,
+          "observed": 68.84
+        },
+        {
+          "predicted": 80.2,
+          "observed": 74.13
+        },
+        {
+          "predicted": 84.35,
+          "observed": 80.63
+        },
+        {
+          "predicted": 87.86,
+          "observed": 82.68
+        },
+        {
+          "predicted": 90.86,
+          "observed": 87.96
+        },
+        {
+          "predicted": 93.82,
+          "observed": 91.45
+        },
+        {
+          "predicted": 96.6,
+          "observed": 94.15
+        }
+      ]
+    }
+  },
+  "shap": {
+    "n_listings": 29988,
+    "additivity_max_gap": 2.8e-11,
+    "groups": [
+      {
+        "key": "vehicle_age",
+        "mean_abs": 0.287,
+        "share_pct": 43.9,
+        "typical_pct": 23.48,
+        "down_pct": 57.9
+      },
+      {
+        "key": "engine",
+        "mean_abs": 0.1347,
+        "share_pct": 20.6,
+        "typical_pct": 12.29,
+        "down_pct": 45.2
+      },
+      {
+        "key": "gb_mileage",
+        "mean_abs": 0.0842,
+        "share_pct": 12.9,
+        "typical_pct": 7.75,
+        "down_pct": 47.4
+      },
+      {
+        "key": "model_series",
+        "mean_abs": 0.0666,
+        "share_pct": 10.2,
+        "typical_pct": 5.51,
+        "down_pct": 54.5
+      },
+      {
+        "key": "damage",
+        "mean_abs": 0.0412,
+        "share_pct": 6.3,
+        "typical_pct": 3.85,
+        "down_pct": 36.4
+      },
+      {
+        "key": "segment",
+        "mean_abs": 0.0282,
+        "share_pct": 4.3,
+        "typical_pct": 2.43,
+        "down_pct": 50.2
+      },
+      {
+        "key": "kb_body_type",
+        "mean_abs": 0.007,
+        "share_pct": 1.1,
+        "typical_pct": 0.37,
+        "down_pct": 25.4
+      },
+      {
+        "key": "kb_transmission",
+        "mean_abs": 0.0043,
+        "share_pct": 0.7,
+        "typical_pct": 0.21,
+        "down_pct": 5.5
+      },
+      {
+        "key": "kb_fuel",
+        "mean_abs": 0.0009,
+        "share_pct": 0.1,
+        "typical_pct": 0.05,
+        "down_pct": 30.0
+      },
+      {
+        "key": "kb_drivetrain",
+        "mean_abs": 0.0001,
+        "share_pct": 0.0,
+        "typical_pct": 0.01,
+        "down_pct": 58.0
+      },
+      {
+        "key": "brand",
+        "mean_abs": 0.0001,
+        "share_pct": 0.0,
+        "typical_pct": 0.0,
+        "down_pct": 62.3
+      }
+    ],
+    "age_mileage_share_pct": 54.7,
+    "age_mileage_typical_pct": 28.28,
+    "brand_mean_abs": 7e-05,
+    "spearman": {
+      "age": -0.9912,
+      "mileage": -0.9613,
+      "power": 0.8945
+    },
+    "curves": {
+      "age_ends_age_ratio": 3.5947,
+      "age_ends_pred_ratio": 5.6789,
+      "hp_band_ratio": 1.6825,
+      "km_first_step_pct": 8.67,
+      "km_band_young_median": -0.0304,
+      "km_band_old_median": -0.0058
+    },
+    "model_comparison": {
+      "final_oof_max_share_gap": 1.36,
+      "shares": [
+        {
+          "key": "vehicle_age",
+          "oof_pct": 43.9,
+          "lightgbm_pct": 43.9,
+          "catboost_pct": 30.9
+        },
+        {
+          "key": "engine",
+          "oof_pct": 20.6,
+          "lightgbm_pct": 20.8,
+          "catboost_pct": 17.2
+        },
+        {
+          "key": "gb_mileage",
+          "oof_pct": 12.9,
+          "lightgbm_pct": 12.9,
+          "catboost_pct": 22.1
+        },
+        {
+          "key": "model_series",
+          "oof_pct": 10.2,
+          "lightgbm_pct": 8.8,
+          "catboost_pct": 13.7
+        },
+        {
+          "key": "damage",
+          "oof_pct": 6.3,
+          "lightgbm_pct": 6.5,
+          "catboost_pct": 7.6
+        },
+        {
+          "key": "segment",
+          "oof_pct": 4.3,
+          "lightgbm_pct": 5.2,
+          "catboost_pct": 7.1
+        },
+        {
+          "key": "kb_body_type",
+          "oof_pct": 1.1,
+          "lightgbm_pct": 1.0,
+          "catboost_pct": 0.4
+        },
+        {
+          "key": "kb_transmission",
+          "oof_pct": 0.7,
+          "lightgbm_pct": 0.7,
+          "catboost_pct": 0.9
+        },
+        {
+          "key": "kb_fuel",
+          "oof_pct": 0.1,
+          "lightgbm_pct": 0.1,
+          "catboost_pct": 0.1
+        },
+        {
+          "key": "kb_drivetrain",
+          "oof_pct": 0.0,
+          "lightgbm_pct": 0.0,
+          "catboost_pct": 0.1
+        },
+        {
+          "key": "brand",
+          "oof_pct": 0.0,
+          "lightgbm_pct": 0.0,
+          "catboost_pct": 0.0
+        }
+      ],
+      "corr_age": 0.9874,
+      "corr_mileage": 0.9626,
+      "corr_age_mileage": 0.997
+    },
+    "example": {
+      "model": "520i Executive",
+      "series": "5 Serisi",
+      "brand": "bmw",
+      "year": 2016,
+      "mileage": 216000,
+      "power_hp": 163,
+      "actual_price": 1765000,
+      "pred_price": 1847627,
+      "abs_resid_pct": 4.68,
+      "base_log": 14.2993,
+      "contribution_sum_log": 0.1301,
+      "top_items": [
+        {
+          "key": "model_series",
+          "phi": 0.0916,
+          "factor": 1.096
+        },
+        {
+          "key": "gb_mileage",
+          "phi": -0.0417,
+          "factor": 0.959
+        },
+        {
+          "key": "power_hp_val",
+          "phi": 0.0375,
+          "factor": 1.038
+        },
+        {
+          "key": "segment",
+          "phi": 0.0201,
+          "factor": 1.02
+        },
+        {
+          "key": "door_painted",
+          "phi": -0.0155,
+          "factor": 0.985
+        }
+      ]
+    }
+  },
+  "figures": {
+    "business": [
+      "01-base-vs-model",
+      "02-hedonic-effects",
+      "03-quartile-error",
+      "04-interval-coverage"
+    ],
+    "technical": [
+      "01-base-vs-model",
+      "02-hedonic-effects",
+      "03-quartile-error",
+      "04-interval-coverage",
+      "05-engine-rule",
+      "06-hedonic-ladder",
+      "07-lofo",
+      "08-hit-reliability",
+      "09-shap-groups",
+      "10-shap-beeswarm",
+      "11-shap-models",
+      "12-shap-waterfall"
+    ]
+  }
+}
