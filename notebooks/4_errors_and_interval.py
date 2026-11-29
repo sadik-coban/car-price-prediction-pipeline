@@ -58,15 +58,15 @@
 #
 # İlk hücre kütüphaneleri ve `lib` klasöründen bu defterin modüllerini yükler: `data`, `folds`, `model` ve `cache` (1.
 # ve 3. defter), `errors` (artık ve büyük hata), `spec_rule` (motor tutarlılık kuralı; 2. defter), `interval` (aralık,
-# ölçek modeli, isabet olasılığı), `forward` (ileri test) ve `free_text` (açıklamalı koşum). Her modülün ne yaptığı
-# kullanıldığı yerde anlatılıyor.
+# ölçek modeli, isabet olasılığı), `early_stop` (ağaç sayısı kata bakılmadan seçilen koşum; 3. defter), `forward`
+# (ileri test) ve `free_text` (açıklamalı koşum). Her modülün ne yaptığı kullanıldığı yerde anlatılıyor.
 
 # %%
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from lib import cache, data, errors, folds, forward, free_text, interval, model, spec_rule
+from lib import cache, data, early_stop, errors, folds, forward, free_text, interval, model, spec_rule
 
 pd.set_option("display.max_colwidth", None)   # uzun etiketler tablolarda kesilmesin
 
@@ -826,6 +826,58 @@ shifted.round(2).rename(columns={"single": "tek pay (%)", "scale": "ölçek (%)"
 # olup olmayacağını ya da ne kadar olacağını söylemiyor; sonradan gelen ilanlardaki durum 6. bölümde.
 
 # %% [markdown]
+# ### 3.8 Erken durdurmanın aralığa etkisi
+#
+# Aralık temel koşumun kat dışı hatalarıyla kalibre ediliyor. O koşumda durma turunu puanlanan katın kendisi seçti
+# (3. defter, 1.3); hatalar bu yüzden biraz iyimser, aralık da biraz dar kalibre edilmiş olabilir. 3. defter (1.5) aynı
+# koşumu ağaç sayısını kata bakmadan seçerek yineliyor (`early_stop.nested_oof`; burada 3. defterin kaydı okunur).
+# O koşumun tahminleriyle iki şeye bakıyoruz:
+#
+# - **Yeniden kalibrasyon:** iki kol o koşumun hatalarıyla baştan kurulur (aynı katlar, aynı emsal sayıları, aynı
+#   ayarlar). q ve k ne kadar değişiyor?
+# - **Bugünkü paylar:** temel koşumun hatalarından gelen paylar olduğu gibi o koşumun tahminlerinin etrafına konur.
+#   Kapsama tutuyor mu?
+#
+# Tabloda q bütün ilanların log hatalarının, k bütün iç içe skorların sonlu örneklem %90 yüzdeliği. Önbellekten:
+
+# %%
+nested = cache.load_or_run(early_stop.nested_oof, model_table, cv_folds)
+nested_pred = np.clip(np.expm1(nested["pred_log"]), 0, errors.PRICE_CAP)
+nested_log_pred = np.log1p(nested_pred)
+nested_log_err = np.abs(np.log1p(price) - nested_log_pred)
+nested_q = interval.cross_single_q(nested_log_err, fold)
+nested_scale = cache.load_or_run(interval.cross_scale, model_table, nested_log_err, nested_log_pred, comparables, fold)
+
+
+def coverage_row(pred_price, q, r):
+    """Bir tahmin ve pay çifti için iki kolun kapsaması (%) ve ölçek kolunun genişlik medyanı (%)."""
+    return {"coverage_single": 100 * interval.inside(price, pred_price, q).mean(),
+            "coverage_scale": 100 * interval.inside(price, pred_price, r).mean(),
+            "width_scale": float(np.median(interval.width_pct(pred_price, r)))}
+
+
+today_qk = {"q": interval.conformal_quantile(log_err), "k": k_all}
+stop_check = pd.DataFrame({
+    "today": {**today_qk, **coverage_row(pred, q_single, r_scale)},
+    "recalibrated": {"q": interval.conformal_quantile(nested_log_err),
+                     "k": interval.conformal_quantile(nested_scale["scores"]),
+                     **coverage_row(nested_pred, nested_q, nested_scale["r"])},
+    "today_r": {**today_qk, **coverage_row(nested_pred, q_single, r_scale)}}).T
+
+stop_check.round({"q": 4, "k": 4, "coverage_single": 2, "coverage_scale": 2, "width_scale": 1}).rename(
+    index={"today": "bugünkü: temel koşumun tahmini ve payı",
+           "recalibrated": "yeniden kalibre: ağaç sayısı kata bakılmadan",
+           "today_r": "bugünkü paylar, öteki koşumun tahmini etrafında"},
+    columns={"coverage_single": "tek pay: kapsama (%)", "coverage_scale": "ölçek: kapsama (%)",
+             "width_scale": "ölçek: genişlik medyanı (%)"})
+
+# %% [markdown]
+# **Ne görüyoruz.** q ve k çok az oynuyor: ilk üç anlamlı haneleri aynı. Kapsamadaki oynama puanın onda birinin
+# altında, genişlik fiilen aynı. Bugünkü paylar öteki koşumun tahminlerinin etrafında da hedefi tutuyor. Aralığın
+# kalibrasyonu erken durdurmanın iyimserliğinden ölçülebilir biçimde etkilenmiyor; iki koşumun tahminleri ilan başına
+# çok az ayrılıyor (3. defter, 1.5).
+
+# %% [markdown]
 # ## 4. İsabet olasılığı
 #
 # **Soru.** Aralığın yanında daha kolay okunan bir sayı: bu tür bir araçta ilan fiyatının tahminin ±%10 yakınında olma
@@ -1017,11 +1069,11 @@ mape_table.round(2).rename(index={"forward": "ileri test", "oof_same": "aynı il
     "mape": "MAPE (%)", "low": "%95 alt", "high": "%95 üst"}).rename_axis("test ilanları")
 
 # %% [markdown]
-# **Ne görüyoruz.** İleri testin MAPE'si temel koşumun bütün ilanlardaki MAPE'sinden (3. defter, 1.4) yüksek. Ama bu
-# farkın çoğu test ilanlarının kendisinden geliyor: aynı ilanların kat dışı hatası da bütün ilanlarınkinden yüksek.
-# İleri kuruluma özgü kısım, aynı ilanlarda ileri test eksi kat dışı, küçük ve aralığı sıfırı dışlıyor. Bu kısım iki
-# şeyi birlikte taşıyor: ileri kurulumda tahmin modeli son taramanın hiçbir ilanını görmüyor ve daha az ilanla
-# öğreniyor; taramalar arasında fiyatlar da oynamış olabilir. Tek test bunları birbirinden ayıramıyor.
+# **Ne görüyoruz.** İleri testin MAPE'si temel koşumun bütün ilanlardaki MAPE'sinden (3. defter, 1.4) yüksek. Bu
+# farkın bir kısmı test ilanlarının kendisinden geliyor: aynı ilanların kat dışı hatası da bütün ilanlarınkinden yüksek.
+# Daha büyük kısmı ileri kuruluma özgü: aynı ilanlarda ileri test eksi kat dışı; küçük ve aralığı sıfırı dışlıyor. Bu
+# kısım iki şeyi birlikte taşıyor: ileri kurulumda tahmin modeli son taramanın hiçbir ilanını görmüyor ve daha az
+# ilanla öğreniyor; taramalar arasında fiyatlar da oynamış olabilir. Tek test bunları birbirinden ayıramıyor.
 #
 # ### 6.2 Aralık
 #
@@ -1206,11 +1258,13 @@ text_by_fold.round(3).rename_axis("kat").rename("ΔMAPE (puan)").to_frame().T
 #   az sayıda ilan büyük hatanın açıklanabilir bir kaynağı.
 # - **%90 aralık (3):** tek pay genelde tutuyor ama gruplarda tutmuyor: yeni araçta geniş, yaşlı, ucuz ve emsalsiz
 #   araçta dar. Ölçek modeli payı araca göre ayarlıyor; gördüğü eksenlerin her grubunda hedefe yakın, görmediği
-#   eksenlerde tek paydan ne iyi ne kötü; aralığı çoğu ilanda daha dar ve aralık skoru daha iyi.
+#   eksenlerde tek paydan ne iyi ne kötü; aralığı çoğu ilanda daha dar ve aralık skoru daha iyi. Kalibrasyon erken
+#   durdurmanın iyimserliğinden ölçülebilir biçimde etkilenmiyor (3.8).
 # - **İsabet olasılığı (4):** "fiyat tahminin ±%10 yakınında" olasılığı kat dışında kalibre ve araçları ayırıyor.
 # - **Servis edilen aralık (5):** aynı tarif, s ve emsal bütün ilanlardan; emsal bulunamazsa pay genişliyor.
-# - **İleri test (6):** sonradan gelen ilanlarda hata biraz büyüyor, ama farkın çoğu o ilanların kendisinden. Aralık
-#   %90'ın birkaç puan altında, isabet olasılığı birkaç puan iyimser; ölçek modeli emsalsiz ilanlarda yine hedefe yakın.
+# - **İleri test (6):** sonradan gelen ilanlarda hata biraz büyüyor; farkın bir kısmı o ilanların kendisinden, daha
+#   büyük kısmı ileri kurulumdan. Aralık %90'ın birkaç puan altında, isabet olasılığı birkaç puan iyimser; ölçek modeli
+#   emsalsiz ilanlarda yine hedefe yakın.
 # - **Serbest metin (7):** açıklama tahmin modeline verilince hata biraz düşüyor; kazanç küçük ve servis edilen tahmin
 #   modelinde yok.
 #
@@ -1269,6 +1323,12 @@ rows = [
      "ölçek: girdi eksenlerinde 5 puan sapan grup", "3.4"),
     ("narrow_fifth_scale_coverage_at_5pct_pct", float(round(shifted.loc[5, "narrow_scale"], 2)),
      "fiyatlar %5 yüksek olsaydı: en dar beşte birde ölçek kapsaması (%)", "3.7"),
+    ("recalibrated_scale_k", float(round(stop_check.loc["recalibrated", "k"], 4)),
+     "ağaç sayısı kata bakılmadan seçilince: ölçek modelinin k'sı", "3.8"),
+    ("recalibrated_scale_coverage_pct", float(round(stop_check.loc["recalibrated", "coverage_scale"], 2)),
+     "ağaç sayısı kata bakılmadan seçilince: ölçek kapsaması (%)", "3.8"),
+    ("today_r_scale_coverage_pct", float(round(stop_check.loc["today_r", "coverage_scale"], 2)),
+     "bugünkü paylar, öteki koşumun tahmini etrafında: ölçek kapsaması (%)", "3.8"),
     ("hit_mean_predicted_pct", float(round(reliability["mean_predicted"], 1)), "isabet: ortalama öngörülen (%)", "4"),
     ("hit_mean_observed_pct", float(round(reliability["mean_observed"], 1)), "isabet: gerçekleşen (%)", "4"),
     ("hit_brier_skill_pct", float(round(reliability["skill_pct"], 1)), "isabet: Brier iyileşmesi (%)", "4"),

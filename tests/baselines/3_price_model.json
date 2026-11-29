@@ -1,11 +1,15 @@
 {
-  "accepted": "metin bayrağı bölümü (5) kaldırıldı: regex bayrağının isabeti bilinmiyor, sonuç hiçbir kararı beslemiyordu; altı başlık sayısı kalktı, kalan 37 sayı aynı; kullanıcı kararı 2026-11-28",
+  "accepted": "erken durdurmanın iyimserliği ölçüldü: 3. defter 1.5 (ağaç sayısı kata bakılmadan seçilen koşum, dört yeni sayı) ve 4. defter 3.8 (aralığın o koşumun hatalarıyla yeniden kalibrasyonu, üç yeni sayı); eski sayılar aynı; kullanıcı onayı 2026-11-29",
   "headline": {
     "lightgbm_mae": 109776,
     "lightgbm_rmse": 176225,
     "lightgbm_mape": 6.49,
     "lightgbm_r2": 0.9745,
     "cv_trees": "274 258 212 212 307",
+    "nested_trees": "250 203 222 183 224",
+    "nested_mape": 6.5,
+    "nested_d_mape": 0.007,
+    "nested_d_rmse": 466,
     "series_year_mape": 11.65,
     "model_year_mae": 191224,
     "model_year_mape": 11.2,

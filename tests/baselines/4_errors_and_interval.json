@@ -1,5 +1,5 @@
 {
-  "accepted": "ilk kayıt: eski zincirin kayıtlarıyla karşılaştırılan 665 sayının 623'ü aynı (metrics/08_residuals, 08_large_errors, 08_conformal_coverage, 08_forward_test, 10_free_text, 07_final_model served_interval), 39'u bilerek hesaplanmıyor, 3'ü boş değer gruplarının düzeltmesi; kullanıcı onayı 2026-11-28",
+  "accepted": "erken durdurmanın iyimserliği ölçüldü: 3. defter 1.5 (ağaç sayısı kata bakılmadan seçilen koşum, dört yeni sayı) ve 4. defter 3.8 (aralığın o koşumun hatalarıyla yeniden kalibrasyonu, üç yeni sayı); eski sayılar aynı; kullanıcı onayı 2026-11-29",
   "headline": {
     "oof_r2_price": 0.9745,
     "oof_r2_log": 0.9699,
@@ -29,6 +29,9 @@
     "single_input_groups_off_5": 18,
     "scale_input_groups_off_5": 0,
     "narrow_fifth_scale_coverage_at_5pct_pct": 73.59,
+    "recalibrated_scale_k": 2.0859,
+    "recalibrated_scale_coverage_pct": 90.12,
+    "today_r_scale_coverage_pct": 90.06,
     "hit_mean_predicted_pct": 78.3,
     "hit_mean_observed_pct": 78.3,
     "hit_brier_skill_pct": 12.2,

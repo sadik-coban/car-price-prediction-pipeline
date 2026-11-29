@@ -49,7 +49,7 @@
 #
 # İlk hücre kütüphaneleri ve `lib` klasöründen bu defterin modüllerini yükler: `data` (veriyi okuma ve türetilen
 # kolonlar; 1. defter), `folds` (ortak beş kat; 2. defter), `model` (kat matrisleri, LightGBM ve CatBoost koşumları,
-# hata ölçüleri, medyan tabanı) ve `cache` (önbellek).
+# hata ölçüleri, medyan tabanı), `early_stop` (ağaç sayısı kata bakılmadan seçilen koşum; 1.5) ve `cache` (önbellek).
 # Her modülün ne yaptığı kullanıldığı yerde anlatılıyor.
 
 # %%
@@ -57,7 +57,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from lib import cache, data, folds, model
+from lib import cache, data, early_stop, folds, model
 
 pd.set_option("display.max_colwidth", None)   # uzun etiketler tablolarda kesilmesin
 
@@ -169,8 +169,8 @@ pd.DataFrame({"value": pd.Series(model.LGB_PARAMS).astype(str), "note": pd.Serie
 # **Erken durdurma.** Her katta ağaçlar yalnız eğitim kısmında büyür; doğrulama kısmının hatası her turdan sonra
 # ölçülür ve bu hata art arda 40 tur iyileşmezse eğitim durur. Tahmin, hatanın en düşük olduğu turdaki ağaç sayısıyla
 # yapılır. Bunun bir bedeli var: durma noktasını puanlanan katın kendisi seçiyor, bu yüzden kat dışı hata biraz iyimser
-# olabilir. Ağaçların kendisi doğrulama ilanlarını görmez. Son tahmin modeli bu yüzden erken durdurmayla değil, katların
-# seçtiği ağaç sayılarının medyanıyla eğitiliyor (5. bölüm).
+# olabilir; ne kadar olduğu 1.5'te ölçülüyor. Ağaçların kendisi doğrulama ilanlarını görmez. Son tahmin modeli bu
+# yüzden erken durdurmayla değil, katların seçtiği ağaç sayılarının medyanıyla eğitiliyor (5. bölüm).
 #
 # İş parçacığı sayısı LightGBM'in sonucunu değiştirmiyor (`tests/lib/test_model.py`); yine de sabit, çünkü son tahmin
 # modelinin metnine yazılıyor.
@@ -213,6 +213,73 @@ metric_table({"lightgbm": base_price}).rename(index={"lightgbm": "tahmin modeli 
 # hataların çoğu küçük, bir kısmı büyük, ve RMSE büyükleri ağır tartıyor. Hata fiyatın yüzdesi olarak tek haneli; R²,
 # ₺ fiyatın ilanlar arasındaki değişiminin neredeyse tamamının açıklandığını söylüyor. Erken durdurma katlar arasında
 # farklı turlarda duruyor; son tahmin modeli bu sayıların medyanıyla eğitiliyor (5. bölüm).
+
+# %% [markdown]
+# ### 1.5 Erken durdurma ne kadar iyimser?
+#
+# 1.3'teki bedeli ölçüyoruz: durma turunu puanlanan kat seçmeseydi kat dışı hata ne olurdu? `early_stop.nested_oof`
+# aynı katlarda, aynı matrislerle ve aynı ayarlarla çalışır; yalnız her katın ağaç sayısını o kata hiç bakmadan seçer:
+#
+# - Katın eğitim kısmını oluşturan dört kat kendi içinde çapraz koşulur: her biri sırayla durdurma katı olur, kalan
+#   üçüyle eğitilen tahmin modeli onda erken durur. Dört ağaç sayısı çıkar.
+# - Bu dört sayının medyanı alınır (buçuklu çıkarsa aşağı yuvarlanır). Tahmin modeli dört katın tamamıyla, bu ağaç
+#   sayısıyla ve erken durdurmasız eğitilir; puanlanan katı o tahmin eder.
+#
+# Puanlanan katın fiyatları ne ağaçlara ne ağaç sayısına girer. Kural, son tahmin modelinin kuralının (5. bölüm) bir
+# basamak aşağısı: ağaç sayısı daha küçük bir eğitim kümesinde seçilip daha büyüğünde kullanılıyor. Beş kat için 20 iç
+# koşum ve 5 eğitim; önbellekten:
+
+# %%
+nested = cache.load_or_run(early_stop.nested_oof, model_table, cv_folds)
+nested_price = np.expm1(nested["pred_log"])
+
+pd.DataFrame([{"fold": k, "stop_on_fold": base["trees"][k - 1],
+               "inner": " ".join(map(str, nested["inner_trees"][k - 1])), "without_fold": nested["trees"][k - 1],
+               "mape_on_fold": model.price_metrics(price[valid], base_price[valid])["mape"],
+               "mape_without_fold": model.price_metrics(price[valid], nested_price[valid])["mape"]}
+              for k, (_, valid) in enumerate(cv_folds, 1)]).set_index("fold").round(3).rename_axis("kat").rename(
+    columns={"stop_on_fold": "ağaç: katın kendisi seçince", "inner": "iç koşumların ağaç sayıları",
+             "without_fold": "ağaç: kata bakılmadan", "mape_on_fold": "MAPE (%): katın kendisi seçince",
+             "mape_without_fold": "MAPE (%): kata bakılmadan"})
+
+# %% [markdown]
+# Bütün ilanlarda beş hata ölçüsü, iki koşum yan yana:
+
+# %%
+nested_metrics = model.price_metrics(price, nested_price)
+metric_table({"lightgbm": base_price, "nested": nested_price}).rename(
+    index={"lightgbm": "temel koşum (katın kendisi seçiyor)", "nested": "ağaç sayısı kata bakılmadan"},
+    columns=METRIC_TR)
+
+# %% [markdown]
+# Farkın belirsizliği eşli bootstrap ile (`model.paired_bootstrap`; ayrıntısı 4.2'de): ilanlar 2.000 kez yerine koyarak
+# çekilir (tohum 42), her çekilişte iki koşumun RMSE'si ve MAPE'si aynı ilanlarda hesaplanır ve fark alınır. %95
+# aralık bu farkların 2,5 ve 97,5 yüzdelikleri. Tahminler sabit tutulur, tahmin modelleri yeniden kurulmaz.
+
+# %%
+SEED = 42
+N_RESAMPLES = 2000
+nested_boot = model.paired_bootstrap(price, base_price, {"nested": nested_price}, N_RESAMPLES, SEED)["nested"]
+nested_diff = pd.DataFrame({name: {"difference": nested_metrics[name] - base_metrics[name],
+                                   "low": np.percentile(nested_boot[name], 2.5),
+                                   "high": np.percentile(nested_boot[name], 97.5)} for name in ["rmse", "mape"]}).T
+
+nested_diff.round(3).rename(index={"rmse": "RMSE (₺)", "mape": "MAPE (puan)"},
+                            columns={"difference": "fark (kata bakılmadan − temel koşum)", "low": "%95 alt",
+                                     "high": "%95 üst"})
+
+# %% [markdown]
+# **Ne görüyoruz.** Kata bakılmadan seçilen ağaç sayıları çoğu katta katın kendi seçtiğinden küçük ve iç koşumlar
+# arasında geniş oynuyor. Buna karşın hata ölçüleri neredeyse aynı. MAE, RMSE ve MAPE'de fark beklenen yönde (temel
+# koşum biraz daha iyi) ve aralığı sıfırı dışlıyor, ama MAPE'de tablolarda gösterilen son hanenin büyüklüğünde; MedAE
+# ters yönde oynuyor. Doğrulama hatası durma noktasının çevresinde düz: ağaç sayısı onlarca oynasa da hata fiilen
+# değişmiyor.
+#
+# Fark iki şeyi birlikte taşıyor: durma turunun katın dışından seçilmesi ve ağaç sayısının daha küçük bir eğitim
+# kümesinden gelmesi. İkisi ayrılmadı; toplamı küçük. Buradan iki sonuç çıkıyor. Defterdeki kat dışı hata sayıları
+# erken durdurma yüzünden anlamlı ölçüde iyimser değil. Son tahmin modelinin kuralı da (ağaç sayısını daha küçük bir
+# eğitim kümesinden almak; 5. bölüm) bir basamak aşağıda ölçülebilir ama çok küçük bir kayıp getiriyor. Aynı tahminler
+# 4. defterde aralığın kalibrasyonuna da uygulanıyor (4. defter, 3.8).
 
 # %% [markdown]
 # ## 2. Tabanlar ve karşılaştırma
@@ -513,7 +580,6 @@ plt.show()
 # dört kolonu birlikte ekler.
 
 # %%
-SEED = 42
 ADDED = ["kb_color", "kb_seller_type", "kb_trade_available", "gb_warranty_status"]
 ADDED_TR = {"kb_color": "renk", "kb_seller_type": "satıcı tipi", "kb_trade_available": "takas",
             "gb_warranty_status": "garanti"}
@@ -549,7 +615,6 @@ added_price = {name: np.expm1(run["pred_log"]) for name, run in added_runs.items
 # karşılaştırıldığı için ilanların zorluğundan gelen değişkenlik farktan düşer. Önbellekten:
 
 # %%
-N_RESAMPLES = 2000
 boot = cache.load_or_run(model.paired_bootstrap, price, base_price, added_price, n_resamples=N_RESAMPLES, seed=SEED)
 
 add_rows = {}
@@ -649,8 +714,9 @@ plt.show()
 # Son tahmin modeli bütün ilanlarla eğitiliyor. Matris bir katınkiyle aynı biçimde kuruluyor, yalnız kategori kodları ve
 # TF-IDF + SVD bütün ilanlardan öğreniliyor. Ayarlar aynı; tek fark ağaç sayısı. Bütün ilanlar eğitimde olduğu için
 # erken durdurmanın bakacağı bir doğrulama kısmı yok; ağaç sayısı, 1.4'teki beş katta erken durdurmanın seçtiği ağaç
-# sayılarının medyanı. Böylece servis edilen tahmin modeli, hatası ölçülen ayarla eğitilmiş oluyor. `model.fit_final`
-# bunu yapar; önbellekten:
+# sayılarının medyanı. Böylece servis edilen tahmin modeli, hatası ölçülen ayarla eğitilmiş oluyor. Ağaç sayısı
+# ilanların beşte dördüyle eğitilen koşumlarda seçilip bütün ilanlarda kullanılıyor; aynı kuralın bir basamak aşağısı
+# 1.5'te ölçüldü. `model.fit_final` bunu yapar; önbellekten:
 
 # %%
 final_trees = int(np.median(base["trees"]))
@@ -675,7 +741,8 @@ column_kinds(final.feature_name_, categorical).rename(KIND_TR).rename_axis("kolo
 #
 # - **Tahmin modeli (1):** LightGBM, log fiyat üzerinde, ortak beş katta. Kategorik kodlar ve araç modeli ile seri
 #   adının TF-IDF + SVD'si her katta yalnız eğitim kısmından kuruluyor; ağaçlar erken durdurmayla. Kat dışı hata
-#   tipik ilanda küçük; birkaç büyük hata RMSE'yi büyütüyor.
+#   tipik ilanda küçük; birkaç büyük hata RMSE'yi büyütüyor. Durma turunu puanlanan katın seçmesi hatayı ölçülebilir
+#   ama çok küçük bir miktar iyimser gösteriyor (1.5).
 # - **Tabanlar ve karşılaştırma (2):** araç modeli + yıl medyanı tahmin modelinin çok gerisinde, kendi hücresini bulduğu
 #   ilanlarda da; emsal yoksa taban çöküyor. Aynı matrislerdeki CatBoost pratikte eşit, kendi metin işleyişiyle biraz
 #   geride.
@@ -702,6 +769,12 @@ rows = [
     ("lightgbm_mape", float(comparison.loc["lightgbm", "mape"]), "tahmin modeli: MAPE (%)", "1.4"),
     ("lightgbm_r2", float(comparison.loc["lightgbm", "r2"]), "tahmin modeli: R²", "1.4"),
     ("cv_trees", " ".join(map(str, base["trees"])), "erken durdurmanın seçtiği ağaç, kat kat", "1.4"),
+    ("nested_trees", " ".join(map(str, nested["trees"])), "kata bakılmadan seçilen ağaç, kat kat", "1.5"),
+    ("nested_mape", float(round(nested_metrics["mape"], 2)), "ağaç sayısı kata bakılmadan: MAPE (%)", "1.5"),
+    ("nested_d_mape", float(round(nested_diff.loc["mape", "difference"], 3)),
+     "kata bakılmadan − temel koşum: ΔMAPE (puan)", "1.5"),
+    ("nested_d_rmse", int(round(nested_diff.loc["rmse", "difference"])),
+     "kata bakılmadan − temel koşum: ΔRMSE (₺)", "1.5"),
     ("series_year_mape", float(comparison.loc["series_year", "mape"]), "seri + yıl medyanı: MAPE (%)", "2.1"),
     ("model_year_mae", int(comparison.loc["model_year", "mae"]), "araç modeli + yıl medyanı: MAE (₺)", "2.1"),
     ("model_year_mape", float(comparison.loc["model_year", "mape"]), "araç modeli + yıl medyanı: MAPE (%)", "2.1"),
