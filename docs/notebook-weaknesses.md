@@ -5,9 +5,47 @@ korunmayan yerler, sınanmadan söylenen cümleler ve gösterim eksikleri. Hiçb
 sonucun ne kadar güvenle okunabileceğini ya da bir değişikliğin fark edilmeden geçip geçemeyeceğini söyler.
 
 - **Kapsam:** `1_data_and_cleaning`, `2_what_drives_price`, `3_price_model`, `4_errors_and_interval` ve `5_shap`.
-- **Tarih:** 2026-11-24. 1. defterin maddeleri 2026-11-25'te tek tek gözden geçirildi; 3. defterin maddeleri 2026-11-25'te eklendi; 2. defterin maddeleri 2026-11-26'da gerçek veride ölçülüp gözden geçirildi; 4. ve 5. defterin maddeleri 2026-11-28'de eklendi; erken durdurmanın iyimserliği 2026-11-29'da ölçüldü (3., 4. ve 5. defterde birer madde).
+- **Tarih:** 2026-11-24. 1. defterin maddeleri 2026-11-25'te tek tek gözden geçirildi; 3. defterin maddeleri 2026-11-25'te eklendi; 2. defterin maddeleri 2026-11-26'da gerçek veride ölçülüp gözden geçirildi; 4. ve 5. defterin maddeleri 2026-11-28'de eklendi; erken durdurmanın iyimserliği 2026-11-29'da ölçüldü (3., 4. ve 5. defterde birer madde); beş defterin nitel cümleleri 2026-11-29'da veri testlerine bağlandı.
 - **Durum:** "açık" olanlara dokunulmadı; "bilerek" bir karardır, "bilinen sınır" veriden ya da koddan çözülemeyen yerdir; yöntem eski zincirdekiyle aynı tutuldu. Yöntemi değiştiren bir düzeltme
   sayıları oynatır ve başlık sayılarının (`tests/baselines/`) yeniden kabul edilmesini gerektirir.
+
+## Nitel cümlelerin testleri (2026-11-29)
+
+Defterlerin başlık sayıları tek tek sayıları koruyor; tabloların okunuşunu ("çoğu", "en büyük", "aralığı sıfırı
+dışlıyor", "yakın") korumuyordu. Her defterin metni artık bir veri testine bağlı: test defterin hücreleriyle aynı hesabı
+yapıp cümlenin okunuşunu sınıyor. Testler `data` işaretli; hızlı kapıda değil, gerçek veri katmanında koşuyor.
+
+| defter | test dosyası | test |
+|---|---|---|
+| 1 | `tests/lib/test_real_data_cleaning_sentences.py` | 15 |
+| 2 | `tests/lib/test_real_data_price_drivers.py` | 16 |
+| 3 | `tests/lib/test_real_data_price_model.py` | 8 |
+| 4 | `tests/lib/test_real_data_interval.py` | 9 |
+| 5 | `tests/lib/test_real_data_shap.py` | 8 |
+
+Sınırları: eşikler değerler görüldükten sonra kondu; hesaplar defterden teste kopyalandı, defterde bir hücre değişirse
+test kendiliğinden değişmez; grafik tarifleri, yöntem cümleleri ve verinin karar veremeyeceği yorumlar sınanmıyor (her
+test dosyasının başındaki açıklama neyi kapsadığını bölüm bölüm yazıyor).
+
+Testlerin yakaladığı ve düzeltilen cümleler (sayılar değişmedi, yalnız metin):
+
+| defter, bölüm | eski cümle | veri | yeni cümle |
+|---|---|---|---|
+| 1, 4.3 | "standart araç modelleri eşleşir, niş varyantlar eşleşmez" | En büyük blok ilanların %27,5'inde boş. Araç modeli adının ilan sayısına göre: 5 ve altı %28,8, 6–20 %25,1, 21–100 %19,8, 101–500 %26,1, 500 üstü %50,3: en yaygın adlar en boş olanlar. Varyant (araç modeli × model yılı × hacim × güç) düzeyinde: en az 5 ilanlı hücrelerdeki ilanların %99,5'inin hücresi ya tümden dolu ya tümden boş; tek ilanlı hücrelerde %60,5, 100 ve üstü ilanlılarda %21,8 boş. Öteki üç blok aynı. | "Aynı araç modeli, model yılı ve motordaki ilanlar neredeyse hep birlikte dolu ya da birlikte boş; boşluk seyrek görülen varyantlarda daha sık, ama en yaygın araç modellerinde de var." Defter bunun tablosunu göstermiyor; dayanağı test. |
+| 1, 4.4 | "Çoğu doğrudan bir ham kolon" | 25 özniteliğin 9'u doğrudan ham kolon; 12'si hasar özniteliği, 4'ü türetilmiş. Hasar dışındaki 13'ün 9'u doğrudan. | "Hasar dışındakilerin çoğu doğrudan bir ham kolon." |
+| 2, 2.3 | "B dışında her segmentte en pahalı hücre bir performans ailesinin" (doğru, ama kırılgan) | D, E ve S'de en pahalı hücre tek bir ilan. | Cümleye "en pahalı hücrelerin bir kısmı böyle [tek ilan]" eklendi. |
+| 2, 5.4 | "etki tablosunda en belirgin değişen iki terim km ve +100 hp" | Etki tablosunda +1 litre km'den çok oynuyor (11,66 → 5,97, 5,7 puan; km −10,16 → −14,83, 4,7 puan), ama farkı sıfırı içeriyor. | "bunlardan [farkı örnekleme hatasını aşanlardan] en belirgin değişen ikisi km ve +100 hp. +1 litre de kayıyor, ama farkı örnekleme hatasının içinde." |
+| 2, 5.4, 5.9, Özet | "Motor terimlerinin aralıkları araç modeli kontrolünde segment kontrolündekinden geniş" | +100 hp için doğru (aralık 12,3 puandan 26,2 puana). +1 litre için değil: 14,0 ve 14,3 puan; kimlik yokken de geniş (20,9 puan). | "+100 hp'nin aralığı ... belirgin geniş ... +1 litre'nin aralığı ise üç sütunda da geniş ve iki kontrollü sütunda neredeyse aynı." 5.9 ve özet buna göre. |
+| 3, 1.5 | "MAE, RMSE ve MAPE'de fark ... aralığı sıfırı dışlıyor" | Defter yalnız RMSE ve MAPE aralığını gösteriyor (MAE'ninki depo dışında hesaplandı: +250 ₺ [163, 335]). | Aralık cümlesi RMSE ve MAPE'ye daraltıldı. |
+| 3, 2.2 | "Merdiven her indiğinde hata katlanıyor" | MAPE 2,5 kat, sonra 1,8 kat; MAE 3,1 kat, sonra 2,0 kat. | "hata belirgin büyüyor" |
+| 3, 4.2 | plasebo aralıkları "MAPE'de çoğu ... sıfırın üstünde" | Dördünün de alt sınırı sıfırın üstünde; satıcı tipininki +0,0003. | "MAPE'de dördü de (biri sınırda)" |
+| 4, 6.1 ve Özet | "farkın çoğu test ilanlarının kendisinden geliyor" | 0,29 puanın 0,11'i ilanlardan, 0,18'i ileri kurulumdan. | Aşağıda, 4. defterin "Sonradan giderilenler" tablosunda. |
+
+Doğru ama ilk bozulacak cümleler (test bunları da sınıyor): 2. defter 1.2'de değişen tamponun yaş ve km ile
+korelasyonu artı ama sıfıra çok yakın (0,029 ve 0,014); 5.5'te boyalı parçanın ikinci adımdaki farkı sınırda anlamlı
+(t = −2,00); 3. defter 4.2'de satıcı tipi plasebosunun MAPE aralığının alt sınırı sıfıra çok yakın (+0,0003). 2. defter
+4.1'de kasa tipinin neden çıkarılmadığı cümlesi kısmen doğru: kasa tipi boş 43 araç modelinin 10'unda birden çok bilinen
+kasa tipi var, 16'sında tek, 17'sinde hiç.
 
 ## 1. defter: veri ve temizlik
 
