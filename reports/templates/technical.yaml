@@ -7,12 +7,12 @@ sections:
     tr:
       heading: "1. Veri ve Temizlik Protokolü"
       body: |
-        > Bu rapor {{date_start}} – {{date_end}} arasındaki {{n_snapshots}} canlı taramanın tüm sayıları doğrudan analiz çıktısından (`site_data.json`) üretilmiştir. Raporun akışı sadeleştirilmiş beş defterin (`lean-notebooks`) sırasını izler.
+        > Bu rapor {{date_start}} – {{date_end}} arasındaki {{n_snapshots}} canlı taramanın tüm bulgularını tek bir doğrulanmış analiz hattından aktarır.
 
         ### 1.1 Kapsam, tekilleştirme ve sızıntı kontrolü
-        Veri seti `cars.duckdb` içindeki **{{n_raw}}** TR plakalı ham tarama satırından oluşur (plakasız veya mavi plakalı **{{plate_dropped}}** ilan vergi rejimi farkı nedeniyle dışarıdadır). Her ilanın zaman-içi son görüntüsü ilan numarası üzerinden alınarak **{{n_listings}}** tekil ilana inilir (**{{bmw_n}}** BMW, **{{audi_n}}** Audi; medyan fiyat **{{price_median_m}}**, ortalama **{{price_mean_m}}**).
+        Veri seti **{{n_raw}}** TR plakalı ham tarama satırından oluşur (plakasız veya mavi plakalı **{{plate_dropped}}** ilan vergi rejimi farkı nedeniyle dışarıdadır). Her ilanın zaman-içi son görüntüsü ilan numarası üzerinden alınarak **{{n_listings}}** tekil ilana inilir (**{{bmw_n}}** BMW, **{{audi_n}}** Audi; medyan fiyat **{{price_median_m}}**, ortalama **{{price_mean_m}}**).
 
-        Çapraz doğrulama (`5-fold CV`, tohum `42`) tekilleştirilmiş ilan tablosu üzerinde kurulduğu için birden çok taramada görülen **{{seen_again_n}}** ilanın eski ve yeni kopyaları farklı katlara düşüp sızıntı üretemez. Toplama filtreleri üst fiyatı **{{price_cap_m}}**'da (`{{price_at_cap}}` ilan tam tavanda) ve yaşı en fazla **{{max_age}}** yılda keser; elektrikli araç ve SUV kategorisi kapsam dışındadır.
+        Beş katlı çapraz doğrulama (`5-fold CV`) tekilleştirilmiş ilan tablosu üzerinde kurulduğu için birden çok taramada görülen **{{seen_again_n}}** ilanın eski ve yeni kopyaları farklı katlara düşüp sızıntı üretemez. Toplama filtreleri üst fiyatı **{{price_cap_m}}**'da (`{{price_at_cap}}` ilan tam tavanda) ve yaşı en fazla **{{max_age}}** yılda keser; elektrikli araç ve SUV kategorisi kapsam dışındadır.
 
         ### 1.2 Motor aralığı kuralı ve belirtilmemiş paneller
         İlanların bir bölümünde motor hacmi (`{{cc_ranged_n}}` ilan) ve gücü (`{{hp_ranged_n}}` ilan) aralık olarak verilir. Kesin değerli aynı araç modelleri referans alındığında, hacimde gerçek değer üst sınıra yakınken (üst sınır medyan sapması **{{cc_gap_upper}} cc**, orta nokta **{{cc_gap_mid}} cc**), güçte orta nokta en yakın değeri verir (**{{hp_gap_mid}} hp** vs üst **{{hp_gap_upper}} hp**). Bu nedenle hacimde üst sınır, güçte orta nokta kuralı doğrulanmıştır.
@@ -20,15 +20,23 @@ sections:
         ![Motor kuralı doğrulaması: hacim üst sınır vs güç orta nokta](figures/{{lang}}-05-engine-rule.png)
 
         Kaporta panel sorularının **{{panel_unspec_pct}}** oranındaki yanıtı ve ağır hasar kaydının **{{heavy_unspec_pct}}** oranı satıcılar tarafından *"belirtilmemiş"* bırakılmıştır (`{{all_unspecified_n}}` ilanda 13 panelin tamamı belirtilmemiş). Bilinçli karar gereği bu boşluklar modelde orijinal (`0`) olarak işlenir. Ham **{{raw_columns}}** kolonun **{{raw_in_model}}** tanesi **{{n_features}}** model özniteliğine (`14` sayısal, `9` kategorik, `2` metin `TF-IDF+SVD`) beslenir; **{{raw_dropped}}** kolon kimlik/tekrar/birlikte-boş bloklar nedeniyle elenir.
+
+        **Modele giren {{n_features}} öznitelik:**
+
+        {{tbl_kept_features}}
+
+        **Atılan {{raw_dropped}} kolon grubu (gerekçeleriyle):** aynı bilginin ikiz kaynaklarından boşluk oranı yüksek olanlar atılır (ör. `gb_drivetrain` **{{gb_drivetrain_miss}}** boşken `kb_drivetrain` **{{kb_drivetrain_miss}}** boş); katalog bloğu kolonları `%98,8–100` oranında birlikte boş kalır.
+
+        {{tbl_dropped_groups}}
     en:
       heading: "1. Data and Cleaning Protocol"
       body: |
-        > All figures in this report cover {{n_snapshots}} snapshots between {{date_start}} and {{date_end}} and are generated directly from `site_data.json` following the five `lean-notebooks`.
+        > All figures in this report cover {{n_snapshots}} live snapshots between {{date_start}} and {{date_end}}, derived from a single reproducible analysis pipeline.
 
         ### 1.1 Scope, deduplication, and leakage prevention
-        Starting from **{{n_raw}}** TR-plated rows in `cars.duckdb` (**{{plate_dropped}}** non-TR or missing-plate listings are excluded due to differing tax regimes), taking the latest snapshot per listing ID yields **{{n_listings}}** unique listings (**{{bmw_n}}** BMW, **{{audi_n}}** Audi; median asking price **{{price_median_m}}**, mean **{{price_mean_m}}**).
+        Starting from **{{n_raw}}** TR-plated rows (**{{plate_dropped}}** non-TR or missing-plate listings are excluded due to differing tax regimes), taking the latest snapshot per listing ID yields **{{n_listings}}** unique listings (**{{bmw_n}}** BMW, **{{audi_n}}** Audi; median asking price **{{price_median_m}}**, mean **{{price_mean_m}}**).
 
-        Five-fold cross-validation (`seed=42`) operates on the deduplicated table so the **{{seen_again_n}}** re-scraped listings cannot straddle train/validation folds. Collection boundaries cap asking prices at **{{price_cap_m}}** (`{{price_at_cap}}` listings at cap) and vehicle age at **{{max_age}}** years, excluding electric vehicles and SUVs.
+        Five-fold cross-validation operates on the deduplicated table so the **{{seen_again_n}}** re-scraped listings cannot straddle train/validation folds. Collection boundaries cap asking prices at **{{price_cap_m}}** (`{{price_at_cap}}` listings at cap) and vehicle age at **{{max_age}}** years, excluding electric vehicles and SUVs.
 
         ### 1.2 Engine range rule and seller-unspecified panels
         Listings report engine size (`{{cc_ranged_n}}`) and power (`{{hp_ranged_n}}`) as ranges in roughly a quarter of the sample. Checked against exact-value references of the same car model, engine size sits nearest the **upper bound** (median gap **{{cc_gap_upper}} cc** vs midpoint **{{cc_gap_mid}} cc**), while power sits nearest the **midpoint** (**{{hp_gap_mid}} hp** vs upper **{{hp_gap_upper}} hp**).
@@ -37,12 +45,24 @@ sections:
 
         Across body panels, **{{panel_unspec_pct}}** of entries — and **{{heavy_unspec_pct}}** of heavy-damage flags — are left *"unspecified"* by sellers (`{{all_unspecified_n}}` listings leave all 13 panels blank), and are treated as original (`0`) by design. Out of **{{raw_columns}}** raw columns, **{{raw_in_model}}** feed the **{{n_features}}** model features (`14` numeric, `9` categorical, `2` text via `TF-IDF+SVD`), while **{{raw_dropped}}** are excluded as identity, redundant, or co-missing catalog blocks.
 
+        **Retained {{n_features}} model features:**
+
+        {{tbl_kept_features}}
+
+        **Excluded {{raw_dropped}} raw columns by reason:** twin columns with heavier missingness are dropped in favor of the cleaner source (e.g. `gb_drivetrain` **{{gb_drivetrain_miss}}** missing vs `kb_drivetrain` **{{kb_drivetrain_miss}}**), and catalog specs fail together (`98.8–100%` co-missingness).
+
+        {{tbl_dropped_groups}}
+
   - id: drivers_hedonic
     tr:
       heading: "2. Fiyatı Ne Belirliyor: Piyasa Yapısı ve Hedonik Model"
       body: |
         ### 2.1 Hedef dönüşümü ve öznitelik bağlılığı
         Ham fiyat dağılımı belirgin sağa çarpıktır (**{{skew_raw}}**); `log1p(fiyat)` dönüşümü çarpıklığı **{{skew_log}}** seviyesine indirerek hata ağırlığını görece eşitler. Kategorik özniteliklerde `model → seri` yönlü Theil's U belirsizlik azalması **{{theils_s_given_m}}** iken tersi **{{theils_m_given_s}}**'dir; yani marka ve seri bilgisi model adının içindedir. Sitenin bozuk ham `G` segmenti (`{{raw_g_seg}}` MPV ilanı) yerine seri/model adından türetilen temiz segment kullanılır. Sayısal kolonlarda en güçlü Spearman korelasyonu yaş–kilometre arasındadır (**{{spearman_age_km}}**).
+
+        ![Temel sayısal özniteliklerde Spearman korelasyon ısı haritası](figures/{{lang}}-13-spearman.png)
+
+        ![Seri × segment medyan fiyat matrisi](figures/{{lang}}-14-series-segment.png)
 
         ### 2.2 Yedi basamaklı hedonik R² merdiveni
         Eksiksiz motor bilgisi olan **{{hedonic_n}}** ilanda (**{{hedonic_clusters}}** araç modeli kümesi, araç modeli bazında kümeli standart hatalarla) `log1p(fiyat)` regresyonları kimlik ve durumun ortak yapısını ayrıştırır:
@@ -59,11 +79,17 @@ sections:
         Tipik araç merkezinde (`{{center_age}}` yaş, `{{center_km}}` km) ve **aynı araç modeli içinde** kestirilen yıllık yaş farkı **{{hed_age_pct}}**, 100 bin km farkı **{{hed_km_pct}}**, ağır hasar kaydı **{{hed_heavy_pct}}**, değişen parça **{{hed_changed_pct}}**, boyalı parça **{{hed_painted_pct}}** düzeyindedir. Kimlik kontrolsüz bakıldığında km etkisi zayıflar (**{{no_id_km_pct}}**) ve `+100 hp` sınıf etkisini yutarak **{{no_id_hp_pct}}** görünür. Aynı araç modeli içinde `+100 hp` (**{{hed_hp_pct}}**) ve `+1 litre` (**{{hed_lit_pct}}**) çok dar değişim aralıkları nedeniyle geniştir. Esnek yıllık basamaklarda yaş farkı 5–10 yaşta **{{age_step_5_10}}**, 15–20 yaşta **{{age_step_15_20}}** olarak ölçülür; boyalı parça ilk parçada **{{painted_1_pct}}** ile belirgindir.
 
         ![Segment kontrolü ve araç modeli kontrolü altında hedonik etkiler](figures/{{lang}}-02-hedonic-effects.png)
+
+        {{tbl_hedonic_full}}
     en:
       heading: "2. What Drives Price: Market Structure and Hedonic Model"
       body: |
         ### 2.1 Target transformation and feature dependence
         Raw asking price is strongly right-skewed (**{{skew_raw}}**); transforming via `log1p(price)` lowers skewness to **{{skew_log}}** so relative errors weigh evenly across tiers. Directional Theil's U shows `model` nearly determines `series` (**{{theils_s_given_m}}** vs reverse **{{theils_m_given_s}}**). Clean derived segments replace the portal's corrupt raw `G` tag (`{{raw_g_seg}}` mislabelled MPV listings). Among numeric features, the strongest Spearman correlation pairs vehicle age with mileage (**{{spearman_age_km}}**).
+
+        ![Spearman correlation heatmap across core numeric features](figures/{{lang}}-13-spearman.png)
+
+        ![Series × segment median price matrix](figures/{{lang}}-14-series-segment.png)
 
         ### 2.2 Seven-rung hedonic out-of-fold R² ladder
         Across **{{hedonic_n}}** complete-engine listings clustered over **{{hedonic_clusters}}** car models, OOF `log1p(price)` regressions decompose explanatory power:
@@ -80,6 +106,8 @@ sections:
         Within the same car model (centred at {{center_age}} years, {{center_km}} km), controlled associations are **{{hed_age_pct}}** per year of age, **{{hed_km_pct}}** per 100k km, **{{hed_heavy_pct}}** for heavy damage, **{{hed_changed_pct}}** per replaced panel, and **{{hed_painted_pct}}** per painted panel. Dropping identity controls shrinks apparent mileage (**{{no_id_km_pct}}**) and inflates `+100 hp` to **{{no_id_hp_pct}}** (confounded with car class), whereas within-model `+100 hp` (**{{hed_hp_pct}}**) and `+1 litre` (**{{hed_lit_pct}}**) remain noisy because power barely varies inside a model name. Year-dummy steps average **{{age_step_5_10}}**/yr at ages 5–10 vs **{{age_step_15_20}}**/yr at ages 15–20; painted panels taper from **{{painted_1_pct}}** at 1 panel.
 
         ![Hedonic effects under segment and car-model controls (95% CI)](figures/{{lang}}-02-hedonic-effects.png)
+
+        {{tbl_hedonic_full}}
 
   - id: price_model
     tr:
@@ -98,10 +126,16 @@ sections:
 
         LightGBM ve SVD'li CatBoost pratikte berabere; CPU'da deterministik eğitim nedeniyle servis modeli olarak tüm veriyle **{{final_trees}}** ağaçta (5-fold medyanı) eğitilen LightGBM seçilmiştir. Basamaklı emsal medyanı yalnız model+yıl hücresinde **{{tier_key_year_mae}}** MAE verirken, emsali kalmayan araçlarda all-years (**{{tier_key_mae}}**) ve genel medyan (**{{tier_overall_m}}**) basamaklarına düşer.
 
+        {{tbl_baseline_tiers}}
+
         ![Emsal medyanı ve LightGBM MAE karşılaştırması](figures/{{lang}}-01-base-vs-model.png)
 
         ### 3.2 Marka ablasyonu ve çakışmayan 5-grup LOFO
-        Yalnız marka verildiğinde MAPE **{{abl_brand_mape}}** iken seri+model ile **{{abl_sm_mape}}** olur; üzerine marka eklemek hatayı **{{brand_diff_tl}}** değiştirir (**{{abl_bsm_mape}}**). Çakışmayan 5 grupta bir grup çıkarıldığında kat dışı RMSE ve MAPE artışları (LOFO):
+        Yalnız marka verildiğinde MAPE **{{abl_brand_mape}}** iken seri+model ile **{{abl_sm_mape}}** olur; üzerine marka eklemek hatayı **{{brand_diff_tl}}** değiştirir (**{{abl_bsm_mape}}**).
+
+        {{tbl_brand_ablation}}
+
+        Çakışmayan 5 grupta bir grup çıkarıldığında kat dışı RMSE ve MAPE artışları (LOFO):
 
         - **Kilometre:** +{{lofo_km_rmse}} · +{{lofo_km_mape}} puan
         - **Yaş:** +{{lofo_age_rmse}} · +{{lofo_age_mape}} puan
@@ -126,10 +160,16 @@ sections:
 
         LightGBM and CatBoost-SVD tie in practice; LightGBM is served for deterministic CPU training with **{{final_trees}}** trees (median of CV early-stopping folds). Across baseline ladder rungs, MAE rises from **{{tier_key_year_mae}}** (exact cell) to **{{tier_key_mae}}** (all model years) and **{{tier_overall_m}}** (global median).
 
+        {{tbl_baseline_tiers}}
+
         ![Comparable median vs LightGBM MAE comparison](figures/{{lang}}-01-base-vs-model.png)
 
         ### 3.2 Brand ablation and 5-group LOFO
-        Brand alone achieves **{{abl_brand_mape}}** MAPE; series+model achieves **{{abl_sm_mape}}**, and adding brand on top moves MAE by just **{{brand_diff_tl}}** (**{{abl_bsm_mape}}**). Dropping each non-overlapping feature group increases OOF RMSE and MAPE by (LOFO):
+        Brand alone achieves **{{abl_brand_mape}}** MAPE; series+model achieves **{{abl_sm_mape}}**, and adding brand on top moves MAE by just **{{brand_diff_tl}}** (**{{abl_bsm_mape}}**).
+
+        {{tbl_brand_ablation}}
+
+        Dropping each non-overlapping feature group increases OOF RMSE and MAPE by (LOFO):
 
         - **Mileage:** +{{lofo_km_rmse}} · +{{lofo_km_mape}} pts
         - **Age:** +{{lofo_age_rmse}} · +{{lofo_age_mape}} pts
@@ -144,20 +184,38 @@ sections:
       heading: "4. Hatalar, Ölçek Aralığı, İsabet Olasılığı ve İleri Test"
       body: |
         ### 4.1 Artık profili ve büyük hatalar
-        Kat dışı tahminlerde log fiyat R² **{{oof_r2_log}}**, kalibrasyon eğimi **{{cal_slope}}** olarak ölçülür; yüzde medyan |artık| **{{abs_median_pct}}** ve ±%10 içindeki ilan oranı **{{within_10_pct}}** düzeyindedir. Çeyreklere inildiğinde en ucuz çeyrekte (`Q1`) yüzde medyan hata **{{q1_med_pct}}**, en pahalı çeyrekte (`Q4`) ise ₺ hatasının payı **{{q4_tl_share}}** (`{{q4_mae_k}}` MAE) olur. En büyük 100 lira hatasında **{{top100_under}}** eksik tahmin görünmesi yönlü yanlılıktan değil log-lira ölçeğinin simetrisinden gelir (simetrik yazı-tura beklentisi **{{top100_sym}}**).
+        Kat dışı tahminlerde log fiyat R² **{{oof_r2_log}}**, kalibrasyon eğimi **{{cal_slope}}** olarak ölçülür; yüzde medyan |artık| **{{abs_median_pct}}** ve ±%10 içindeki ilan oranı **{{within_10_pct}}** düzeyindedir (ilanların **{{band_le5_pct}}** kesimi `≤%5` bandında, **{{band_gt20_pct}}** kesimi `>%20` bandında). Çeyreklere inildiğinde en ucuz çeyrekte (`Q1`) yüzde medyan hata **{{q1_med_pct}}**, en pahalı çeyrekte (`Q4`) ise ₺ hatasının payı **{{q4_tl_share}}** (`{{q4_mae_k}}` MAE) olur. En büyük 100 lira hatasında **{{top100_under}}** eksik tahmin görünmesi yönlü yanlılıktan değil log-lira ölçeğinin simetrisinden gelir (simetrik yazı-tura beklentisi **{{top100_sym}}**).
+
+        ![Tahmin vs Gerçek — OOF kalibrasyon diyagonali](figures/{{lang}}-16-pred-vs-true.png)
+
+        {{tbl_error_bands}}
+
+        ![OOF artık dağılımı ve ±%10 bandı](figures/{{lang}}-15-error-hist.png)
 
         Büyük hata (`|artık| > %20`, **{{large_pct}}** · `{{large_n}}` ilan) emsalsiz hücrelerde **{{large_comp1_pct}}**, {{old_age}}+ yaşta **{{large_age18_pct}}** ve F/S sınıfta **{{large_fs_pct}}** iken 100+ emsalli hücrelerde **{{large_comp100_pct}}** seviyesine düşer.
 
+        ![Emsali az olan modelde hata büyük — model başına medyan hata](figures/{{lang}}-17-n-vs-error.png)
+
+        {{tbl_comp_buckets}}
+
         ![Çeyreklere göre yüzde hata ve ₺ hata profilleri](figures/{{lang}}-03-quartile-error.png)
+
+        **En uç sapma örnekleri (veri doğrulaması ve nadir niş sınırları):**
+
+        {{tbl_extreme_errors}}
 
         ### 4.2 Çapraz kalibreli ölçek aralığı ve ±%10 isabet olasılığı
         Eski tek pay (`q = {{single_q}}`) genelde **{{single_cov}}** kapsasa da Q1'de **{{single_q1_cov}}**, emsalsizde **{{single_no_comp_cov}}** kapsamaya düşüyor ve girdi eksenlerinde **{{single_off_5}}** grupta hedeften ≥5 puan sapıyordu. Araç özelliklerine duyarlı **ölçek modeli** (`k = {{scale_k}}`) aynı çapraz kalibrasyonda **{{scale_cov}}** genel kapsama, **{{scale_q1_cov}}** Q1 kapsaması, **{{scale_no_comp_cov}}** emsalsiz kapsama ve **{{scale_off_5}}** sapan grupla daha keskin aralık skoru (`{{scale_is}}` vs `{{single_is}}`) verir; ilanların **{{scale_narrower_pct}}** bölümünde tek paydan dardır.
 
         ![90% aralık kapsaması: tek pay vs ölçek modeli](figures/{{lang}}-04-interval-coverage.png)
 
+        {{tbl_cov_quartile}}
+
         Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörülen **{{hit_pred}}** ile gerçekleşen **{{hit_obs}}** üzerinde tam kalibredir (Brier **{{brier}}**, sabit tahmine kıyasla **{{brier_skill}}** iyileşme).
 
         ![İsabet olasılığı güvenilirlik eğrisi: kat dışı vs ileri test](figures/{{lang}}-08-hit-reliability.png)
+
+        {{tbl_hit_shown}}
 
         ### 4.3 Tek ileri test ve veri sınırımız (neden PSI/drift yok?)
         `{{fwd_train_until}}` tarihine kadarki **{{fwd_train_n}}** ilandan eğitilip ilk kez `{{fwd_test_snap}}` taramasında görülen **{{fwd_test_n_fmt}}** yeni ilanda test edildiğinde MAPE **{{fwd_oof_mape}} → {{fwd_mape}}** (`+{{fwd_mape_diff}}` puan, %95 küme bootstrap {{fwd_diff_ci}}), ölçek kapsaması **{{fwd_scale_cov}}** (emsalsizde **{{fwd_scale_nocomp_cov}}**) ve isabet olasılığı öngörü **{{fwd_hit_pred}}** / gerçekleşen **{{fwd_hit_obs}}** ölçülür. Taramalar düzensiz aralıklarla alınan stok dökümleri olduğu ve ilanların büyük bölümünü paylaştığı için taramalar arası ham dağılım testleri (PSI/KS/EMD) piyasa kaymasını hayatta kalma ve bileşim etkisinden ayıramaz; bu nedenle zaman sınırı yalnızca bu tek ileri test ile dürüstçe raporlanır.
@@ -165,20 +223,38 @@ sections:
       heading: "4. Errors, Scale Interval, Hit Probability, and Forward Test"
       body: |
         ### 4.1 Residual profile and large errors
-        Out-of-fold log-price R² is **{{oof_r2_log}}** with calibration slope **{{cal_slope}}**; median absolute error is **{{abs_median_pct}}** and **{{within_10_pct}}** of predictions fall within ±10%. Across quartiles, `Q1` holds the highest percentage error (**{{q1_med_pct}}**) whereas `Q4` carries **{{q4_tl_share}}** of total currency error (**{{q4_mae_k}}** MAE). Having **{{top100_under}}** under-predictions in the top-100 ₺ errors stems from log-to-currency asymmetry rather than bias (symmetric coin-flip expectation **{{top100_sym}}**).
+        Out-of-fold log-price R² is **{{oof_r2_log}}** with calibration slope **{{cal_slope}}**; median absolute error is **{{abs_median_pct}}** and **{{within_10_pct}}** of predictions fall within ±10% (**{{band_le5_pct}}** sit inside `≤5%` vs **{{band_gt20_pct}}** beyond `20%`). Across quartiles, `Q1` holds the highest percentage error (**{{q1_med_pct}}**) whereas `Q4` carries **{{q4_tl_share}}** of total currency error (**{{q4_mae_k}}** MAE). Having **{{top100_under}}** under-predictions in the top-100 ₺ errors stems from log-to-currency asymmetry rather than bias (symmetric coin-flip expectation **{{top100_sym}}**).
+
+        ![Predicted vs Actual asking prices — OOF calibration diagonal](figures/{{lang}}-16-pred-vs-true.png)
+
+        {{tbl_error_bands}}
+
+        ![OOF residual distribution with ±10% band](figures/{{lang}}-15-error-hist.png)
 
         Large errors (`|residual| > 20%`, **{{large_pct}}** · `{{large_n}}` listings) drop from **{{large_comp1_pct}}** in single-listing cells ({{large_age18_pct}} at {{old_age}}+ yrs, {{large_fs_pct}} in F/S segments) to **{{large_comp100_pct}}** at 100+ comparables.
 
+        ![Fewer comparables, larger error — median error per car model](figures/{{lang}}-17-n-vs-error.png)
+
+        {{tbl_comp_buckets}}
+
         ![Percentage and lira error by predicted price quartile](figures/{{lang}}-03-quartile-error.png)
+
+        **Most extreme OOF misses (sparse niches & listing-level anomalies):**
+
+        {{tbl_extreme_errors}}
 
         ### 4.2 Cross-calibrated scale interval and ±10% hit probability
         A fixed conformal margin (`q = {{single_q}}`) reaches **{{single_cov}}** overall only by under-covering Q1 (**{{single_q1_cov}}**) and comparable-less listings (**{{single_no_comp_cov}}**), missing the 90% target by ≥5 pts in **{{single_off_5}}** input groups. The **scale model** (`k = {{scale_k}}`) holds **{{scale_cov}}** overall, **{{scale_q1_cov}}** in Q1, **{{scale_no_comp_cov}}** with no comparables, and **{{scale_off_5}}** groups off target, improving interval score (`{{scale_is}}` vs `{{single_is}}`) while narrowing **{{scale_narrower_pct}}** of intervals.
 
         ![90% interval coverage: single margin vs scale model](figures/{{lang}}-04-interval-coverage.png)
 
+        {{tbl_cov_quartile}}
+
         Derived from the same nested scores, ±10% hit probability is calibrated out-of-fold (mean predicted **{{hit_pred}}** vs observed **{{hit_obs}}**, Brier **{{brier}}**, **{{brier_skill}}** skill over constant baseline).
 
         ![Hit probability reliability curve: OOF vs forward test](figures/{{lang}}-08-hit-reliability.png)
+
+        {{tbl_hit_shown}}
 
         ### 4.3 Single forward test and time boundary (why PSI/drift is excluded)
         Trained on **{{fwd_train_n}}** listings seen up to `{{fwd_train_until}}` and tested on **{{fwd_test_n_fmt}}** new listings first appearing in `{{fwd_test_snap}}`, MAPE edges from **{{fwd_oof_mape}}** to **{{fwd_mape}}** (`+{{fwd_mape_diff}}` pts, 95% cluster CI {{fwd_diff_ci}}), scale coverage reaches **{{fwd_scale_cov}}** (**{{fwd_scale_nocomp_cov}}** with zero comparables), and observed ±10% hits read **{{fwd_hit_obs}}** vs **{{fwd_hit_pred}}** predicted. Because snapshots are irregular stock dumps sharing overlapping ads, cross-snapshot PSI/KS/EMD mixes market movement with listing survival and composition shift and is therefore excluded in favor of this single clean forward test.
@@ -199,14 +275,22 @@ sections:
 
         ![OOF SHAP grup payları](figures/{{lang}}-09-shap-groups.png)
 
+        {{tbl_shap_groups}}
+
         ### 5.2 Yön kontrolü, etkileşim ve iki modelin karşılaştırması
         Spearman yön korelasyonları beklenen işarettedir: yaş **{{sp_age}}**, kilometre **{{sp_km}}**, güç **{{sp_hp}}**. 0–2 yaş ile 18+ yaş arasında modelin yalnızca yaşa yazdığı fark **{{age_ratio}}×** iken aynı grupların medyan tahmin oranı **{{pred_ratio}}×**'dir; `150–250 bin km` bandında LightGBM 10 yaş altında km'ye daha belirgin ceza keser (`{{km_young_med}}` vs `{{km_old_med}}`).
 
         ![{{shap_n}} ilanın tamamında OOF SHAP arı kovanı](figures/{{lang}}-10-shap-beeswarm.png)
 
+        ![Yaş, kilometre ve güç için OOF SHAP bağımlılık eğrileri](figures/{{lang}}-18-shap-dependence.png)
+
+        ![Aynı kilometrede farklı yaş: km'nin SHAP katkısı](figures/{{lang}}-19-shap-km-age.png)
+
         Aynı doğrulukta çalışan LightGBM ve CatBoost (`SVD`) pay dağılımında ayrışır: LightGBM yaşa **{{lgb_sh_age}}**, km'ye **{{lgb_sh_km}}** verirken CatBoost yaşa **{{cb_sh_age}}**, km'ye **{{cb_sh_km}}** yazar. Buna karşın **yaş + km toplam katkısının** iki model arasındaki ilan bazlı korelasyonu **{{corr_age_km}}** ile ayrı korelasyonların üstündedir (**{{sh_age_km_pct}}** birleşik pay): korelasyonlu iki özellikten payın hangisine yazılacağı modele özgüdür, birleşik etki ise kararlıdır.
 
         ![LightGBM ve CatBoost SHAP grup payları karşılaştırması](figures/{{lang}}-11-shap-models.png)
+
+        {{tbl_shap_models}}
 
         ### 5.3 Medyan hata örneği şelalesi
         Otomatik seçilen medyan-artık örneği **{{ex_model}} ({{ex_year}}, {{ex_km}})** gerçek fiyatı **{{ex_actual}}**, kat dışı tahmini **{{ex_pred}}** (`|artık| {{ex_resid_pct}}`; taban `{{ex_base_log}}`, katkı toplamı `{{ex_sum_log}}`) olarak hesaplanır.
@@ -227,14 +311,22 @@ sections:
 
         ![Out-of-fold SHAP feature group shares](figures/{{lang}}-09-shap-groups.png)
 
+        {{tbl_shap_groups}}
+
         ### 5.2 Direction checks, interaction, and model comparison
         Spearman monotonicity checks confirm direction: age **{{sp_age}}**, mileage **{{sp_km}}**, power **{{sp_hp}}**. Between ages 0–2 and 18+, the age component shifts predictions by **{{age_ratio}}×** against a **{{pred_ratio}}×** median prediction ratio; in the `150–250k km` band LightGBM penalizes mileage more steeply under age 10 (`{{km_young_med}}` vs `{{km_old_med}}`).
 
         ![Out-of-fold SHAP beeswarm across all {{shap_n}} listings](figures/{{lang}}-10-shap-beeswarm.png)
 
+        ![Out-of-fold SHAP dependence curves for age, mileage, and power](figures/{{lang}}-18-shap-dependence.png)
+
+        ![Mileage SHAP contribution split by vehicle age](figures/{{lang}}-19-shap-km-age.png)
+
         Equally accurate LightGBM and CatBoost (`SVD`) split correlated features differently: LightGBM allocates **{{lgb_sh_age}}** to age and **{{lgb_sh_km}}** to mileage vs CatBoost's **{{cb_sh_age}}** and **{{cb_sh_km}}**. Yet listing-level correlation of their **combined age + mileage contribution** reaches **{{corr_age_km}}** (**{{sh_age_km_pct}}** joint share): individual shares depend on the learner, while their joint contribution stays invariant.
 
         ![LightGBM vs CatBoost SHAP group share comparison](figures/{{lang}}-11-shap-models.png)
+
+        {{tbl_shap_models}}
 
         ### 5.3 Median-error listing waterfall
         For the automatically chosen median-residual listing **{{ex_model}} ({{ex_year}}, {{ex_km}})**, asking price is **{{ex_actual}}** and OOF prediction is **{{ex_pred}}** (`|residual| {{ex_resid_pct}}`; base `{{ex_base_log}}`, sum of contributions `{{ex_sum_log}}`).

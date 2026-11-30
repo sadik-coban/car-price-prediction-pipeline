@@ -42,15 +42,27 @@ BUSINESS_SLUGS = [
     "01-base-vs-model",
     "02-hedonic-effects",
     "03-quartile-error",
+    "17-n-vs-error",
     "04-interval-coverage",
 ]
-TECHNICAL_SLUGS = BUSINESS_SLUGS + [
+TECHNICAL_SLUGS = [
     "05-engine-rule",
+    "13-spearman",
+    "14-series-segment",
     "06-hedonic-ladder",
+    "02-hedonic-effects",
+    "01-base-vs-model",
     "07-lofo",
+    "16-pred-vs-true",
+    "15-error-hist",
+    "17-n-vs-error",
+    "03-quartile-error",
+    "04-interval-coverage",
     "08-hit-reliability",
     "09-shap-groups",
     "10-shap-beeswarm",
+    "18-shap-dependence",
+    "19-shap-km-age",
     "11-shap-models",
     "12-shap-waterfall",
 ]
@@ -201,6 +213,13 @@ def compute_overview_and_cleaning(all_rows, raw_listings, listings):
     split_counts = bounds.groupby("measure")["is_range"].sum()
     gaps = ranged.groupby("measure")[["lower", "mid", "upper"]].median().round(1)
     inside_pct = (100 * ranged.groupby("measure")["inside"].mean()).round(1)
+    engine_percentiles = {
+        m: {
+            cand: [round(float(v), 1) for v in np.percentile(ranged.loc[ranged["measure"] == m, cand], [5, 25, 50, 75, 95])]
+            for cand in ("lower", "mid", "upper")
+        }
+        for m in measures
+    }
 
     # Unspecified panels
     damage_maps = json.loads(data.DAMAGE_MAPPINGS.read_text(encoding="utf-8"))
@@ -268,6 +287,35 @@ def compute_overview_and_cleaning(all_rows, raw_listings, listings):
     n_dropped = len(raw_cols) - n_in_model - int((props["cls"] == "target").sum())
     n_not_added = int((props["cls"] == "not_added").sum())
 
+    # Privacy guard: never leak literal ad_id / description_text tokens into site_data.json or reports/*.md.
+    privacy_blocked = {"ad_id", "description_text"}
+    group_defs = [
+        ("A", "quasi_constant"),
+        ("B", "twin"),
+        ("C", "identity"),
+        ("D", "mostly_missing"),
+        ("E", "block"),
+        ("F", "derived"),
+        ("G", "not_added"),
+    ]
+    dropped_groups = []
+    for code, cls_key in group_defs:
+        cols_cls = [str(c) for c in props.index[props["cls"] == cls_key]]
+        safe_examples = [c for c in cols_cls if c not in privacy_blocked][:6]
+        dropped_groups.append({
+            "code": code,
+            "key": cls_key,
+            "count": len(cols_cls),
+            "examples": safe_examples,
+        })
+
+    twin_highlight = {
+        "gb_col": "gb_drivetrain",
+        "gb_missing_pct": round(float(100 * raw_listings["gb_drivetrain"].isna().mean()), 1),
+        "kb_col": "kb_drivetrain",
+        "kb_missing_pct": round(float(100 * raw_listings["kb_drivetrain"].isna().mean()), 1),
+    }
+
     overview = {
         "n_raw": int(len(all_rows)),
         "n_listings": int(len(listings)),
@@ -319,6 +367,7 @@ def compute_overview_and_cleaning(all_rows, raw_listings, listings):
             "hp_gap_upper": float(gaps.loc["power_hp", "upper"]),
             "cc_inside_pct": float(inside_pct.loc["engine_cc"]),
             "hp_inside_pct": float(inside_pct.loc["power_hp"]),
+            "percentiles": engine_percentiles,
         },
         "damage_unspecified": {
             "panel_pct": round(100 * n_unspecified / n_panel_answers, 1),
@@ -326,6 +375,16 @@ def compute_overview_and_cleaning(all_rows, raw_listings, listings):
             "all_unspecified_n": int((unspec_per_listing == len(panel_map)).sum()),
             "heavy_damage_pct": heavy_unspec_pct,
         },
+        "columns_kept": {
+            "numeric": len(data.NUM),
+            "categorical": len(data.CAT),
+            "text": len(data.TEXT),
+            "numeric_cols": list(data.NUM),
+            "categorical_cols": list(data.CAT),
+            "text_cols": list(data.TEXT),
+        },
+        "dropped_groups": dropped_groups,
+        "twin_highlight": twin_highlight,
     }
     return overview, cleaning_sec, {"ranged": ranged}
 
@@ -345,6 +404,9 @@ def compute_drivers(listings):
     cliffs = round(float(market.cliffs_delta(listings.loc[listings["brand"] == "bmw", "price"], listings.loc[listings["brand"] == "audi", "price"])), 3)
 
     spearman = listings[data.NUM].corr(method="spearman")
+    core_cols = ["price", "vehicle_age", "gb_mileage", "power_hp_val", "engine_cc_val", "count_painted", "count_changed", "is_heavy_damaged"]
+    sp_core = listings[core_cols].corr(method="spearman")
+    ss_df = listings.groupby(["series", "segment"])["price"].agg(median="median", n="size").reset_index().sort_values(["series", "segment"])
     high_pairs = [
         {"a": a, "b": b, "rho": round(float(spearman.loc[a, b]), 3)}
         for a, b in itertools.combinations(data.NUM, 2)
@@ -486,6 +548,14 @@ def compute_drivers(listings):
             "raw_g_segment_listings": int((raw_seg == "G").sum()),
             "raw_segment_differs": int((known_seg & (raw_seg != listings["segment"])).sum()),
         },
+        "spearman_core": {
+            "keys": core_cols,
+            "matrix": [[round(float(sp_core.loc[r, c]), 2) for c in core_cols] for r in core_cols],
+        },
+        "series_segment": [
+            {"series": str(r["series"]), "segment": str(r["segment"]), "median": int(round(r["median"])), "n": int(r["n"])}
+            for _, r in ss_df.iterrows()
+        ],
         "hedonic": {
             "n": int(len(reg)),
             "clusters": int(reg["model"].nunique()),
@@ -645,8 +715,84 @@ def compute_errors_section(listings, model_table, oof):
     cell_labels = ["1", "2–4", "5–19", "20–99", "100+"]
     cell_bin = pd.cut(cell_size, comp_edges, labels=cell_labels).astype(str)
     comp_buckets = [
-        {"bucket": lbl, "n": int((cell_bin == lbl).sum()), "large_pct": round(100 * float(large[cell_bin == lbl].mean()), 2)}
+        {
+            "bucket": lbl,
+            "n": int((cell_bin == lbl).sum()),
+            "large_pct": round(100 * float(large[cell_bin == lbl].mean()), 2),
+            "over_pct": round(100 * float(over[cell_bin == lbl].mean()), 2),
+            "under_pct": round(100 * float(under[cell_bin == lbl].mean()), 2),
+        }
         for lbl in cell_labels
+    ]
+
+    error_bands = {
+        "le_5": {"n": int((abs_resid <= 5).sum()), "pct": round(float(100 * (abs_resid <= 5).mean()), 1)},
+        "5_10": {"n": int(((abs_resid > 5) & (abs_resid <= 10)).sum()), "pct": round(float(100 * ((abs_resid > 5) & (abs_resid <= 10)).mean()), 1)},
+        "10_20": {"n": int(((abs_resid > 10) & (abs_resid <= 20)).sum()), "pct": round(float(100 * ((abs_resid > 10) & (abs_resid <= 20)).mean()), 1)},
+        "gt_20": {"n": int((abs_resid > 20).sum()), "pct": round(float(100 * (abs_resid > 20).mean()), 1)},
+    }
+    h_lo, h_hi, h_step = -35.0, 35.0, 2.5
+    h_edges = np.arange(h_lo, h_hi + h_step * 0.5, h_step)
+    h_counts, _ = np.histogram(resid, bins=h_edges)
+    residual_hist = {
+        "lo": h_lo,
+        "hi": h_hi,
+        "step": h_step,
+        "counts": [int(c) for c in h_counts],
+        "below": int((resid < h_lo).sum()),
+        "above": int((resid > h_hi).sum()),
+    }
+
+    cap_m, nbins = 6.5, 28
+    g_edges = np.linspace(0.0, cap_m, nbins + 1)
+    h2, _, _ = np.histogram2d(price / 1e6, pred / 1e6, bins=[g_edges, g_edges])
+    g_centers = (g_edges[:-1] + g_edges[1:]) / 2
+    grid_cells = [
+        [round(float(g_centers[i]), 3), round(float(g_centers[j]), 3), int(h2[i, j])]
+        for i in range(nbins)
+        for j in range(nbins)
+        if h2[i, j] > 0
+    ]
+    out_idx = np.argsort(-np.abs(gap), kind="stable")[:40]
+    grid_outliers = [[round(float(price[k] / 1e6), 3), round(float(pred[k] / 1e6), 3)] for k in out_idx]
+    pred_vs_true_grid = {"cap_m": cap_m, "nbins": nbins, "cells": grid_cells, "outliers": grid_outliers}
+
+    pm = pd.DataFrame({"model": listings["model"].astype(str), "abs_err": abs_resid}).groupby("model")["abs_err"].agg(n="size", med="median")
+    pm["bin"] = pd.cut(pm["n"], comp_edges, labels=cell_labels).astype(str)
+    pm_sorted = pm.sort_values(["n", "med"], kind="stable")
+    n_vs_err_buckets = [
+        {
+            "bucket": lbl,
+            "x": round(float(pm.loc[pm["bin"] == lbl, "n"].median()), 1),
+            "y": round(float(pm.loc[pm["bin"] == lbl, "med"].median()), 2),
+            "models": int((pm["bin"] == lbl).sum()),
+        }
+        for lbl in cell_labels
+    ]
+    n_vs_error = {
+        "cap": 40,
+        "points": [[int(r["n"]), round(float(r["med"]), 2)] for _, r in pm_sorted.iterrows()],
+        "buckets": n_vs_err_buckets,
+    }
+
+    pick = [int(k) for k in np.argsort(-np.abs(gap), kind="stable")[:3]]
+    for k in np.argsort(-abs_resid, kind="stable"):
+        if int(k) not in pick:
+            pick.append(int(k))
+        if len(pick) == 5:
+            break
+    extreme_examples = [
+        {
+            "brand": str(listings["brand"].iloc[k]).upper(),
+            "model": str(listings["model"].iloc[k]),
+            "year": int(listings["gb_year"].iloc[k]),
+            "km": int(round(listings["gb_mileage"].iloc[k])),
+            "actual": int(round(price[k])),
+            "pred": int(round(pred[k])),
+            "resid_pct": round(float(resid[k]), 1),
+            "comparables": int(comparables[k]),
+        }
+        for k in pick
     ]
 
     # Axis deviation summary (same logic as NB4 §3.4)
@@ -741,6 +887,11 @@ def compute_errors_section(listings, model_table, oof):
             "top100_sym_under_mean": round(float(sym.mean()), 1),
         },
         "comparable_buckets": comp_buckets,
+        "bands": error_bands,
+        "residual_hist": residual_hist,
+        "pred_vs_true_grid": pred_vs_true_grid,
+        "n_vs_error": n_vs_error,
+        "extreme_examples": extreme_examples,
         "interval": {
             "single": {
                 "q_all": round(q_all, 4),
@@ -795,7 +946,13 @@ def compute_errors_section(listings, model_table, oof):
             "deciles": [{"predicted": round(float(r["predicted"]), 2), "observed": round(float(r["observed"]), 2)} for _, r in fwd_rel["deciles"].iterrows()],
         },
     }
-    return errors_sec
+    err_ctx = {
+        "resid": resid,
+        "price": price,
+        "pred": pred,
+        "pm": pm,
+    }
+    return errors_sec, err_ctx
 
 
 def compute_shap_section(listings, model_table, cv_folds, oof, final_trees):
@@ -925,6 +1082,7 @@ def compute_shap_section(listings, model_table, cv_folds, oof, final_trees):
     plot_ctx = {
         "fine": fine,
         "fine_values": fine_values,
+        "values": values,
         "chosen": chosen,
         "row_base": row_base,
         "row_values": row_values,
@@ -963,8 +1121,8 @@ def _save_fig(fig, path):
     plt.close(fig)
 
 
-def generate_figures(fig_dir, site_data, listings, raw_ctx, shap_ctx):
-    """Generates 12 TR and 12 EN figures deterministically in fig_dir."""
+def generate_figures(fig_dir, site_data, listings, raw_ctx, err_ctx, shap_ctx):
+    """Generates TR and EN figures deterministically in fig_dir."""
     fig_dir.mkdir(parents=True, exist_ok=True)
     for lang in ("tr", "en"):
         tr = lang == "tr"
@@ -1177,9 +1335,149 @@ def generate_figures(fig_dir, site_data, listings, raw_ctx, shap_ctx):
         ax.set_title(f"{ex['model']} · {int(ex['gb_year'])} ({'medyan hata örneği' if tr else 'median-error example'})", fontsize=10)
         _save_fig(fig, fig_dir / f"{lang}-12-shap-waterfall.png")
 
+        # 13-spearman (compact 8x8 useful numeric correlation matrix)
+        sp_core = site_data["drivers"]["spearman_core"]
+        sp_keys = sp_core["keys"]
+        sp_mat = np.asarray(sp_core["matrix"], dtype=float)
+        sp_names = {
+            "price": ("Fiyat", "Price"),
+            "vehicle_age": ("Yaş", "Age"),
+            "gb_mileage": ("Kilometre", "Mileage"),
+            "power_hp_val": ("Güç (hp)", "Power (hp)"),
+            "engine_cc_val": ("Hacim (cc)", "Engine (cc)"),
+            "count_painted": ("Boyalı parça", "Painted panels"),
+            "count_changed": ("Değişen parça", "Changed panels"),
+            "is_heavy_damaged": ("Ağır hasar", "Heavy damage"),
+        }
+        sp_lbls = [sp_names[k][0 if tr else 1] for k in sp_keys]
+        fig, ax = plt.subplots(figsize=(6.4, 5.4))
+        im = ax.imshow(sp_mat, cmap="RdYlGn", vmin=-1, vmax=1)
+        ax.set_xticks(np.arange(len(sp_lbls)), sp_lbls, rotation=32, ha="right", fontsize=8.5)
+        ax.set_yticks(np.arange(len(sp_lbls)), sp_lbls, fontsize=8.5)
+        for i in range(len(sp_keys)):
+            for j in range(len(sp_keys)):
+                val = sp_mat[i, j]
+                txt_col = "white" if abs(val) > 0.6 else "#1a1a1a"
+                val_str = f"{val:.2f}".replace(".", ",") if tr else f"{val:.2f}"
+                ax.text(j, i, val_str, ha="center", va="center", fontsize=7.5, color=txt_col)
+        fig.colorbar(im, ax=ax, shrink=0.82, label="Spearman ρ")
+        ax.set_title("Temel sayısal özniteliklerde Spearman korelasyonu" if tr else "Spearman correlation across key numeric features", fontsize=10)
+        _save_fig(fig, fig_dir / f"{lang}-13-spearman.png")
+
+        # 14-series-segment
+        ss_rows = site_data["drivers"]["series_segment"]
+        sers = sorted({r["series"] for r in ss_rows})
+        segs = [s for s in ["B", "C", "D", "E", "F", "S"] if any(r["segment"] == s for r in ss_rows)]
+        ss_map = {(r["series"], r["segment"]): r for r in ss_rows}
+        mat_ss = np.full((len(sers), len(segs)), np.nan)
+        for i, sr in enumerate(sers):
+            for j, sg in enumerate(segs):
+                if (sr, sg) in ss_map:
+                    mat_ss[i, j] = ss_map[(sr, sg)]["median"] / 1e6
+        fig, ax = plt.subplots(figsize=(5.6, 6.8))
+        cmap_ss = plt.cm.YlGn.copy()
+        cmap_ss.set_bad("#f3f1ec")
+        im = ax.imshow(mat_ss, cmap=cmap_ss, aspect="auto")
+        ax.set_xticks(np.arange(len(segs)), segs, fontsize=9)
+        ax.set_yticks(np.arange(len(sers)), sers, fontsize=8)
+        for i, sr in enumerate(sers):
+            for j, sg in enumerate(segs):
+                cell = ss_map.get((sr, sg))
+                if cell:
+                    v_m = cell["median"] / 1e6
+                    dot = " •" if cell["n"] == 1 else ""
+                    v_txt = (f"{v_m:.2f}".replace(".", ",") if tr else f"{v_m:.2f}") + dot
+                    ax.text(j, i, v_txt, ha="center", va="center", fontsize=7.5, color="#1a1a1a")
+        fig.colorbar(im, ax=ax, shrink=0.72, label="Medyan fiyat (₺M)" if tr else "Median price (₺M)")
+        ax.set_title("Seri × segment medyan fiyat (• = tek ilan)" if tr else "Series × segment median price (• = single listing)", fontsize=10)
+        _save_fig(fig, fig_dir / f"{lang}-14-series-segment.png")
+
+        # 15-error-hist
+        rh = site_data["errors"]["residual_hist"]
+        xs_rh = np.array([rh["lo"] + (i + 0.5) * rh["step"] for i in range(len(rh["counts"]))])
+        fig, ax = plt.subplots(figsize=(6.6, 3.3))
+        ax.axvspan(-10, 10, color="#86857e", alpha=0.14, label="±%10 bandı" if tr else "±10% band")
+        ax.axvline(0, color="#b91c1c", ls="--", lw=1.2)
+        ax.bar(xs_rh, rh["counts"], width=rh["step"] * 0.88, color=ACCENT)
+        ax.set_xlabel("Artık % = (gerçek − tahmin) / gerçek" if tr else "Residual % = (actual − pred) / actual")
+        ax.set_ylabel("İlan sayısı" if tr else "Listings")
+        ax.set_title(
+            f"OOF artık dağılımı (dışarıda: {rh['below']} < -%35 · {rh['above']} > +%35)"
+            if tr else f"OOF residual distribution (outside: {rh['below']} < -35% · {rh['above']} > +35%)",
+            fontsize=10,
+        )
+        ax.legend(frameon=False, fontsize=8.5, loc="upper right")
+        _save_fig(fig, fig_dir / f"{lang}-15-error-hist.png")
+
+        # 16-pred-vs-true
+        fig, ax = plt.subplots(figsize=(5.4, 4.6))
+        hb = ax.hexbin(err_ctx["price"] / 1e6, err_ctx["pred"] / 1e6, gridsize=42, mincnt=1, bins="log", cmap="YlGn", extent=(0, 6.5, 0, 6.5))
+        ax.plot([0, 6.5], [0, 6.5], "k--", lw=1.0)
+        fig.colorbar(hb, ax=ax, label="log10(ilan)" if tr else "log10(listings)")
+        ax.set(xlim=(0, 6.5), ylim=(0, 6.5), xlabel="Gerçek fiyat (₺M)" if tr else "Actual price (₺M)", ylabel="Kat dışı tahmin (₺M)" if tr else "OOF prediction (₺M)")
+        r2_s = f"{site_data['errors']['summary']['r2_price']:.4f}".replace(".", ",") if tr else f"{site_data['errors']['summary']['r2_price']:.4f}"
+        ax.set_title(f"Tahmin vs Gerçek (R² = {r2_s})" if tr else f"Predicted vs Actual (R² = {r2_s})", fontsize=10)
+        _save_fig(fig, fig_dir / f"{lang}-16-pred-vs-true.png")
+
+        # 17-n-vs-error
+        nve = site_data["errors"]["n_vs_error"]
+        pts_nv = np.asarray(nve["points"], dtype=float)
+        cap_nv = float(nve["cap"])
+        many_m = (pts_nv[:, 0] >= 5) & (pts_nv[:, 1] <= cap_nv)
+        few_m = (pts_nv[:, 0] < 5) & (pts_nv[:, 1] <= cap_nv)
+        over_m = pts_nv[:, 1] > cap_nv
+        fig, ax = plt.subplots(figsize=(7.2, 3.7))
+        ax.scatter(pts_nv[many_m, 0], pts_nv[many_m, 1], s=14, alpha=0.45, color=ACCENT, linewidths=0, label="model (5+ ilan)" if tr else "model (5+ listings)")
+        ax.scatter(pts_nv[few_m, 0], pts_nv[few_m, 1], s=18, facecolors="none", edgecolors=ACCENT, linewidths=0.9, label="model (1–4 ilan: gürültülü)" if tr else "model (1–4 listings: noisy)")
+        if over_m.any():
+            ax.scatter(pts_nv[over_m, 0], np.full(over_m.sum(), cap_nv + 1.5), s=22, marker="^", color="#86857e", label=f"%{cap_nv:.0f} üstü: {int(over_m.sum())} model" if tr else f"above {cap_nv:.0f}%: {int(over_m.sum())} models")
+        bx = [b["x"] for b in nve["buckets"]]
+        by = [b["y"] for b in nve["buckets"]]
+        ax.plot(bx, by, "o-", color="#b91c1c", lw=2.0, ms=5.5, label="kova medyanı" if tr else "bucket median")
+        for x_b, y_b in zip(bx, by):
+            lbl_b = f"%{y_b:.1f}".replace(".", ",") if tr else f"{y_b:.1f}%"
+            ax.text(x_b, y_b + 1.3, lbl_b, ha="center", va="bottom", fontsize=8, color="#b91c1c", fontweight="bold")
+        ax.set_xscale("log")
+        ax.set_xticks([1, 2, 5, 10, 20, 50, 100, 200, 500, 1000], ["1", "2", "5", "10", "20", "50", "100", "200", "500", "1.000" if tr else "1,000"])
+        ax.set_ylim(0, cap_nv + 4)
+        ax.set(xlabel="Modeldeki ilan sayısı (log)" if tr else "Listings per model (log)", ylabel="Model başına medyan hata (%)" if tr else "Median error per model (%)")
+        ax.set_title("Emsali az olan modelde hata büyük" if tr else "Fewer comparables, larger error", fontsize=10)
+        ax.legend(frameon=False, fontsize=7.5, loc="upper right")
+        _save_fig(fig, fig_dir / f"{lang}-17-n-vs-error.png")
+
+        # 18-shap-dependence (age, mileage, power dependence curves with 20-quantile red median)
+        sh_vals = shap_ctx["values"]
+        fig, axes = plt.subplots(1, 3, figsize=(9.6, 3.2), sharey=True)
+        dep_items = [
+            ("vehicle_age", "Yaş (yıl)" if tr else "Age (years)"),
+            ("gb_mileage", "Kilometre (bin)" if tr else "Mileage (k km)"),
+            ("power_hp_val", "Güç (hp)" if tr else "Power (hp)"),
+        ]
+        for ax, (col, xlab) in zip(axes, dep_items):
+            xv = listings[col].to_numpy(dtype=float)
+            shown_x = xv / 1e3 if col == "gb_mileage" else xv
+            eff = 100 * np.expm1(sh_vals[col].to_numpy())
+            ax.scatter(shown_x, eff, s=3, alpha=0.07, color=ACCENT, linewidths=0, rasterized=True)
+            ax.axhline(0, color="#666", lw=0.8)
+            qbin = pd.qcut(pd.Series(shown_x), 20, duplicates="drop")
+            ax.plot(pd.Series(shown_x).groupby(qbin, observed=True).median(), pd.Series(eff).groupby(qbin, observed=True).median(), color="#b91c1c", lw=1.6)
+            ax.set_xlabel(xlab)
+        axes[0].set_ylabel("Fiyattaki karşılığı (%)" if tr else "Price effect (%)")
+        fig.suptitle("Öznitelik değeri ve SHAP etkisi (kat dışı)" if tr else "Feature value vs SHAP price effect (OOF)", fontsize=10)
+        _save_fig(fig, fig_dir / f"{lang}-18-shap-dependence.png")
+
+        # 19-shap-km-age
+        fig, ax = plt.subplots(figsize=(6.8, 3.8))
+        img_ka = ax.scatter(listings["gb_mileage"].to_numpy(dtype=float) / 1e3, sh_vals["gb_mileage"].to_numpy(), c=listings["vehicle_age"].to_numpy(dtype=float), s=4, cmap="viridis", alpha=0.45, linewidths=0, rasterized=True)
+        fig.colorbar(img_ka, ax=ax, label="Yaş (yıl)" if tr else "Age (years)")
+        ax.axhline(0, color="#666", lw=0.8)
+        ax.set(xlabel="Kilometre (bin)" if tr else "Mileage (k km)", ylabel="Kilometre SHAP katkısı (log)" if tr else "Mileage SHAP contribution (log)")
+        ax.set_title("Aynı kilometrede farklı yaş: km'nin SHAP katkısı" if tr else "Mileage SHAP effect by vehicle age", fontsize=10)
+        _save_fig(fig, fig_dir / f"{lang}-19-shap-km-age.png")
+
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Build clean site_data.json and 24 PNG figures")
+    ap = argparse.ArgumentParser(description="Build clean site_data.json and bilingual PNG figures")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Output directory (default: reports/)")
     ap.add_argument("--skip-figures", action="store_true", help="Skip generating PNG figures")
     args = ap.parse_args(argv)
@@ -1195,7 +1493,7 @@ def main(argv=None):
     overview, cleaning_sec, raw_ctx = compute_overview_and_cleaning(all_rows, raw_listings, listings)
     drivers_sec = compute_drivers(listings)
     model_sec, _final, final_trees = compute_model_section(listings, model_table, cv_folds, oof)
-    errors_sec = compute_errors_section(listings, model_table, oof)
+    errors_sec, err_ctx = compute_errors_section(listings, model_table, oof)
     shap_sec, shap_ctx = compute_shap_section(listings, model_table, cv_folds, oof, final_trees)
 
     site_data = {
@@ -1223,7 +1521,7 @@ def main(argv=None):
     out_json.write_text(json.dumps(site_data, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
 
     if not args.skip_figures:
-        generate_figures(args.out / "figures", site_data, listings, raw_ctx, shap_ctx)
+        generate_figures(args.out / "figures", site_data, listings, raw_ctx, err_ctx, shap_ctx)
 
     print(f"Wrote {out_json} ({out_json.stat().st_size:,} bytes)")
     if not args.skip_figures:

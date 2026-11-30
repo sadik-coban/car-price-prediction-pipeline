@@ -42,6 +42,8 @@ Marka tek başına ek bir fiyat sinyali taşımaz: serisi ve araç modeli adı b
 
 ![Tahmin çeyreklerine göre yüzde ve lira hata profilleri](figures/tr-03-quartile-error.png)
 
+![Emsali az olan modelde hata büyük — model başına medyan hata](figures/tr-17-n-vs-error.png)
+
 ## 5. Tek sayı yerine uyarlanabilir aralık ve güven puanı
 
 Araç değerlemede iki yönlü hata da maliyetlidir: yüksek tahmin fazla ödemeye, düşük tahmin aracın ucuza elden çıkmasına yol açar. Eski **tek pay** yaklaşımı tüm piyasaya sabit bir bant (−%13,2 / +%15,2) veriyordu; bu nedenle genel kapsaması %90 görünse de en ucuz çeyrekte **%81,0**, emsalsiz araçlarda **%70,7** düzeyine düşüyordu.

@@ -2,12 +2,12 @@
 
 ## 1. Veri ve Temizlik Protokolü
 
-> Bu rapor 2026-01-18 – 2026-06-27 arasındaki 4 canlı taramanın tüm sayıları doğrudan analiz çıktısından (`site_data.json`) üretilmiştir. Raporun akışı sadeleştirilmiş beş defterin (`lean-notebooks`) sırasını izler.
+> Bu rapor 2026-01-18 – 2026-06-27 arasındaki 4 canlı taramanın tüm bulgularını tek bir doğrulanmış analiz hattından aktarır.
 
 ### 1.1 Kapsam, tekilleştirme ve sızıntı kontrolü
-Veri seti `cars.duckdb` içindeki **45.159** TR plakalı ham tarama satırından oluşur (plakasız veya mavi plakalı **76** ilan vergi rejimi farkı nedeniyle dışarıdadır). Her ilanın zaman-içi son görüntüsü ilan numarası üzerinden alınarak **29.988** tekil ilana inilir (**17.896** BMW, **12.092** Audi; medyan fiyat **₺1,54M**, ortalama **₺1,87M**).
+Veri seti **45.159** TR plakalı ham tarama satırından oluşur (plakasız veya mavi plakalı **76** ilan vergi rejimi farkı nedeniyle dışarıdadır). Her ilanın zaman-içi son görüntüsü ilan numarası üzerinden alınarak **29.988** tekil ilana inilir (**17.896** BMW, **12.092** Audi; medyan fiyat **₺1,54M**, ortalama **₺1,87M**).
 
-Çapraz doğrulama (`5-fold CV`, tohum `42`) tekilleştirilmiş ilan tablosu üzerinde kurulduğu için birden çok taramada görülen **10.831** ilanın eski ve yeni kopyaları farklı katlara düşüp sızıntı üretemez. Toplama filtreleri üst fiyatı **₺6,5M**'da (`10` ilan tam tavanda) ve yaşı en fazla **21** yılda keser; elektrikli araç ve SUV kategorisi kapsam dışındadır.
+Beş katlı çapraz doğrulama (`5-fold CV`) tekilleştirilmiş ilan tablosu üzerinde kurulduğu için birden çok taramada görülen **10.831** ilanın eski ve yeni kopyaları farklı katlara düşüp sızıntı üretemez. Toplama filtreleri üst fiyatı **₺6,5M**'da (`10` ilan tam tavanda) ve yaşı en fazla **21** yılda keser; elektrikli araç ve SUV kategorisi kapsam dışındadır.
 
 ### 1.2 Motor aralığı kuralı ve belirtilmemiş paneller
 İlanların bir bölümünde motor hacmi (`7.865` ilan) ve gücü (`7.797` ilan) aralık olarak verilir. Kesin değerli aynı araç modelleri referans alındığında, hacimde gerçek değer üst sınıra yakınken (üst sınır medyan sapması **5,0 cc**, orta nokta **95,5 cc**), güçte orta nokta en yakın değeri verir (**7,0 hp** vs üst **14,0 hp**). Bu nedenle hacimde üst sınır, güçte orta nokta kuralı doğrulanmıştır.
@@ -16,10 +16,34 @@ Veri seti `cars.duckdb` içindeki **45.159** TR plakalı ham tarama satırından
 
 Kaporta panel sorularının **%15,3** oranındaki yanıtı ve ağır hasar kaydının **%68,2** oranı satıcılar tarafından *"belirtilmemiş"* bırakılmıştır (`1.235` ilanda 13 panelin tamamı belirtilmemiş). Bilinçli karar gereği bu boşluklar modelde orijinal (`0`) olarak işlenir. Ham **117** kolonun **53** tanesi **25** model özniteliğine (`14` sayısal, `9` kategorik, `2` metin `TF-IDF+SVD`) beslenir; **63** kolon kimlik/tekrar/birlikte-boş bloklar nedeniyle elenir.
 
+**Modele giren 25 öznitelik:**
+
+| tür | adet | kolonlar |
+|---|---:|---|
+| Sayısal | 14 | `vehicle_age`, `gb_mileage`, `power_hp_val`, `engine_cc_val`, `door_changed`, `door_painted`, `door_local`, `fender_changed`, `fender_painted`, `fender_local`, `bumper_changed`, `bumper_painted`, `bumper_local`, `is_heavy_damaged` |
+| Kategorik | 9 | `brand`, `kb_body_type`, `kb_drivetrain`, `segment`, `kb_transmission`, `kb_fuel`, `roof_state`, `hood_state`, `trunk_state` |
+| Metin (TF-IDF+SVD) | 2 | `model`, `series` |
+
+**Atılan 63 kolon grubu (gerekçeleriyle):** aynı bilginin ikiz kaynaklarından boşluk oranı yüksek olanlar atılır (ör. `gb_drivetrain` **%74,0** boşken `kb_drivetrain` **%1,5** boş); katalog bloğu kolonları `%98,8–100` oranında birlikte boş kalır.
+
+| grup | gerekçe | kolon | örnek kolonlar |
+|---|---|---:|---|
+| A | Yarı-sabit (en sık değer ≥ %99) | 4 | `kb_condition`, `gb_usage_type`, `gb_is_first_owner`, `gb_plate_origin` |
+| B | `kb_` / `gb_` çift kaynak ikizi | 11 | `kb_year`, `kb_mileage`, `gb_transmission`, `gb_fuel`, `gb_body_type`, `gb_color` … |
+| C | Kimlik / metin / zaman | 8 | `listing_date`, `ad_title`, `location`, `eids_model`, `url`, `scraped_at` … |
+| D | Eksik > %40 | 5 | `gb_mtv_yearly`, `tramer_fee`, `transmission_brand`, `gb_kasko_avg`, `gb_traffic_insurance_avg` |
+| E | Birlikte eksik katalog bloğu | 22 | `kb_fuel_cons_avg`, `kb_fuel_tank`, `gb_segment`, `torque_nm`, `cylinder_count`, `max_speed_kmh` … |
+| F | Türetilmiş / özet tekrar | 9 | `engine_cc_low`, `engine_cc_val`, `engine_cc_is_range`, `power_hp_val`, `power_hp_is_range`, `count_changed` … |
+| G | Ek sinyalsiz / kapsam dışı | 4 | `kb_color`, `kb_trade_available`, `kb_seller_type`, `gb_warranty_status` |
+
 ## 2. Fiyatı Ne Belirliyor: Piyasa Yapısı ve Hedonik Model
 
 ### 2.1 Hedef dönüşümü ve öznitelik bağlılığı
 Ham fiyat dağılımı belirgin sağa çarpıktır (**1,62**); `log1p(fiyat)` dönüşümü çarpıklığı **0,28** seviyesine indirerek hata ağırlığını görece eşitler. Kategorik özniteliklerde `model → seri` yönlü Theil's U belirsizlik azalması **0,999** iken tersi **0,387**'dir; yani marka ve seri bilgisi model adının içindedir. Sitenin bozuk ham `G` segmenti (`215` MPV ilanı) yerine seri/model adından türetilen temiz segment kullanılır. Sayısal kolonlarda en güçlü Spearman korelasyonu yaş–kilometre arasındadır (**0,736**).
+
+![Temel sayısal özniteliklerde Spearman korelasyon ısı haritası](figures/tr-13-spearman.png)
+
+![Seri × segment medyan fiyat matrisi](figures/tr-14-series-segment.png)
 
 ### 2.2 Yedi basamaklı hedonik R² merdiveni
 Eksiksiz motor bilgisi olan **29.554** ilanda (**735** araç modeli kümesi, araç modeli bazında kümeli standart hatalarla) `log1p(fiyat)` regresyonları kimlik ve durumun ortak yapısını ayrıştırır:
@@ -37,6 +61,19 @@ Tipik araç merkezinde (`11` yaş, `181.000` km) ve **aynı araç modeli içinde
 
 ![Segment kontrolü ve araç modeli kontrolü altında hedonik etkiler](figures/tr-02-hedonic-effects.png)
 
+| terim | segment kontrolü [%95 GA] | araç modeli kontrolü [%95 GA] |
+|---|---:|---:|
+| Yaş (+1 yıl) | −%6,64 [−%6,92, −%6,37] | −%5,80 [−%6,33, −%5,27] |
+| Yaş² | +%0,08 [+%0,04, +%0,13] | +%0,03 [−%0,03, +%0,08] |
+| Kilometre (+100 bin) | −%15,11 [−%15,81, −%14,40] | −%14,83 [−%15,31, −%14,34] |
+| Kilometre² | +%1,56 [+%1,08, +%2,05] | +%1,67 [+%1,34, +%2,01] |
+| Yaş × km | −%0,62 [−%0,89, −%0,35] | −%0,33 [−%0,56, −%0,10] |
+| Ağır hasar kaydı | −%11,60 [−%12,51, −%10,68] | −%12,46 [−%13,25, −%11,67] |
+| Boyalı parça (her biri) | −%1,05 [−%1,17, −%0,92] | −%0,98 [−%1,09, −%0,88] |
+| Değişen parça (her biri) | −%3,06 [−%3,33, −%2,79] | −%3,12 [−%3,35, −%2,88] |
+| +100 hp güç | +%19,86 [+%13,89, +%26,15] | +%19,30 [+%6,90, +%33,12] |
+| +1 litre hacim | +%7,49 [+%0,71, +%14,73] | +%5,97 [−%0,92, +%13,35] |
+
 ## 3. Fiyat Tahmin Modeli ve Öznitelik Katkısı
 
 ### 3.1 Model karşılaştırması ve emsal medyanı tabanı
@@ -52,10 +89,24 @@ Ortak sızıntısız 5-fold kat dışı değerlendirmede LightGBM (`TF-IDF+SVD`)
 
 LightGBM ve SVD'li CatBoost pratikte berabere; CPU'da deterministik eğitim nedeniyle servis modeli olarak tüm veriyle **258** ağaçta (5-fold medyanı) eğitilen LightGBM seçilmiştir. Basamaklı emsal medyanı yalnız model+yıl hücresinde **₺179K** MAE verirken, emsali kalmayan araçlarda all-years (**₺559K**) ve genel medyan (**₺1,10M**) basamaklarına düşer.
 
+| basamak | ilan | pay | MAPE | MAE | R² |
+|---|---:|---:|---:|---:|---:|
+| model + yıl | 29.236 | %97,49 | %10,69 | ₺179K | 0,9450 |
+| model (tüm yıllar) | 596 | %1,99 | %26,70 | ₺559K | 0,6082 |
+| genel medyan | 156 | %0,52 | %47,38 | ₺1.095K | -0,2359 |
+
 ![Emsal medyanı ve LightGBM MAE karşılaştırması](figures/tr-01-base-vs-model.png)
 
 ### 3.2 Marka ablasyonu ve çakışmayan 5-grup LOFO
-Yalnız marka verildiğinde MAPE **%8,80** iken seri+model ile **%6,49** olur; üzerine marka eklemek hatayı **₺1** değiştirir (**%6,49**). Çakışmayan 5 grupta bir grup çıkarıldığında kat dışı RMSE ve MAPE artışları (LOFO):
+Yalnız marka verildiğinde MAPE **%8,80** iken seri+model ile **%6,49** olur; üzerine marka eklemek hatayı **₺1** değiştirir (**%6,49**).
+
+| kimlik kolonları | MAPE | MAE | R² |
+|---|---:|---:|---:|
+| yalnız marka | %8,80 | ₺162.812 | 0,9413 |
+| seri + model | %6,49 | ₺109.775 | 0,9745 |
+| marka + seri + model | %6,49 | ₺109.776 | 0,9745 |
+
+Çakışmayan 5 grupta bir grup çıkarıldığında kat dışı RMSE ve MAPE artışları (LOFO):
 
 - **Kilometre:** +₺55K · +2,63 puan
 - **Yaş:** +₺46K · +1,50 puan
@@ -68,20 +119,70 @@ Yalnız marka verildiğinde MAPE **%8,80** iken seri+model ile **%6,49** olur; �
 ## 4. Hatalar, Ölçek Aralığı, İsabet Olasılığı ve İleri Test
 
 ### 4.1 Artık profili ve büyük hatalar
-Kat dışı tahminlerde log fiyat R² **0,9699**, kalibrasyon eğimi **1,0033** olarak ölçülür; yüzde medyan |artık| **%4,68** ve ±%10 içindeki ilan oranı **%80,0** düzeyindedir. Çeyreklere inildiğinde en ucuz çeyrekte (`Q1`) yüzde medyan hata **%7,0**, en pahalı çeyrekte (`Q4`) ise ₺ hatasının payı **%38,9** (`₺171K` MAE) olur. En büyük 100 lira hatasında **73** eksik tahmin görünmesi yönlü yanlılıktan değil log-lira ölçeğinin simetrisinden gelir (simetrik yazı-tura beklentisi **67,8**).
+Kat dışı tahminlerde log fiyat R² **0,9699**, kalibrasyon eğimi **1,0033** olarak ölçülür; yüzde medyan |artık| **%4,68** ve ±%10 içindeki ilan oranı **%80,0** düzeyindedir (ilanların **%52,6** kesimi `≤%5` bandında, **%4,0** kesimi `>%20` bandında). Çeyreklere inildiğinde en ucuz çeyrekte (`Q1`) yüzde medyan hata **%7,0**, en pahalı çeyrekte (`Q4`) ise ₺ hatasının payı **%38,9** (`₺171K` MAE) olur. En büyük 100 lira hatasında **73** eksik tahmin görünmesi yönlü yanlılıktan değil log-lira ölçeğinin simetrisinden gelir (simetrik yazı-tura beklentisi **67,8**).
+
+![Tahmin vs Gerçek — OOF kalibrasyon diyagonali](figures/tr-16-pred-vs-true.png)
+
+| \|artık\| bandı | ilan | pay |
+|---|---:|---:|
+| ≤ %5 | 15.775 | %52,6 |
+| %5 – %10 | 8.221 | %27,4 |
+| %10 – %20 | 4.784 | %16,0 |
+| > %20 | 1.208 | %4,0 |
+
+![OOF artık dağılımı ve ±%10 bandı](figures/tr-15-error-hist.png)
 
 Büyük hata (`|artık| > %20`, **%4,0** · `1.208` ilan) emsalsiz hücrelerde **%19,0**, 18+ yaşta **%12,0** ve F/S sınıfta **%19,1** iken 100+ emsalli hücrelerde **%2,9** seviyesine düşer.
 
+![Emsali az olan modelde hata büyük — model başına medyan hata](figures/tr-17-n-vs-error.png)
+
+| aynı model+yılda ilan | ilan | büyük hata (>%20) | fazla tahmin | düşük tahmin |
+|---|---:|---:|---:|---:|
+| 1 | 610 | %19,0 | %10,7 | %8,4 |
+| 2–4 | 1.584 | %10,5 | %6,2 | %4,3 |
+| 5–19 | 5.732 | %4,7 | %3,0 | %1,7 |
+| 20–99 | 16.505 | %3,0 | %1,9 | %1,1 |
+| 100+ | 5.557 | %2,9 | %2,0 | %0,9 |
+
 ![Çeyreklere göre yüzde hata ve ₺ hata profilleri](figures/tr-03-quartile-error.png)
+
+**En uç sapma örnekleri (veri doğrulaması ve nadir niş sınırları):**
+
+| araç | yıl | km | ilan fiyatı | tahmin | artık | emsal |
+|---|---:|---:|---:|---:|---:|---:|
+| BMW M3 | 2009 | 182.980 | ₺5.850.000 | ₺2.547.649 | +%56,5 | 1 |
+| BMW M4 | 2014 | 65.000 | ₺6.500.000 | ₺3.285.609 | +%49,5 | 1 |
+| BMW M3 | 2014 | 50.000 | ₺5.999.000 | ₺2.785.950 | +%53,6 | 3 |
+| AUDI A4 Sedan 2.0 TDI | 2006 | 355.000 | ₺644.000 | ₺1.790.840 | −%178,1 | 24 |
+| BMW 750i Long | 2007 | 271.000 | ₺1.190.000 | ₺2.831.842 | −%138,0 | 0 |
 
 ### 4.2 Çapraz kalibreli ölçek aralığı ve ±%10 isabet olasılığı
 Eski tek pay (`q = 0,1412`) genelde **%89,99** kapsasa da Q1'de **%81,0**, emsalsizde **%70,7** kapsamaya düşüyor ve girdi eksenlerinde **18** grupta hedeften ≥5 puan sapıyordu. Araç özelliklerine duyarlı **ölçek modeli** (`k = 2,0874`) aynı çapraz kalibrasyonda **%90,09** genel kapsama, **%89,9** Q1 kapsaması, **%90,3** emsalsiz kapsama ve **0** sapan grupla daha keskin aralık skoru (`0,3657` vs `0,4211`) verir; ilanların **%62,4** bölümünde tek paydan dardır.
 
 ![90% aralık kapsaması: tek pay vs ölçek modeli](figures/tr-04-interval-coverage.png)
 
+| çeyrek | tahmin bandı | eski tek pay (%90) | ölçek modeli (%90) |
+|---|---|---:|---:|
+| Q1 | < ₺1,15M | %81,0 | %89,9 |
+| Q2 | ₺1,15M – ₺1,53M | %91,0 | %90,2 |
+| Q3 | ₺1,53M – ₺2,26M | %93,2 | %89,6 |
+| Q4 | > ₺2,26M | %94,7 | %90,7 |
+
 Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörülen **%78,3** ile gerçekleşen **%78,3** üzerinde tam kalibredir (Brier **0,1493**, sabit tahmine kıyasla **%12,2** iyileşme).
 
 ![İsabet olasılığı güvenilirlik eğrisi: kat dışı vs ileri test](figures/tr-08-hit-reliability.png)
+
+| güven puanı | ilan | ±%10 gerçekleşen isabet |
+|---|---:|---:|
+| 10’da 1 | 7 | %14,3 |
+| 10’da 2 | 106 | %30,2 |
+| 10’da 3 | 280 | %40,4 |
+| 10’da 4 | 868 | %48,8 |
+| 10’da 5 | 2.506 | %57,1 |
+| 10’da 6 | 4.637 | %64,4 |
+| 10’da 7 | 6.118 | %74,7 |
+| 10’da 8 | 6.983 | %84,8 |
+| 10’da 9 | 8.483 | %94,2 |
 
 ### 4.3 Tek ileri test ve veri sınırımız (neden PSI/drift yok?)
 `2026-03-21` tarihine kadarki **21.099** ilandan eğitilip ilk kez `2026-06-27` taramasında görülen **8.889** yeni ilanda test edildiğinde MAPE **%6,60 → %6,78** (`+0,18` puan, %95 küme bootstrap [0,10, 0,26]), ölçek kapsaması **%86,8** (emsalsizde **%88,5**) ve isabet olasılığı öngörü **%79,1** / gerçekleşen **%75,1** ölçülür. Taramalar düzensiz aralıklarla alınan stok dökümleri olduğu ve ilanların büyük bölümünü paylaştığı için taramalar arası ham dağılım testleri (PSI/KS/EMD) piyasa kaymasını hayatta kalma ve bileşim etkisinden ayıramaz; bu nedenle zaman sınırı yalnızca bu tek ileri test ile dürüstçe raporlanır.
@@ -100,14 +201,46 @@ Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörü
 
 ![OOF SHAP grup payları](figures/tr-09-shap-groups.png)
 
+| öznitelik grubu | ortalama \|SHAP\| (log) | pay | fiyatta tipik etki |
+|---|---:|---:|---:|
+| Yaş (yıl) | 0,2870 | %43,9 | %23,5 |
+| Motor (hp + cc) | 0,1347 | %20,6 | %12,3 |
+| Kilometre | 0,0842 | %12,9 | %7,8 |
+| Araç modeli + seri | 0,0666 | %10,2 | %5,5 |
+| Hasar (13 kolon) | 0,0412 | %6,3 | %3,9 |
+| Segment | 0,0282 | %4,3 | %2,4 |
+| Kasa tipi | 0,0070 | %1,1 | %0,4 |
+| Vites | 0,0043 | %0,7 | %0,2 |
+| Yakıt | 0,0009 | %0,1 | %0,1 |
+| Çekiş | 0,0001 | %0,0 | %0,0 |
+| Marka | 0,0001 | %0,0 | %0,0 |
+
 ### 5.2 Yön kontrolü, etkileşim ve iki modelin karşılaştırması
 Spearman yön korelasyonları beklenen işarettedir: yaş **-0,99**, kilometre **-0,96**, güç **0,89**. 0–2 yaş ile 18+ yaş arasında modelin yalnızca yaşa yazdığı fark **3,6×** iken aynı grupların medyan tahmin oranı **5,7×**'dir; `150–250 bin km` bandında LightGBM 10 yaş altında km'ye daha belirgin ceza keser (`-0,030` vs `-0,006`).
 
 ![29.988 ilanın tamamında OOF SHAP arı kovanı](figures/tr-10-shap-beeswarm.png)
 
+![Yaş, kilometre ve güç için OOF SHAP bağımlılık eğrileri](figures/tr-18-shap-dependence.png)
+
+![Aynı kilometrede farklı yaş: km'nin SHAP katkısı](figures/tr-19-shap-km-age.png)
+
 Aynı doğrulukta çalışan LightGBM ve CatBoost (`SVD`) pay dağılımında ayrışır: LightGBM yaşa **%43,9**, km'ye **%12,9** verirken CatBoost yaşa **%30,9**, km'ye **%22,1** yazar. Buna karşın **yaş + km toplam katkısının** iki model arasındaki ilan bazlı korelasyonu **0,9970** ile ayrı korelasyonların üstündedir (**%54,7** birleşik pay): korelasyonlu iki özellikten payın hangisine yazılacağı modele özgüdür, birleşik etki ise kararlıdır.
 
 ![LightGBM ve CatBoost SHAP grup payları karşılaştırması](figures/tr-11-shap-models.png)
+
+| öznitelik grubu | LightGBM (final) | CatBoost (SVD) |
+|---|---:|---:|
+| Yaş (yıl) | %43,9 | %30,9 |
+| Motor (hp + cc) | %20,8 | %17,2 |
+| Kilometre | %12,9 | %22,1 |
+| Araç modeli + seri | %8,8 | %13,7 |
+| Hasar (13 kolon) | %6,5 | %7,6 |
+| Segment | %5,2 | %7,1 |
+| Kasa tipi | %1,0 | %0,4 |
+| Vites | %0,7 | %0,9 |
+| Yakıt | %0,1 | %0,1 |
+| Çekiş | %0,0 | %0,1 |
+| Marka | %0,0 | %0,0 |
 
 ### 5.3 Medyan hata örneği şelalesi
 Otomatik seçilen medyan-artık örneği **520i Executive (2016, 216.000 km)** gerçek fiyatı **₺1.765.000**, kat dışı tahmini **₺1.847.627** (`|artık| %4,68`; taban `14,2993`, katkı toplamı `+0,1301`) olarak hesaplanır.

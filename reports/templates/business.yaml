@@ -84,6 +84,8 @@ sections:
         - **Emsal azaldıkça ±%20 üstü sapma sıçrar:** Genel büyük sapma oranı **{{large_pct}}** iken emsalsiz ilanlarda **{{large_comp1_pct}}**, {{old_age}} yaş ve üstü araçlarda **{{large_age18_pct}}**, üst/spor (F ve S) sınıflarda **{{large_fs_pct}}** düzeyine çıkar; 100+ emsali olan araçlarda ise **{{large_comp100_pct}}** seviyesine iner.
 
         ![Tahmin çeyreklerine göre yüzde ve lira hata profilleri](figures/{{lang}}-03-quartile-error.png)
+
+        ![Emsali az olan modelde hata büyük — model başına medyan hata](figures/{{lang}}-17-n-vs-error.png)
     en:
       heading: "4. Where Not to Rely on a Point Estimate Alone"
       body: |
@@ -94,6 +96,8 @@ sections:
         - **Large errors (±20%+) cluster in sparse niches:** compared to **{{large_pct}}** overall, large error rates rise to **{{large_comp1_pct}}** for comparable-less listings, **{{large_age18_pct}}** for {{old_age}}+ year cars, and **{{large_fs_pct}}** for luxury/sports (F/S) cars, while falling to **{{large_comp100_pct}}** when 100+ comparables exist.
 
         ![Percentage and lira error by predicted price quartile](figures/{{lang}}-03-quartile-error.png)
+
+        ![Fewer comparables, larger error — median error per car model](figures/{{lang}}-17-n-vs-error.png)
 
   - id: interval
     tr:

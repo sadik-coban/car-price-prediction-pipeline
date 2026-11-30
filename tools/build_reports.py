@@ -119,6 +119,160 @@ def format_context(site_data, lang):
     age_steps = {(r["from"], r["to"]): r for r in hed["age_steps"]}
     p_counts = {r["count"]: r for r in hed["panel_counts"]["painted"]}
 
+    tr = lang == "tr"
+
+    group_names = {
+        "vehicle_age": "Yaş (yıl)" if tr else "Age (years)",
+        "engine": "Motor (hp + cc)" if tr else "Engine (hp + cc)",
+        "gb_mileage": "Kilometre" if tr else "Mileage",
+        "model_series": "Araç modeli + seri" if tr else "Car model + series",
+        "damage": "Hasar (13 kolon)" if tr else "Damage (13 columns)",
+        "segment": "Segment",
+        "kb_body_type": "Kasa tipi" if tr else "Body type",
+        "kb_transmission": "Vites" if tr else "Transmission",
+        "kb_fuel": "Yakıt" if tr else "Fuel",
+        "kb_drivetrain": "Çekiş" if tr else "Drivetrain",
+        "brand": "Marka" if tr else "Brand",
+    }
+
+    kept = cl["columns_kept"]
+    tbl_kept_features = "\n".join([
+        "| tür | adet | kolonlar |" if tr else "| kind | count | columns |",
+        "|---|---:|---|",
+        f"| {'Sayısal' if tr else 'Numeric'} | {kept['numeric']} | " + ", ".join(f"`{c}`" for c in kept["numeric_cols"]) + " |",
+        f"| {'Kategorik' if tr else 'Categorical'} | {kept['categorical']} | " + ", ".join(f"`{c}`" for c in kept["categorical_cols"]) + " |",
+        f"| {'Metin (TF-IDF+SVD)' if tr else 'Text (TF-IDF+SVD)'} | {kept['text']} | " + ", ".join(f"`{c}`" for c in kept["text_cols"]) + " |",
+    ])
+
+    drop_reasons = {
+        "quasi_constant": "Yarı-sabit (en sık değer ≥ %99)" if tr else "Quasi-constant (top share ≥ 99%)",
+        "twin": "`kb_` / `gb_` çift kaynak ikizi" if tr else "Duplicate `kb_` / `gb_` twin",
+        "identity": "Kimlik / metin / zaman" if tr else "Identity / free-text / date",
+        "mostly_missing": "Eksik > %40" if tr else "Missing > 40%",
+        "block": "Birlikte eksik katalog bloğu" if tr else "Co-missing catalog block",
+        "derived": "Türetilmiş / özet tekrar" if tr else "Derived / summary duplicate",
+        "not_added": "Ek sinyalsiz / kapsam dışı" if tr else "Unselected catalog attribute",
+    }
+    tbl_dropped_groups = "\n".join(
+        ["| grup | gerekçe | kolon | örnek kolonlar |" if tr else "| group | reason | cols | sample columns |", "|---|---|---:|---|"]
+        + [
+            f"| {g['code']} | {drop_reasons[g['key']]} | {g['count']} | "
+            + ", ".join(f"`{c}`" for c in g["examples"])
+            + (" …" if g["count"] > len(g["examples"]) else "")
+            + " |"
+            for g in cl["dropped_groups"]
+        ]
+    )
+
+    hed_labels = [
+        ("age", "Yaş (+1 yıl)" if tr else "Age (+1 year)"),
+        ("I(age ** 2)", "Yaş²" if tr else "Age²"),
+        ("km100k", "Kilometre (+100 bin)" if tr else "Mileage (+100k km)"),
+        ("I(km100k ** 2)", "Kilometre²" if tr else "Mileage²"),
+        ("age:km100k", "Yaş × km" if tr else "Age × km"),
+        ("heavy_damage", "Ağır hasar kaydı" if tr else "Heavy damage record"),
+        ("painted", "Boyalı parça (her biri)" if tr else "Painted panel (each)"),
+        ("changed", "Değişen parça (her biri)" if tr else "Changed panel (each)"),
+        ("hp100", "+100 hp güç" if tr else "+100 hp power"),
+        ("litre", "+1 litre hacim" if tr else "+1 litre engine"),
+    ]
+    def _ci(cell):
+        return f"{_spct(cell['pct'], 2, lang)} [{_spct(cell['lo'], 2, lang)}, {_spct(cell['hi'], 2, lang)}]"
+    tbl_hedonic_full = "\n".join(
+        ["| terim | segment kontrolü [%95 GA] | araç modeli kontrolü [%95 GA] |" if tr else "| term | segment control [95% CI] | car-model control [95% CI] |", "|---|---:|---:|"]
+        + [f"| {lbl} | {_ci(terms[k]['segment_control'])} | {_ci(terms[k]['model_control'])} |" for k, lbl in hed_labels]
+    )
+
+    tier_rows = [
+        ("model + yıl" if tr else "model + year", tiers["key_year"]),
+        ("model (tüm yıllar)" if tr else "model (all years)", tiers["key"]),
+        ("genel medyan" if tr else "global median", tiers["overall"]),
+    ]
+    tbl_baseline_tiers = "\n".join(
+        ["| basamak | ilan | pay | MAPE | MAE | R² |" if tr else "| tier | listings | share | MAPE | MAE | R² |", "|---|---:|---:|---:|---:|---:|"]
+        + [
+            f"| {lbl} | {_int_fmt(r['n'], lang)} | {_pct(r['share_pct'], 2, lang)} | {_pct(r['mape'], 2, lang)} | {_tlk(r['mae'], lang)} | {_dec_fmt(r['r2'], 4, lang)} |"
+            for lbl, r in tier_rows
+        ]
+    )
+
+    abl_rows = [
+        ("yalnız marka" if tr else "brand only", abl["brand_only"]),
+        ("seri + model" if tr else "series + model", abl["series_model"]),
+        ("marka + seri + model" if tr else "brand + series + model", abl["brand_series_model"]),
+    ]
+    tbl_brand_ablation = "\n".join(
+        ["| kimlik kolonları | MAPE | MAE | R² |" if tr else "| identity inputs | MAPE | MAE | R² |", "|---|---:|---:|---:|"]
+        + [f"| {lbl} | {_pct(r['mape'], 2, lang)} | {_tl(r['mae'], lang)} | {_dec_fmt(r['r2'], 4, lang)} |" for lbl, r in abl_rows]
+    )
+
+    bands = er["bands"]
+    band_rows = [
+        ("≤ %5" if tr else "≤ 5%", bands["le_5"]),
+        ("%5 – %10" if tr else "5% – 10%", bands["5_10"]),
+        ("%10 – %20" if tr else "10% – 20%", bands["10_20"]),
+        ("> %20" if tr else "> 20%", bands["gt_20"]),
+    ]
+    tbl_error_bands = "\n".join(
+        ["| \\|artık\\| bandı | ilan | pay |" if tr else "| \\|residual\\| band | listings | share |", "|---|---:|---:|"]
+        + [f"| {lbl} | {_int_fmt(r['n'], lang)} | {_pct(r['pct'], 1, lang)} |" for lbl, r in band_rows]
+    )
+
+    tbl_comp_buckets = "\n".join(
+        ["| aynı model+yılda ilan | ilan | büyük hata (>%20) | fazla tahmin | düşük tahmin |" if tr else "| listings in model+year cell | listings | large error (>20%) | over-pred | under-pred |", "|---|---:|---:|---:|---:|"]
+        + [
+            f"| {r['bucket']} | {_int_fmt(r['n'], lang)} | {_pct(r['large_pct'], 1, lang)} | {_pct(r['over_pct'], 1, lang)} | {_pct(r['under_pct'], 1, lang)} |"
+            for r in er["comparable_buckets"]
+        ]
+    )
+
+    tbl_extreme_errors = "\n".join(
+        ["| araç | yıl | km | ilan fiyatı | tahmin | artık | emsal |" if tr else "| car | year | km | asking | predicted | residual | comparables |", "|---|---:|---:|---:|---:|---:|---:|"]
+        + [
+            f"| {r['brand']} {r['model']} | {r['year']} | {_int_fmt(r['km'], lang)} | {_tl(r['actual'], lang)} | {_tl(r['pred'], lang)} | {_spct(r['resid_pct'], 1, lang)} | {r['comparables']} |"
+            for r in er["extreme_examples"]
+        ]
+    )
+
+    qb = er["quartile_bounds"]
+    q_ranges = [
+        f"< {_tlm(qb[0], 2, lang)}",
+        f"{_tlm(qb[0], 2, lang)} – {_tlm(qb[1], 2, lang)}",
+        f"{_tlm(qb[1], 2, lang)} – {_tlm(qb[2], 2, lang)}",
+        f"> {_tlm(qb[2], 2, lang)}",
+    ]
+    tbl_cov_quartile = "\n".join(
+        ["| çeyrek | tahmin bandı | eski tek pay (%90) | ölçek modeli (%90) |" if tr else "| quartile | predicted band | single margin (90%) | scale model (90%) |", "|---|---|---:|---:|"]
+        + [
+            f"| {q} | {rng} | {_pct(cov_q[q]['single_pct'], 1, lang)} | {_pct(cov_q[q]['scale_pct'], 1, lang)} |"
+            for q, rng in zip(("Q1", "Q2", "Q3", "Q4"), q_ranges)
+        ]
+    )
+
+    tbl_hit_shown = "\n".join(
+        ["| güven puanı | ilan | ±%10 gerçekleşen isabet |" if tr else "| confidence score | listings | observed ±10% hit |", "|---|---:|---:|"]
+        + [
+            f"| {('10’da ' + str(r['shown'])) if tr else (str(r['shown']) + ' out of 10')} | {_int_fmt(r['n'], lang)} | {_pct(r['observed_pct'], 1, lang)} |"
+            for r in iv["hit_probability"]["by_shown"]
+        ]
+    )
+
+    tbl_shap_groups = "\n".join(
+        ["| öznitelik grubu | ortalama \\|SHAP\\| (log) | pay | fiyatta tipik etki |" if tr else "| feature group | mean \\|SHAP\\| (log) | share | typical price effect |", "|---|---:|---:|---:|"]
+        + [
+            f"| {group_names[r['key']]} | {_dec_fmt(r['mean_abs'], 4, lang)} | {_pct(r['share_pct'], 1, lang)} | {_pct(r['typical_pct'], 1, lang)} |"
+            for r in sh["groups"]
+        ]
+    )
+
+    tbl_shap_models = "\n".join(
+        ["| öznitelik grubu | LightGBM (final) | CatBoost (SVD) |" if tr else "| feature group | LightGBM (final) | CatBoost (SVD) |", "|---|---:|---:|"]
+        + [
+            f"| {group_names[r['key']]} | {_pct(r['lightgbm_pct'], 1, lang)} | {_pct(r['catboost_pct'], 1, lang)} |"
+            for r in sh["model_comparison"]["shares"]
+        ]
+    )
+
     ci_lo, ci_hi = fwd["mape_diff_ci"]
     ci_str = f"[{_dec_fmt(ci_lo, 2, lang)}, {_dec_fmt(ci_hi, 2, lang)}]"
     brand_diff = abs(abl["brand_series_model"]["mae"] - abl["series_model"]["mae"])
@@ -328,6 +482,24 @@ def format_context(site_data, lang):
         "ex_resid_pct": _pct(ex["abs_resid_pct"], 2, lang),
         "ex_base_log": _dec_fmt(ex["base_log"], 4, lang),
         "ex_sum_log": f"{'+' if ex['contribution_sum_log'] >= 0 else '−'}{_dec_fmt(abs(ex['contribution_sum_log']), 4, lang)}",
+        "gb_drivetrain_miss": _pct(cl["twin_highlight"]["gb_missing_pct"], 1, lang),
+        "kb_drivetrain_miss": _pct(cl["twin_highlight"]["kb_missing_pct"], 1, lang),
+        "band_le5_pct": _pct(bands["le_5"]["pct"], 1, lang),
+        "band_5_10_pct": _pct(bands["5_10"]["pct"], 1, lang),
+        "band_10_20_pct": _pct(bands["10_20"]["pct"], 1, lang),
+        "band_gt20_pct": _pct(bands["gt_20"]["pct"], 1, lang),
+        "tbl_kept_features": tbl_kept_features,
+        "tbl_dropped_groups": tbl_dropped_groups,
+        "tbl_hedonic_full": tbl_hedonic_full,
+        "tbl_baseline_tiers": tbl_baseline_tiers,
+        "tbl_brand_ablation": tbl_brand_ablation,
+        "tbl_error_bands": tbl_error_bands,
+        "tbl_comp_buckets": tbl_comp_buckets,
+        "tbl_extreme_errors": tbl_extreme_errors,
+        "tbl_cov_quartile": tbl_cov_quartile,
+        "tbl_hit_shown": tbl_hit_shown,
+        "tbl_shap_groups": tbl_shap_groups,
+        "tbl_shap_models": tbl_shap_models,
     }
 
 

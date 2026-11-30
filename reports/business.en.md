@@ -42,6 +42,8 @@ Across all listings, median error is **4.68%** and **80.0%** fall within ±10% o
 
 ![Percentage and lira error by predicted price quartile](figures/en-03-quartile-error.png)
 
+![Fewer comparables, larger error — median error per car model](figures/en-17-n-vs-error.png)
+
 ## 5. Why We Pair an Adaptive Range with a Confidence Score
 
 Pricing mistakes hurt in both directions: over-estimating risks overpaying, while under-estimating leaves money on the table. A legacy **fixed margin** (−13.2% / +15.2%) hit 90% overall only by being too wide on luxury cars and dropping to **81.0%** in the cheapest quartile and **70.7%** on comparable-less cars.
