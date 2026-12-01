@@ -1,6 +1,6 @@
 """
 build_site_data.py
-Generates clean v2 reports/site_data.json and 24 bilingual PNG figures (12 TR + 12 EN)
+Generates clean v2 reports/site_data.json and 38 bilingual PNG figures (19 TR + 19 EN)
 directly from notebooks/lib, verified against tests/baselines/*.json.
 
 Usage:

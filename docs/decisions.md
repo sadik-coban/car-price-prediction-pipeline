@@ -1,6 +1,8 @@
 # Kararlar ve sınırlar
 
 > 🇬🇧 English: [decisions.en.md](decisions.en.md) · ← [README](../README.md)
+>
+> *Tarihsel kayıt notu:* 2026-09 ile 2026-11 arası tarihli eski maddeler önceki zincirin yollarını (`analysis/`, `builders/`, `plans/`) özgün kaydı korumak için olduğu gibi taşır; güncel defter yapısı için [README.md](../README.md) dosyasına bakın.
 
 **Yayınlanandan bilinçli sapma — düz LOFO.** Ham `methodology.lofo` hem tekil hem grup
 çıkarmalarını taşır; ikisini aynı eksende basmak çift sayımdır (`DAMAGE_COLS` kendi 13 üyesiyle

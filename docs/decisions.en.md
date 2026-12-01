@@ -1,6 +1,8 @@
 # Decisions and limits
 
 > 🇹🇷 Türkçe (varsayılan): [decisions.md](decisions.md) · ← [README](../README.en.md)
+>
+> *Historical record note:* Earlier dated entries (2026-09 to 2026-11) preserve the previous pipeline paths (`analysis/`, `builders/`, `plans/`) as an audit trail; see [README.en.md](../README.en.md) for the current notebook layout.
 
 **Deliberate departure from the published report — flat LOFO.** The raw `methodology.lofo` carries
 both single-feature and group removals; plotting both on one axis double-counts (`DAMAGE_COLS`

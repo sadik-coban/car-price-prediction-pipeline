@@ -1,8 +1,7 @@
 # --- ağır veri ---------------------------------------------------------------
 # Tümü data/ altında tek yerde. Desen KÖK-ÇAPALI (baştaki "/") — çıplak "data/"
-# yazılsaydı gitignore onu HER derinlikte eşleştirirdi ve car_price_report/metrics
-# gibi klasörler de sessizce takipsiz kalırdı. (Metrik klasörünün adı bu yüzden
-# "data" değil "metrics".)
+# yazılsaydı gitignore onu HER derinlikte eşleştirirdi; kökteki /data/ dışındaki
+# klasörlerin yanlışlıkla dışarıda kalmaması için kök-çapalıdır.
 /data/
 
 # --- depoya girmeyen klasörler (hepsi DİSKTE duruyor, silinmedi) --------------
@@ -41,7 +40,7 @@ CLAUDE.md
 harness-research
 
 # --- scraper: kazıma kodu yayımlanmaz (yerelde duruyor) -----------------------
-# Yalnız toplama ayarı izlenir: analysis/01_dedup_leakage.py ve tests/scraper onu okur, klonda da çalışsınlar.
+# Yalnız toplama ayarı izlenir: notebooks/1_data_and_cleaning.py ve tests/scraper onu okur, klonda da çalışsınlar.
 /scraper/*
 !/scraper/collection_config.json
 !/scraper/collection.py
