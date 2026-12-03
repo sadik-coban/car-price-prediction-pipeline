@@ -86,6 +86,12 @@ def _tlk(v, lang):
     return f"₺{_int_fmt(round(float(v) / 1e3), lang)}K"
 
 
+def _stlk(v, lang):
+    val = float(v)
+    sign = "−" if val < 0 else "+"
+    return f"{sign}₺{_int_fmt(round(abs(val) / 1e3), lang)}K"
+
+
 def _tlm(v, digits, lang):
     return f"₺{_dec_fmt(float(v) / 1e6, digits, lang)}M"
 
@@ -292,15 +298,30 @@ def format_context(site_data, lang):
         "bumper_painted": "Tampon (boyalı)" if tr else "Bumper (painted)",
         "bumper_changed": "Tampon (değişen)" if tr else "Bumper (changed)",
     }
+    wf_rows = [
+        f"| **{'Taban (eğitim ortalaması)' if tr else 'Base (fold average)'}** | {_dec_fmt(ex['base_log'], 4, lang)} | ×{_dec_fmt(1.0, 3, lang)} | - | **{_tl(ex['base_price'], lang)}** |"
+    ] + [
+        f"| {waterfall_labels.get(r['key'], r['key'])} | "
+        f"{'+' if r['phi'] >= 0 else '−'}{_dec_fmt(abs(r['phi']), 4, lang)} | "
+        f"×{_dec_fmt(r['factor'], 3, lang)} | "
+        f"{_stlk(r['delta_tl'], lang)} ({_spct((r['factor'] - 1.0) * 100.0, 1, lang)}) | "
+        f"{_tl(r['cum_tl'], lang)} |"
+        for r in ex["top_items"]
+    ] + [
+        f"| {('Diğer (' + str(ex['other_count']) + ' kalem)') if tr else ('Other (' + str(ex['other_count']) + ' features)')} | "
+        f"{'+' if ex['other_phi'] >= 0 else '−'}{_dec_fmt(abs(ex['other_phi']), 4, lang)} | "
+        f"×{_dec_fmt(ex['other_factor'], 3, lang)} | "
+        f"{_stlk(ex['other_delta_tl'], lang)} ({_spct((ex['other_factor'] - 1.0) * 100.0, 1, lang)}) | "
+        f"{_tl(ex['pred_price'], lang)} |",
+        f"| **{'Final tahmin' if tr else 'Final prediction'}** | "
+        f"**{_dec_fmt(ex['base_log'] + ex['contribution_sum_log'], 4, lang)}** | "
+        f"**×{_dec_fmt(math.exp(ex['contribution_sum_log']), 3, lang)}** | "
+        f"**{_stlk(ex['pred_price'] - ex['base_price'], lang)} ({_spct((math.exp(ex['contribution_sum_log']) - 1.0) * 100.0, 1, lang)})** | "
+        f"**{_tl(ex['pred_price'], lang)}** |",
+    ]
     tbl_shap_waterfall = "\n".join(
-        ["| öznitelik | SHAP (log) | fiyat çarpanı | fiyattaki etki |" if tr else "| feature | SHAP (log) | price multiplier | price effect |", "|---|---:|---:|---:|"]
-        + [
-            f"| {waterfall_labels.get(r['key'], r['key'])} | "
-            f"{'+' if r['phi'] >= 0 else '−'}{_dec_fmt(abs(r['phi']), 4, lang)} | "
-            f"×{_dec_fmt(r['factor'], 3, lang)} | "
-            f"{_spct((r['factor'] - 1.0) * 100.0, 1, lang)} |"
-            for r in ex["top_items"]
-        ]
+        ["| adım / öznitelik | SHAP (log) | çarpan | fiyata etki | kümülatif fiyat |" if tr else "| step / feature | SHAP (log) | multiplier | price impact | running price |", "|---|---:|---:|---:|---:|"]
+        + wf_rows
     )
 
     ci_lo, ci_hi = fwd["mape_diff_ci"]
@@ -511,7 +532,7 @@ def format_context(site_data, lang):
         "ex_pred": _tl(ex["pred_price"], lang),
         "ex_resid_pct": _pct(ex["abs_resid_pct"], 2, lang),
         "ex_base_log": _dec_fmt(ex["base_log"], 4, lang),
-        "ex_base_tl": _tlm(math.expm1(ex["base_log"]), 2, lang),
+        "ex_base_tl": _tl(ex["base_price"], lang),
         "ex_sum_log": f"{'+' if ex['contribution_sum_log'] >= 0 else '−'}{_dec_fmt(abs(ex['contribution_sum_log']), 4, lang)}",
         "ex_sum_factor": f"×{_dec_fmt(math.exp(ex['contribution_sum_log']), 3, lang)}",
         "ex_sum_pct": _spct((math.exp(ex["contribution_sum_log"]) - 1.0) * 100.0, 1, lang),

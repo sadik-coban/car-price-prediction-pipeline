@@ -243,14 +243,17 @@ Equally accurate LightGBM and CatBoost (`SVD`) split correlated features differe
 | Brand | 0.0% | 0.0% |
 
 ### 5.3 Median-error listing waterfall
-For the automatically chosen median-residual listing **520i Executive (2016, 216,000 km)**, asking price is **₺1,765,000** and OOF prediction is **₺1,847,627** (`|residual| 4.68%`; base `14.2993` ≈ **₺1.62M**, sum of all contributions `+0.1301` = **×1.139** / **+13.9%**). Contributions add in log space and multiply on price (`exp(phi)`); this decomposes the model's prediction from the fold baseline rather than estimating causal effects.
+For the automatically chosen median-residual listing **520i Executive (2016, 216,000 km)**, asking price is **₺1,765,000** and OOF prediction is **₺1,847,627** (`|residual| 4.68%`; base `14.2993` ≈ **₺1,622,177**, sum of all contributions `+0.1301` = **×1.139** / **+13.9%**). Contributions add in log space and multiply on price (`exp(phi)`); this decomposes the model's prediction from the fold baseline rather than estimating causal effects.
 
 ![SHAP waterfall breakdown for median-error example](figures/en-12-shap-waterfall.png)
 
-| feature | SHAP (log) | price multiplier | price effect |
-|---|---:|---:|---:|
-| Car model + series | +0.0916 | ×1.096 | +9.6% |
-| Mileage | −0.0417 | ×0.959 | −4.1% |
-| Power (hp) | +0.0375 | ×1.038 | +3.8% |
-| Segment | +0.0201 | ×1.020 | +2.0% |
-| Door (painted) | −0.0155 | ×0.985 | −1.5% |
+| step / feature | SHAP (log) | multiplier | price impact | running price |
+|---|---:|---:|---:|---:|
+| **Base (fold average)** | 14.2993 | ×1.000 | - | **₺1,622,177** |
+| Car model + series | +0.0916 | ×1.096 | +₺156K (+9.6%) | ₺1,777,854 |
+| Mileage | −0.0417 | ×0.959 | −₺73K (−4.1%) | ₺1,705,241 |
+| Power (hp) | +0.0375 | ×1.038 | +₺65K (+3.8%) | ₺1,770,411 |
+| Segment | +0.0201 | ×1.020 | +₺36K (+2.0%) | ₺1,806,298 |
+| Door (painted) | −0.0155 | ×0.985 | −₺28K (−1.5%) | ₺1,778,547 |
+| Other (19 features) | +0.0381 | ×1.039 | +₺69K (+3.9%) | ₺1,847,627 |
+| **Final prediction** | **14.4294** | **×1.139** | **+₺225K (+13.9%)** | **₺1,847,627** |

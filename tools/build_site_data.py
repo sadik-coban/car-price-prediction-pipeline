@@ -1016,6 +1016,25 @@ def compute_shap_section(listings, model_table, cv_folds, oof, final_trees):
     row_values = fine_values.iloc[chosen]
     order = row_values.abs().sort_values(ascending=False, kind="stable").index
     row_base, row_pred = float(explained["base"][chosen]), float(explained["pred_log"][chosen])
+    base_price_exact = int(round(float(np.expm1(row_base))))
+    top_items = []
+    cur_wf = row_base
+    for k in order[:5]:
+        phi_k = float(row_values[k])
+        p0 = float(np.expm1(cur_wf))
+        cur_wf += phi_k
+        p1 = float(np.expm1(cur_wf))
+        top_items.append({
+            "key": k,
+            "phi": round(phi_k, 4),
+            "factor": round(float(np.exp(phi_k)), 3),
+            "delta_tl": int(round(p1 - p0)),
+            "cum_tl": int(round(p1)),
+        })
+    rest_keys = order[5:]
+    other_phi_raw = float(row_values[rest_keys].sum())
+    p_after_5 = float(np.expm1(cur_wf))
+    pred_price_exact = int(round(float(np.expm1(row_pred))))
 
     shap_sec = {
         "n_listings": int(len(values)),
@@ -1069,14 +1088,16 @@ def compute_shap_section(listings, model_table, cv_folds, oof, final_trees):
             "mileage": int(ex["gb_mileage"]),
             "power_hp": int(ex["power_hp_val"]),
             "actual_price": int(round(price[chosen])),
-            "pred_price": int(round(np.expm1(row_pred))),
+            "pred_price": pred_price_exact,
+            "base_price": base_price_exact,
             "abs_resid_pct": round(float(abs_resid[chosen]), 2),
             "base_log": round(row_base, 4),
             "contribution_sum_log": round(float(row_values.sum()), 4),
-            "top_items": [
-                {"key": k, "phi": round(float(row_values[k]), 4), "factor": round(float(np.exp(row_values[k])), 3)}
-                for k in order[:5]
-            ],
+            "top_items": top_items,
+            "other_count": int(len(rest_keys)),
+            "other_phi": round(other_phi_raw, 4),
+            "other_factor": round(float(np.exp(other_phi_raw)), 3),
+            "other_delta_tl": int(round(pred_price_exact - p_after_5)),
         },
     }
     plot_ctx = {
@@ -1114,10 +1135,10 @@ def assert_baseline_crosscheck(site_data, baselines):
             raise ValueError(f"Baseline mismatch on {name}: got {got!r}, expected {exp!r}")
 
 
-def _save_fig(fig, path):
+def _save_fig(fig, path, dpi=150):
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.tight_layout()
-    fig.savefig(path, dpi=150, bbox_inches="tight", metadata={"CreationDate": None})
+    fig.savefig(path, dpi=dpi, bbox_inches="tight", metadata={"CreationDate": None})
     plt.close(fig)
 
 
@@ -1328,12 +1349,64 @@ def generate_figures(fig_dir, site_data, listings, raw_ctx, err_ctx, shap_ctx):
                 num_s = f"{v:,.0f}".replace(",", "." if tr else ",") if pd.notna(v) else states["missing"]
                 return f"{num_s} km" if item == "gb_mileage" else f"{num_s} {units[item]}" if item in units else num_s
             return states.get(v, str(v))
-        wf_labels = {item: f"{lbls[item]} = {_fmt_val(item)}" for item in shap_ctx["row_values"].index}
-        fig, ax = plt.subplots(figsize=(7.6, 4.5))
-        shap_summary.waterfall(ax, shap_ctx["row_base"], shap_ctx["row_values"], wf_labels, shown=9)
-        ax.set_xlabel("Log fiyat (taban değerden tahmine)" if tr else "Log price (from base value to prediction)")
+
+        rv = shap_ctx["row_values"]
+        ord_idx = rv.abs().sort_values(ascending=False, kind="stable").index
+        top_keys = list(ord_idx[:5])
+        rest_keys = list(ord_idx[5:])
+        wf_rows = [(f"{lbls[k]} = {_fmt_val(k)}", float(rv[k])) for k in top_keys]
+        if rest_keys:
+            other_lbl = f"Diğer ({len(rest_keys)} kalem)" if tr else f"Other ({len(rest_keys)} features)"
+            wf_rows.append((other_lbl, float(rv[rest_keys].sum())))
+
+        base_v = float(shap_ctx["row_base"])
+        ends = base_v + np.cumsum([0.0] + [val for _, val in wf_rows])
+        p_starts = np.expm1(ends[:-1])
+        p_ends = np.expm1(ends[1:])
+        deltas_tl = p_ends - p_starts
+        x_min, x_max = float(ends.min()), float(ends.max())
+        span = max(x_max - x_min, 1e-4)
+
+        fig, ax = plt.subplots(figsize=(8.6, 4.3))
+        for i, (_, val) in enumerate(wf_rows):
+            ax.barh(i, val, left=ends[i], color=ACCENT if val > 0 else "#b91c1c", height=0.56, zorder=3)
+            d_tl = float(deltas_tl[i])
+            pct = (np.exp(val) - 1.0) * 100.0
+            s_tl = "+" if d_tl >= 0 else "−"
+            s_pct = "+" if pct >= 0 else "−"
+            k_str = f"{round(abs(d_tl) / 1e3):,}".replace(",", "." if tr else ",")
+            p_num = f"{abs(pct):.1f}".replace(".", ",") if tr else f"{abs(pct):.1f}"
+            p_str = f"{s_pct}%{p_num}" if tr else f"{s_pct}{p_num}%"
+            ann = f"{s_tl}₺{k_str}K ({p_str})"
+            if val >= 0:
+                ax.text(ends[i + 1] + 0.016 * span, i, ann, va="center", ha="left", fontsize=8.2, color="#1a1a1a", zorder=4)
+            else:
+                ax.text(ends[i + 1] - 0.016 * span, i, ann, va="center", ha="right", fontsize=8.2, color="#1a1a1a",
+                        bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1.0), zorder=4)
+
+        base_tl_s = f"₺{round(float(np.expm1(base_v))):,}".replace(",", "." if tr else ",")
+        pred_tl_s = f"₺{round(float(shap_ctx['pred_price'])):,}".replace(",", "." if tr else ",")
+        act_tl_s = f"₺{round(float(shap_ctx['actual_price'])):,}".replace(",", "." if tr else ",")
+
+        ax.axvline(base_v, color="0.45", ls="--", lw=0.9, zorder=2)
+        ax.axvline(ends[-1], color="#1a1a1a", lw=1.0, zorder=2)
+        ax.text(base_v + 0.015 * span, -0.64,
+                f"{'Taban (ort.)' if tr else 'Base (avg)'}: {base_tl_s}",
+                va="center", ha="left", fontsize=8.2, color="0.3", fontweight="normal")
+        ax.text(ends[-1] + 0.015 * span, -0.64,
+                f"{'Tahmin' if tr else 'Predicted'}: {pred_tl_s}",
+                va="center", ha="left", fontsize=8.2, color="#1a1a1a", fontweight="bold")
+
+        ax.set_yticks(range(len(wf_rows)), [lbl for lbl, _ in wf_rows])
+        ax.set_ylim(len(wf_rows) - 0.35, -1.05)
+        ax.set_xlim(x_min - 0.10 * span, x_max + 0.56 * span)
+        ax.xaxis.set_major_locator(plt.MaxNLocator(5))
+        ax.xaxis.set_major_formatter(plt.FuncFormatter(
+            lambda v, _pos: f"₺{(np.expm1(v) / 1e6):.2f}M".replace(".", ",") if tr else f"₺{(np.expm1(v) / 1e6):.2f}M"
+        ))
+        ax.set_xlabel(f"Fiyat (log ölçek, ₺) · Gerçek ilan: {act_tl_s}" if tr else f"Price (log scale, ₺) · Actual listing: {act_tl_s}")
         ax.set_title(f"{ex['model']} · {int(ex['gb_year'])} ({'medyan hata örneği' if tr else 'median-error example'})", fontsize=10)
-        _save_fig(fig, fig_dir / f"{lang}-12-shap-waterfall.png")
+        _save_fig(fig, fig_dir / f"{lang}-12-shap-waterfall.png", dpi=300)
 
         # 13-spearman (compact 8x8 useful numeric correlation matrix)
         sp_core = site_data["drivers"]["spearman_core"]

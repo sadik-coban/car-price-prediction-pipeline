@@ -6277,6 +6277,7 @@
       "power_hp": 163,
       "actual_price": 1765000,
       "pred_price": 1847627,
+      "base_price": 1622177,
       "abs_resid_pct": 4.68,
       "base_log": 14.2993,
       "contribution_sum_log": 0.1301,
@@ -6284,29 +6285,43 @@
         {
           "key": "model_series",
           "phi": 0.0916,
-          "factor": 1.096
+          "factor": 1.096,
+          "delta_tl": 155677,
+          "cum_tl": 1777854
         },
         {
           "key": "gb_mileage",
           "phi": -0.0417,
-          "factor": 0.959
+          "factor": 0.959,
+          "delta_tl": -72613,
+          "cum_tl": 1705241
         },
         {
           "key": "power_hp_val",
           "phi": 0.0375,
-          "factor": 1.038
+          "factor": 1.038,
+          "delta_tl": 65170,
+          "cum_tl": 1770411
         },
         {
           "key": "segment",
           "phi": 0.0201,
-          "factor": 1.02
+          "factor": 1.02,
+          "delta_tl": 35887,
+          "cum_tl": 1806298
         },
         {
           "key": "door_painted",
           "phi": -0.0155,
-          "factor": 0.985
+          "factor": 0.985,
+          "delta_tl": -27751,
+          "cum_tl": 1778547
         }
-      ]
+      ],
+      "other_count": 19,
+      "other_phi": 0.0381,
+      "other_factor": 1.039,
+      "other_delta_tl": 69080
     }
   },
   "figures": {
