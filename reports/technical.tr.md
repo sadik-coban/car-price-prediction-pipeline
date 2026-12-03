@@ -243,6 +243,14 @@ Aynı doğrulukta çalışan LightGBM ve CatBoost (`SVD`) pay dağılımında ay
 | Marka | %0,0 | %0,0 |
 
 ### 5.3 Medyan hata örneği şelalesi
-Otomatik seçilen medyan-artık örneği **520i Executive (2016, 216.000 km)** gerçek fiyatı **₺1.765.000**, kat dışı tahmini **₺1.847.627** (`|artık| %4,68`; taban `14,2993`, katkı toplamı `+0,1301`) olarak hesaplanır.
+Otomatik seçilen medyan-artık örneği **520i Executive (2016, 216.000 km)** gerçek fiyatı **₺1.765.000**, kat dışı tahmini **₺1.847.627** (`|artık| %4,68`; taban `14,2993` ≈ **₺1,62M**, tüm katkıların toplamı `+0,1301` = **×1,139** / **+%13,9**) olarak hesaplanır. Katkılar log ölçekte toplanır, fiyatta çarpımsal (`exp(phi)`) etki yapar; bu ayrıştırma nedensel değil, modelin tahmini tabandan nasıl kurduğunu gösterir.
 
 ![Medyan hata örneği için SHAP şelale dökümü](figures/tr-12-shap-waterfall.png)
+
+| öznitelik | SHAP (log) | fiyat çarpanı | fiyattaki etki |
+|---|---:|---:|---:|
+| Araç modeli + seri | +0,0916 | ×1,096 | +%9,6 |
+| Kilometre | −0,0417 | ×0,959 | −%4,1 |
+| Güç (hp) | +0,0375 | ×1,038 | +%3,8 |
+| Segment | +0,0201 | ×1,020 | +%2,0 |
+| Kapı (boyalı) | −0,0155 | ×0,985 | −%1,5 |

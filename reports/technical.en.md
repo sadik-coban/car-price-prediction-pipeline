@@ -243,6 +243,14 @@ Equally accurate LightGBM and CatBoost (`SVD`) split correlated features differe
 | Brand | 0.0% | 0.0% |
 
 ### 5.3 Median-error listing waterfall
-For the automatically chosen median-residual listing **520i Executive (2016, 216,000 km)**, asking price is **₺1,765,000** and OOF prediction is **₺1,847,627** (`|residual| 4.68%`; base `14.2993`, sum of contributions `+0.1301`).
+For the automatically chosen median-residual listing **520i Executive (2016, 216,000 km)**, asking price is **₺1,765,000** and OOF prediction is **₺1,847,627** (`|residual| 4.68%`; base `14.2993` ≈ **₺1.62M**, sum of all contributions `+0.1301` = **×1.139** / **+13.9%**). Contributions add in log space and multiply on price (`exp(phi)`); this decomposes the model's prediction from the fold baseline rather than estimating causal effects.
 
 ![SHAP waterfall breakdown for median-error example](figures/en-12-shap-waterfall.png)
+
+| feature | SHAP (log) | price multiplier | price effect |
+|---|---:|---:|---:|
+| Car model + series | +0.0916 | ×1.096 | +9.6% |
+| Mileage | −0.0417 | ×0.959 | −4.1% |
+| Power (hp) | +0.0375 | ×1.038 | +3.8% |
+| Segment | +0.0201 | ×1.020 | +2.0% |
+| Door (painted) | −0.0155 | ×0.985 | −1.5% |

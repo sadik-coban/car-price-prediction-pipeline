@@ -10,6 +10,7 @@ Usage:
 """
 import argparse
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -273,6 +274,35 @@ def format_context(site_data, lang):
         ]
     )
 
+    waterfall_labels = {
+        **group_names,
+        "power_hp_val": "Güç (hp)" if tr else "Power (hp)",
+        "engine_cc_val": "Hacim (cc)" if tr else "Engine (cc)",
+        "is_heavy_damaged": "Ağır hasar" if tr else "Heavy damage",
+        "door_painted": "Kapı (boyalı)" if tr else "Door (painted)",
+        "door_changed": "Kapı (değişen)" if tr else "Door (changed)",
+        "hood_painted": "Kaput (boyalı)" if tr else "Hood (painted)",
+        "hood_changed": "Kaput (değişen)" if tr else "Hood (changed)",
+        "roof_painted": "Tavan (boyalı)" if tr else "Roof (painted)",
+        "roof_changed": "Tavan (değişen)" if tr else "Roof (changed)",
+        "trunk_painted": "Bagaj (boyalı)" if tr else "Trunk (painted)",
+        "trunk_changed": "Bagaj (değişen)" if tr else "Trunk (changed)",
+        "fender_painted": "Çamurluk (boyalı)" if tr else "Fender (painted)",
+        "fender_changed": "Çamurluk (değişen)" if tr else "Fender (changed)",
+        "bumper_painted": "Tampon (boyalı)" if tr else "Bumper (painted)",
+        "bumper_changed": "Tampon (değişen)" if tr else "Bumper (changed)",
+    }
+    tbl_shap_waterfall = "\n".join(
+        ["| öznitelik | SHAP (log) | fiyat çarpanı | fiyattaki etki |" if tr else "| feature | SHAP (log) | price multiplier | price effect |", "|---|---:|---:|---:|"]
+        + [
+            f"| {waterfall_labels.get(r['key'], r['key'])} | "
+            f"{'+' if r['phi'] >= 0 else '−'}{_dec_fmt(abs(r['phi']), 4, lang)} | "
+            f"×{_dec_fmt(r['factor'], 3, lang)} | "
+            f"{_spct((r['factor'] - 1.0) * 100.0, 1, lang)} |"
+            for r in ex["top_items"]
+        ]
+    )
+
     ci_lo, ci_hi = fwd["mape_diff_ci"]
     ci_str = f"[{_dec_fmt(ci_lo, 2, lang)}, {_dec_fmt(ci_hi, 2, lang)}]"
     brand_diff = abs(abl["brand_series_model"]["mae"] - abl["series_model"]["mae"])
@@ -481,7 +511,10 @@ def format_context(site_data, lang):
         "ex_pred": _tl(ex["pred_price"], lang),
         "ex_resid_pct": _pct(ex["abs_resid_pct"], 2, lang),
         "ex_base_log": _dec_fmt(ex["base_log"], 4, lang),
+        "ex_base_tl": _tlm(math.expm1(ex["base_log"]), 2, lang),
         "ex_sum_log": f"{'+' if ex['contribution_sum_log'] >= 0 else '−'}{_dec_fmt(abs(ex['contribution_sum_log']), 4, lang)}",
+        "ex_sum_factor": f"×{_dec_fmt(math.exp(ex['contribution_sum_log']), 3, lang)}",
+        "ex_sum_pct": _spct((math.exp(ex["contribution_sum_log"]) - 1.0) * 100.0, 1, lang),
         "gb_drivetrain_miss": _pct(cl["twin_highlight"]["gb_missing_pct"], 1, lang),
         "kb_drivetrain_miss": _pct(cl["twin_highlight"]["kb_missing_pct"], 1, lang),
         "band_le5_pct": _pct(bands["le_5"]["pct"], 1, lang),
@@ -500,6 +533,7 @@ def format_context(site_data, lang):
         "tbl_hit_shown": tbl_hit_shown,
         "tbl_shap_groups": tbl_shap_groups,
         "tbl_shap_models": tbl_shap_models,
+        "tbl_shap_waterfall": tbl_shap_waterfall,
     }
 
 

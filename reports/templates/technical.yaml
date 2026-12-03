@@ -293,9 +293,11 @@ sections:
         {{tbl_shap_models}}
 
         ### 5.3 Medyan hata örneği şelalesi
-        Otomatik seçilen medyan-artık örneği **{{ex_model}} ({{ex_year}}, {{ex_km}})** gerçek fiyatı **{{ex_actual}}**, kat dışı tahmini **{{ex_pred}}** (`|artık| {{ex_resid_pct}}`; taban `{{ex_base_log}}`, katkı toplamı `{{ex_sum_log}}`) olarak hesaplanır.
+        Otomatik seçilen medyan-artık örneği **{{ex_model}} ({{ex_year}}, {{ex_km}})** gerçek fiyatı **{{ex_actual}}**, kat dışı tahmini **{{ex_pred}}** (`|artık| {{ex_resid_pct}}`; taban `{{ex_base_log}}` ≈ **{{ex_base_tl}}**, tüm katkıların toplamı `{{ex_sum_log}}` = **{{ex_sum_factor}}** / **{{ex_sum_pct}}**) olarak hesaplanır. Katkılar log ölçekte toplanır, fiyatta çarpımsal (`exp(phi)`) etki yapar; bu ayrıştırma nedensel değil, modelin tahmini tabandan nasıl kurduğunu gösterir.
 
         ![Medyan hata örneği için SHAP şelale dökümü](figures/{{lang}}-12-shap-waterfall.png)
+
+        {{tbl_shap_waterfall}}
     en:
       heading: "5. How the Model Builds a Price: SHAP"
       body: |
@@ -329,6 +331,8 @@ sections:
         {{tbl_shap_models}}
 
         ### 5.3 Median-error listing waterfall
-        For the automatically chosen median-residual listing **{{ex_model}} ({{ex_year}}, {{ex_km}})**, asking price is **{{ex_actual}}** and OOF prediction is **{{ex_pred}}** (`|residual| {{ex_resid_pct}}`; base `{{ex_base_log}}`, sum of contributions `{{ex_sum_log}}`).
+        For the automatically chosen median-residual listing **{{ex_model}} ({{ex_year}}, {{ex_km}})**, asking price is **{{ex_actual}}** and OOF prediction is **{{ex_pred}}** (`|residual| {{ex_resid_pct}}`; base `{{ex_base_log}}` ≈ **{{ex_base_tl}}**, sum of all contributions `{{ex_sum_log}}` = **{{ex_sum_factor}}** / **{{ex_sum_pct}}**). Contributions add in log space and multiply on price (`exp(phi)`); this decomposes the model's prediction from the fold baseline rather than estimating causal effects.
 
         ![SHAP waterfall breakdown for median-error example](figures/{{lang}}-12-shap-waterfall.png)
+
+        {{tbl_shap_waterfall}}
