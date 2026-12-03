@@ -43,6 +43,8 @@ Raw asking price is strongly right-skewed (**1.62**); transforming via `log1p(pr
 
 ![Spearman correlation heatmap across core numeric features](figures/en-13-spearman.png)
 
+The series × segment matrix maps how median prices step up from segment B into luxury and sports tiers, while black-dotted single-listing cells mark sparse, high-variance niches.
+
 ![Series × segment median price matrix](figures/en-14-series-segment.png)
 
 ### 2.2 Seven-rung hedonic out-of-fold R² ladder
@@ -130,6 +132,8 @@ Out-of-fold log-price R² is **0.9699** with calibration slope **1.0033**; media
 | 10% – 20% | 4,784 | 16.0% |
 | > 20% | 1,208 | 4.0% |
 
+Percentage residuals concentrate nearly symmetrically around zero, with the dashed ±10% band capturing **80.0%** of listings (median |residual| **4.68%**).
+
 ![OOF residual distribution with ±10% band](figures/en-15-error-hist.png)
 
 Large errors (`|residual| > 20%`, **4.0%** · `1,208` listings) drop from **19.0%** in single-listing cells (12.0% at 18+ yrs, 19.1% in F/S segments) to **2.9%** at 100+ comparables.
@@ -143,6 +147,8 @@ Large errors (`|residual| > 20%`, **4.0%** · `1,208` listings) drop from **19.0
 | 5–19 | 5,732 | 4.7% | 3.0% | 1.7% |
 | 20–99 | 16,505 | 3.0% | 1.9% | 1.1% |
 | 100+ | 5,557 | 2.9% | 2.0% | 0.9% |
+
+Predicted price quartiles reveal an opposite risk split: median percentage error nearly halves from Q1 to Q4 (**7.0%** -> **3.5%**), while currency MAE more than doubles (**₺77K** -> **₺171K**, placing **38.9%** of total lira error in Q4).
 
 ![Percentage and lira error by predicted price quartile](figures/en-03-quartile-error.png)
 
@@ -216,11 +222,15 @@ All **29,988** listings are explained via exact TreeSHAP from each listing's out
 | Brand | 0.0001 | 0.0% | 0.0% |
 
 ### 5.2 Direction checks, interaction, and model comparison
-Spearman monotonicity checks confirm direction: age **-0.99**, mileage **-0.96**, power **0.89**. Between ages 0–2 and 18+, the age component shifts predictions by **3.6×** against a **5.7×** median prediction ratio; in the `150–250k km` band LightGBM penalizes mileage more steeply under age 10 (`-0.030` vs `-0.006`).
+The beeswarm shows each listing's log contribution per feature: points right of zero raise the prediction while color encodes feature value (blue low, red high), separating high age/mileage to the left and high power to the right.
 
 ![Out-of-fold SHAP beeswarm across all 29,988 listings](figures/en-10-shap-beeswarm.png)
 
+Dependence curves confirm directional monotonicity (Spearman: age **-0.99**, mileage **-0.96**, power **0.89**); between ages 0-2 and 18+, the age component shifts predictions by **3.6×** against a **5.7×** median prediction ratio.
+
 ![Out-of-fold SHAP dependence curves for age, mileage, and power](figures/en-18-shap-dependence.png)
+
+Age and mileage interact strongly: inside the `150-250k km` band, LightGBM penalizes mileage more steeply for cars under age 10 (`-0.030` vs `-0.006`).
 
 ![Mileage SHAP contribution split by vehicle age](figures/en-19-shap-km-age.png)
 

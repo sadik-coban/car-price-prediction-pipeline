@@ -43,6 +43,8 @@ Ham fiyat dağılımı belirgin sağa çarpıktır (**1,62**); `log1p(fiyat)` d�
 
 ![Temel sayısal özniteliklerde Spearman korelasyon ısı haritası](figures/tr-13-spearman.png)
 
+Seri × segment matrisi fiyatların B segmentinden üst ve spor sınıflara doğru nasıl kademelendiğini, siyah noktayla işaretli tek ilanlık hücrelerin ise nadir ve yüksek varyanslı nişleri oluşturduğunu gösterir.
+
 ![Seri × segment medyan fiyat matrisi](figures/tr-14-series-segment.png)
 
 ### 2.2 Yedi basamaklı hedonik R² merdiveni
@@ -130,6 +132,8 @@ Kat dışı tahminlerde log fiyat R² **0,9699**, kalibrasyon eğimi **1,0033** 
 | %10 – %20 | 4.784 | %16,0 |
 | > %20 | 1.208 | %4,0 |
 
+Yüzde artıklar sıfır etrafında neredeyse simetrik toplanır; kesikli ±%10 bandı ilanların **%80,0** kesimini (medyan |artık| **%4,68**) kapsar.
+
 ![OOF artık dağılımı ve ±%10 bandı](figures/tr-15-error-hist.png)
 
 Büyük hata (`|artık| > %20`, **%4,0** · `1.208` ilan) emsalsiz hücrelerde **%19,0**, 18+ yaşta **%12,0** ve F/S sınıfta **%19,1** iken 100+ emsalli hücrelerde **%2,9** seviyesine düşer.
@@ -143,6 +147,8 @@ Büyük hata (`|artık| > %20`, **%4,0** · `1.208` ilan) emsalsiz hücrelerde *
 | 5–19 | 5.732 | %4,7 | %3,0 | %1,7 |
 | 20–99 | 16.505 | %3,0 | %1,9 | %1,1 |
 | 100+ | 5.557 | %2,9 | %2,0 | %0,9 |
+
+Tahmin çeyreklerinde iki zıt eğilim görülür: yüzde medyan hata ucuzdan pahalıya neredeyse yarıya inerken (**%7,0** -> **%3,5**), ortalama TL hatası iki katından fazla büyür (**₺77K** -> **₺171K**; toplam ₺ hatasının **%38,9** payı Q4'tedir).
 
 ![Çeyreklere göre yüzde hata ve ₺ hata profilleri](figures/tr-03-quartile-error.png)
 
@@ -216,11 +222,15 @@ Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörü
 | Marka | 0,0001 | %0,0 | %0,0 |
 
 ### 5.2 Yön kontrolü, etkileşim ve iki modelin karşılaştırması
-Spearman yön korelasyonları beklenen işarettedir: yaş **-0,99**, kilometre **-0,96**, güç **0,89**. 0–2 yaş ile 18+ yaş arasında modelin yalnızca yaşa yazdığı fark **3,6×** iken aynı grupların medyan tahmin oranı **5,7×**'dir; `150–250 bin km` bandında LightGBM 10 yaş altında km'ye daha belirgin ceza keser (`-0,030` vs `-0,006`).
+Arı kovanı grafiği her ilanın her özellikten aldığı log katkıyı gösterir: sıfırın sağı tahmini yukarı iter, rengi ise özelliğin kendi düzeyini (mavi düşük, kırmızı yüksek) verir; yaş ve kilometrede yüksek değerler sola, motor gücünde sağa yığılır.
 
 ![29.988 ilanın tamamında OOF SHAP arı kovanı](figures/tr-10-shap-beeswarm.png)
 
+Bağımlılık eğrileri yön tutarlılığını doğrular (Spearman: yaş **-0,99**, kilometre **-0,96**, güç **0,89**); 0-2 yaş ile 18+ yaş arasında modelin yalnızca yaşa yazdığı fark **3,6×** iken aynı grupların medyan tahmin oranı **5,7×**'dir.
+
 ![Yaş, kilometre ve güç için OOF SHAP bağımlılık eğrileri](figures/tr-18-shap-dependence.png)
+
+Yaş ve kilometre birlikte etkileşir: `150-250 bin km` bandında LightGBM 10 yaş altındaki araçlarda kilometreye daha belirgin ceza keser (`-0,030` vs `-0,006`).
 
 ![Aynı kilometrede farklı yaş: km'nin SHAP katkısı](figures/tr-19-shap-km-age.png)
 

@@ -461,3 +461,30 @@ SHAP katkıları (`phi`) **log ölçekte toplanır**, TL fiyatta ise **çarpıl�
 ### Yorumlarken Dikkat Edilecek 2 Kural
 1. **Nedensellik değil, model ayrıştırmasıdır:** *"Kapıyı boyasız yapsak fiyat tam +%1,5 artar"* demek değildir; eğitim katının ortalamasına kıyasla LightGBM'in tahmini neden `₺1,85M` kurduğunu gösterir.
 2. **İlişkili özellikler krediyi paylaşabilir:** Yaş, kilometre ve model adı birbirine bağlı olduğundan, bu çubukların arasındaki pay dağılımı (örneğin 2016 yaşın etkisi ile 216 bin km'nin payı) modele özgüdür; ikisinin birleşik etkisi daha kararlıdır.
+
+---
+
+## 11. Brier Skoru ve Brier İyileşmesi (Skill Score) Nedir?
+
+**Brier skoru**, bir modelin verdiği olasılık tahminlerinin (`0` ile `1` arası) gerçekleşen ikili sonuçlarla (`0` veya `1`) ne kadar örtüştüğünü ölçen **ortalama kareli hatadır (probability MSE)** ([`notebooks/lib/interval.py`](../notebooks/lib/interval.py)):
+
+- `Brier = mean((p_i - y_i)^2)`
+  - `p_i`: Modelin i. ilan için verdiği `±%10` isabet olasılığı (ör. `0,85`)
+  - `y_i`: Gerçekten `±%10` içine girdiyse `1`, girmediyse `0`
+- **Küçük olması iyidir:** `0` kusursuz tahmin, `0,25` ise kör %50 yazı-tura tahminidir. Hem **kalibrasyonu** (olasılıklar doğru mu) hem **ayrıştırmayı** (kolay ve zor araçları ayırabiliyor mu) birlikte ölçer.
+
+### Brier İyileşmesi (Brier Skill Score, `%12,2`)
+
+Brier skoru tek başına bağlama göre değişir; çünkü genel isabet oranı zaten `%78,3` ise herkese körü körüne *"olasılık %78,3"* diyen sabit bir taban bile yaklaşık `p * (1 - p) ≈ 0,170` Brier skoru alır. **Brier Skill Score (BSS)**, modelimizin bu sabit tabana göre Brier hatasını yüzde kaç azalttığını ölçer:
+
+- `skill_pct = 100 * (1 - brier_model / brier_constant)`
+  - `> 0`: Sabit tabandan daha iyi (araçlar arası risk farkını yakalıyor).
+  - `= 0`: Sabit tahminle aynı.
+  - `< 0`: Sabit tahminden kötü.
+- **Bizim sonuçlarımız:** `Brier = 0,1493` (sabit taban `~0,170` üzerinde **`%12,2`** iyileşme).
+
+```python
+brier = float(np.mean((p_hit - hit) ** 2))
+constant = float(np.mean((hit.mean() - hit) ** 2))
+skill_pct = 100 * (1 - brier / constant)
+```

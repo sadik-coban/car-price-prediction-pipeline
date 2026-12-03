@@ -62,6 +62,8 @@ sections:
 
         ![Temel sayısal özniteliklerde Spearman korelasyon ısı haritası](figures/{{lang}}-13-spearman.png)
 
+        Seri × segment matrisi fiyatların B segmentinden üst ve spor sınıflara doğru nasıl kademelendiğini, siyah noktayla işaretli tek ilanlık hücrelerin ise nadir ve yüksek varyanslı nişleri oluşturduğunu gösterir.
+
         ![Seri × segment medyan fiyat matrisi](figures/{{lang}}-14-series-segment.png)
 
         ### 2.2 Yedi basamaklı hedonik R² merdiveni
@@ -88,6 +90,8 @@ sections:
         Raw asking price is strongly right-skewed (**{{skew_raw}}**); transforming via `log1p(price)` lowers skewness to **{{skew_log}}** so relative errors weigh evenly across tiers. Directional Theil's U shows `model` nearly determines `series` (**{{theils_s_given_m}}** vs reverse **{{theils_m_given_s}}**). Clean derived segments replace the portal's corrupt raw `G` tag (`{{raw_g_seg}}` mislabelled MPV listings). Among numeric features, the strongest Spearman correlation pairs vehicle age with mileage (**{{spearman_age_km}}**).
 
         ![Spearman correlation heatmap across core numeric features](figures/{{lang}}-13-spearman.png)
+
+        The series × segment matrix maps how median prices step up from segment B into luxury and sports tiers, while black-dotted single-listing cells mark sparse, high-variance niches.
 
         ![Series × segment median price matrix](figures/{{lang}}-14-series-segment.png)
 
@@ -190,6 +194,8 @@ sections:
 
         {{tbl_error_bands}}
 
+        Yüzde artıklar sıfır etrafında neredeyse simetrik toplanır; kesikli ±%10 bandı ilanların **{{within_10_pct}}** kesimini (medyan |artık| **{{abs_median_pct}}**) kapsar.
+
         ![OOF artık dağılımı ve ±%10 bandı](figures/{{lang}}-15-error-hist.png)
 
         Büyük hata (`|artık| > %20`, **{{large_pct}}** · `{{large_n}}` ilan) emsalsiz hücrelerde **{{large_comp1_pct}}**, {{old_age}}+ yaşta **{{large_age18_pct}}** ve F/S sınıfta **{{large_fs_pct}}** iken 100+ emsalli hücrelerde **{{large_comp100_pct}}** seviyesine düşer.
@@ -197,6 +203,8 @@ sections:
         ![Emsali az olan modelde hata büyük — model başına medyan hata](figures/{{lang}}-17-n-vs-error.png)
 
         {{tbl_comp_buckets}}
+
+        Tahmin çeyreklerinde iki zıt eğilim görülür: yüzde medyan hata ucuzdan pahalıya neredeyse yarıya inerken (**{{q1_med_pct}}** -> **{{q4_med_pct}}**), ortalama TL hatası iki katından fazla büyür (**{{q1_mae_k}}** -> **{{q4_mae_k}}**; toplam ₺ hatasının **{{q4_tl_share}}** payı Q4'tedir).
 
         ![Çeyreklere göre yüzde hata ve ₺ hata profilleri](figures/{{lang}}-03-quartile-error.png)
 
@@ -229,6 +237,8 @@ sections:
 
         {{tbl_error_bands}}
 
+        Percentage residuals concentrate nearly symmetrically around zero, with the dashed ±10% band capturing **{{within_10_pct}}** of listings (median |residual| **{{abs_median_pct}}**).
+
         ![OOF residual distribution with ±10% band](figures/{{lang}}-15-error-hist.png)
 
         Large errors (`|residual| > 20%`, **{{large_pct}}** · `{{large_n}}` listings) drop from **{{large_comp1_pct}}** in single-listing cells ({{large_age18_pct}} at {{old_age}}+ yrs, {{large_fs_pct}} in F/S segments) to **{{large_comp100_pct}}** at 100+ comparables.
@@ -236,6 +246,8 @@ sections:
         ![Fewer comparables, larger error — median error per car model](figures/{{lang}}-17-n-vs-error.png)
 
         {{tbl_comp_buckets}}
+
+        Predicted price quartiles reveal an opposite risk split: median percentage error nearly halves from Q1 to Q4 (**{{q1_med_pct}}** -> **{{q4_med_pct}}**), while currency MAE more than doubles (**{{q1_mae_k}}** -> **{{q4_mae_k}}**, placing **{{q4_tl_share}}** of total lira error in Q4).
 
         ![Percentage and lira error by predicted price quartile](figures/{{lang}}-03-quartile-error.png)
 
@@ -278,11 +290,15 @@ sections:
         {{tbl_shap_groups}}
 
         ### 5.2 Yön kontrolü, etkileşim ve iki modelin karşılaştırması
-        Spearman yön korelasyonları beklenen işarettedir: yaş **{{sp_age}}**, kilometre **{{sp_km}}**, güç **{{sp_hp}}**. 0–2 yaş ile 18+ yaş arasında modelin yalnızca yaşa yazdığı fark **{{age_ratio}}×** iken aynı grupların medyan tahmin oranı **{{pred_ratio}}×**'dir; `150–250 bin km` bandında LightGBM 10 yaş altında km'ye daha belirgin ceza keser (`{{km_young_med}}` vs `{{km_old_med}}`).
+        Arı kovanı grafiği her ilanın her özellikten aldığı log katkıyı gösterir: sıfırın sağı tahmini yukarı iter, rengi ise özelliğin kendi düzeyini (mavi düşük, kırmızı yüksek) verir; yaş ve kilometrede yüksek değerler sola, motor gücünde sağa yığılır.
 
         ![{{shap_n}} ilanın tamamında OOF SHAP arı kovanı](figures/{{lang}}-10-shap-beeswarm.png)
 
+        Bağımlılık eğrileri yön tutarlılığını doğrular (Spearman: yaş **{{sp_age}}**, kilometre **{{sp_km}}**, güç **{{sp_hp}}**); 0-2 yaş ile 18+ yaş arasında modelin yalnızca yaşa yazdığı fark **{{age_ratio}}×** iken aynı grupların medyan tahmin oranı **{{pred_ratio}}×**'dir.
+
         ![Yaş, kilometre ve güç için OOF SHAP bağımlılık eğrileri](figures/{{lang}}-18-shap-dependence.png)
+
+        Yaş ve kilometre birlikte etkileşir: `150-250 bin km` bandında LightGBM 10 yaş altındaki araçlarda kilometreye daha belirgin ceza keser (`{{km_young_med}}` vs `{{km_old_med}}`).
 
         ![Aynı kilometrede farklı yaş: km'nin SHAP katkısı](figures/{{lang}}-19-shap-km-age.png)
 
@@ -316,11 +332,15 @@ sections:
         {{tbl_shap_groups}}
 
         ### 5.2 Direction checks, interaction, and model comparison
-        Spearman monotonicity checks confirm direction: age **{{sp_age}}**, mileage **{{sp_km}}**, power **{{sp_hp}}**. Between ages 0–2 and 18+, the age component shifts predictions by **{{age_ratio}}×** against a **{{pred_ratio}}×** median prediction ratio; in the `150–250k km` band LightGBM penalizes mileage more steeply under age 10 (`{{km_young_med}}` vs `{{km_old_med}}`).
+        The beeswarm shows each listing's log contribution per feature: points right of zero raise the prediction while color encodes feature value (blue low, red high), separating high age/mileage to the left and high power to the right.
 
         ![Out-of-fold SHAP beeswarm across all {{shap_n}} listings](figures/{{lang}}-10-shap-beeswarm.png)
 
+        Dependence curves confirm directional monotonicity (Spearman: age **{{sp_age}}**, mileage **{{sp_km}}**, power **{{sp_hp}}**); between ages 0-2 and 18+, the age component shifts predictions by **{{age_ratio}}×** against a **{{pred_ratio}}×** median prediction ratio.
+
         ![Out-of-fold SHAP dependence curves for age, mileage, and power](figures/{{lang}}-18-shap-dependence.png)
+
+        Age and mileage interact strongly: inside the `150-250k km` band, LightGBM penalizes mileage more steeply for cars under age 10 (`{{km_young_med}}` vs `{{km_old_med}}`).
 
         ![Mileage SHAP contribution split by vehicle age](figures/{{lang}}-19-shap-km-age.png)
 
