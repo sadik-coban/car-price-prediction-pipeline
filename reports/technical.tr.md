@@ -191,7 +191,7 @@ Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörü
 | 10’da 9 | 8.483 | %94,2 |
 
 ### 4.3 Tek ileri test ve veri sınırımız (neden PSI/drift yok?)
-`2026-03-21` tarihine kadarki **21.099** ilandan eğitilip ilk kez `2026-06-27` taramasında görülen **8.889** yeni ilanda test edildiğinde MAPE **%6,60 → %6,78** (`+0,18` puan, %95 küme bootstrap [0,10, 0,26]), ölçek kapsaması **%86,8** (emsalsizde **%88,5**) ve isabet olasılığı öngörü **%79,1** / gerçekleşen **%75,1** ölçülür. Taramalar düzensiz aralıklarla alınan stok dökümleri olduğu ve ilanların büyük bölümünü paylaştığı için taramalar arası ham dağılım testleri (PSI/KS/EMD) piyasa kaymasını hayatta kalma ve bileşim etkisinden ayıramaz; bu nedenle zaman sınırı yalnızca bu tek ileri test ile dürüstçe raporlanır.
+`2026-03-21` tarihine kadarki **21.099** ilandan eğitilip ilk kez `2026-06-27` taramasında görülen **8.889** yeni ilanda test edildiğinde MAPE **%6,60 → %6,78** (`+0,18` puan, %95 küme bootstrap [0,10, 0,26]), ölçek kapsaması **%86,8** (emsalsizde **%88,5**) ve isabet olasılığı öngörü **%79,1** / gerçekleşen **%75,1** ölçülür. Son taramadaki yeni ilanlar zamanı görmeyen modelin tahmininden ortalama **+%2,5** (medyan **+%2,0**) yukarıda kaldığı için hem aralık kapsaması hem ±%10 isabet oranı birkaç puan geriler; ancak güven dilimleri boyunca sıralama korunur. Taramalar düzensiz aralıklarla alınan stok dökümleri olduğu ve ilanların büyük bölümünü paylaştığı için taramalar arası ham dağılım testleri (PSI/KS/EMD) piyasa kaymasını hayatta kalma ve bileşim etkisinden ayıramaz; bu nedenle zaman sınırı yalnızca bu tek ileri test ile dürüstçe raporlanır.
 
 ## 5. Model Kararı Nasıl Kuruyor: SHAP
 

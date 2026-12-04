@@ -191,7 +191,7 @@ Derived from the same nested scores, ±10% hit probability is calibrated out-of-
 | 9 out of 10 | 8,483 | 94.2% |
 
 ### 4.3 Single forward test and time boundary (why PSI/drift is excluded)
-Trained on **21,099** listings seen up to `2026-03-21` and tested on **8,889** new listings first appearing in `2026-06-27`, MAPE edges from **6.60%** to **6.78%** (`+0.18` pts, 95% cluster CI [0.10, 0.26]), scale coverage reaches **86.8%** (**88.5%** with zero comparables), and observed ±10% hits read **75.1%** vs **79.1%** predicted. Because snapshots are irregular stock dumps sharing overlapping ads, cross-snapshot PSI/KS/EMD mixes market movement with listing survival and composition shift and is therefore excluded in favor of this single clean forward test.
+Trained on **21,099** listings seen up to `2026-03-21` and tested on **8,889** new listings first appearing in `2026-06-27`, MAPE edges from **6.60%** to **6.78%** (`+0.18` pts, 95% cluster CI [0.10, 0.26]), scale coverage reaches **86.8%** (**88.5%** with zero comparables), and observed ±10% hits read **75.1%** vs **79.1%** predicted. Because new listings in the latest snapshot sit **+2.5%** higher on average (median **+2.0%**) than the time-agnostic model predicts, both interval coverage and the ±10% hit rate slip by a few points, while ranking across confidence deciles holds. Because snapshots are irregular stock dumps sharing overlapping ads, cross-snapshot PSI/KS/EMD mixes market movement with listing survival and composition shift and is therefore excluded in favor of this single clean forward test.
 
 ## 5. How the Model Builds a Price: SHAP
 
