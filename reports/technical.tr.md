@@ -267,3 +267,15 @@ Otomatik seçilen medyan-artık örneği **520i Executive (2016, 216.000 km)** g
 | Kapı (boyalı) | −0,0155 | ×0,985 | −₺28K (−%1,5) | ₺1.778.547 |
 | Diğer (19 kalem) | +0,0381 | ×1,039 | +₺69K (+%3,9) | ₺1.847.627 |
 | **Final tahmin** | **14,4294** | **×1,139** | **+₺225K (+%13,9)** | **₺1.847.627** |
+
+## 6. Sınırlamalar ve Sonuç
+
+### 6.1 Sınırlamalar
+- **Kapsam:** Veri seti yalnızca TR plakalı BMW ve Audi binek ilanlarını kapsar (29.988 tekil ilan, ₺6,5M fiyat tavanı, azami 21 yaş; elektrikli araç ve SUV kategorisi hariçtir); diğer markalara genellenebilirlik ölçülmemiştir.
+- **Hedef tanımı:** Model pazarlık sonrası gerçekleşen satış fiyatını değil **ilan fiyatını** tahmin eder.
+- **Gözlemsel ilişkiler:** Hedonik katsayılar ve SHAP ayrıştırmaları nedensel müdahale etkisi değil, veri ve model içi ilişkileri özetler.
+- **Eksik hasar bildirimleri ve gözlenmeyen özellikler:** Kaporta panellerindeki %15,3 ve ağır hasar kaydındaki %68,2 *"belirtilmemiş"* yanıtı bilinçli olarak orijinal (`0`) işlenir; hasar şiddeti ile forma yansımayan opsiyonlar veya modifiyeler modele girmez.
+- **Zaman sınırı:** Model zamanı özellik olarak görmez; yeni taramalar eklendikçe ileri test hatası (%6,78) ve aralık kapsaması (%86,8) izlenerek periyodik yeniden eğitim gerekir.
+
+### 6.2 Sonuç ve kaynak kod
+Tekilleştirilmiş 29.988 ilan üzerinde LightGBM nokta tahmini (**₺109.776** MAE, **%6,49** MAPE, R² **0,9745**) karşılaştırılabilir medyan bazını (**₺191.224** MAE, **%11,20** MAPE) belirgin biçimde aşar; ölçek tabanlı %90 aralık (**%90,09** kapsama) ve kat dışı TreeSHAP dökümü tahmini belirsizlik ve açıklanabilirlik katmanlarıyla tamamlar. Tüm analiz kodu, yeniden üretilebilir 5 defter ve doğrulama testleri GitHub deposunda yer alır: [car-price-prediction-pipeline](https://github.com/sadik-coban/car-price-prediction-pipeline).

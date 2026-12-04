@@ -356,3 +356,29 @@ sections:
         ![SHAP waterfall breakdown for median-error example](figures/{{lang}}-12-shap-waterfall.png)
 
         {{tbl_shap_waterfall}}
+
+  - id: limitations_summary
+    tr:
+      heading: "6. Sınırlamalar ve Sonuç"
+      body: |
+        ### 6.1 Sınırlamalar
+        - **Kapsam:** Veri seti yalnızca TR plakalı BMW ve Audi binek ilanlarını kapsar ({{n_listings}} tekil ilan, {{price_cap_m}} fiyat tavanı, azami {{max_age}} yaş; elektrikli araç ve SUV kategorisi hariçtir); diğer markalara genellenebilirlik ölçülmemiştir.
+        - **Hedef tanımı:** Model pazarlık sonrası gerçekleşen satış fiyatını değil **ilan fiyatını** tahmin eder.
+        - **Gözlemsel ilişkiler:** Hedonik katsayılar ve SHAP ayrıştırmaları nedensel müdahale etkisi değil, veri ve model içi ilişkileri özetler.
+        - **Eksik hasar bildirimleri ve gözlenmeyen özellikler:** Kaporta panellerindeki {{panel_unspec_pct}} ve ağır hasar kaydındaki {{heavy_unspec_pct}} *"belirtilmemiş"* yanıtı bilinçli olarak orijinal (`0`) işlenir; hasar şiddeti ile forma yansımayan opsiyonlar veya modifiyeler modele girmez.
+        - **Zaman sınırı:** Model zamanı özellik olarak görmez; yeni taramalar eklendikçe ileri test hatası ({{fwd_mape}}) ve aralık kapsaması ({{fwd_scale_cov}}) izlenerek periyodik yeniden eğitim gerekir.
+
+        ### 6.2 Sonuç ve kaynak kod
+        Tekilleştirilmiş {{n_listings}} ilan üzerinde LightGBM nokta tahmini (**{{lgb_mae}}** MAE, **{{lgb_mape}}** MAPE, R² **{{lgb_r2}}**) karşılaştırılabilir medyan bazını (**{{base_mae}}** MAE, **{{base_mape}}** MAPE) belirgin biçimde aşar; ölçek tabanlı %90 aralık (**{{scale_cov}}** kapsama) ve kat dışı TreeSHAP dökümü tahmini belirsizlik ve açıklanabilirlik katmanlarıyla tamamlar. Tüm analiz kodu, yeniden üretilebilir 5 defter ve doğrulama testleri GitHub deposunda yer alır: [car-price-prediction-pipeline](https://github.com/sadik-coban/car-price-prediction-pipeline).
+    en:
+      heading: "6. Limitations and Summary"
+      body: |
+        ### 6.1 Limitations
+        - **Scope:** The dataset covers TR-plated BMW and Audi passenger listings only ({{n_listings}} deduplicated listings, {{price_cap_m}} price cap, max age {{max_age}}; electric vehicles and SUVs excluded); generalization to other brands is untested.
+        - **Target definition:** The model estimates **asking prices**, not negotiated transaction prices.
+        - **Observational estimates:** Both hedonic coefficients and SHAP decompositions summarize empirical and model-internal associations rather than causal interventions.
+        - **Unspecified damage and unobserved attributes:** Seller *"unspecified"* answers in body panels ({{panel_unspec_pct}}) and heavy damage ({{heavy_unspec_pct}}) are intentionally encoded as original (`0`); damage severity and unstructured options or aftermarket modifications are unseen.
+        - **Time boundary:** The model is time-agnostic; as new snapshots arrive, forward-test error ({{fwd_mape}}) and interval coverage ({{fwd_scale_cov}}) should be monitored and the model retrained periodically.
+
+        ### 6.2 Summary and source code
+        Across {{n_listings}} deduplicated listings, LightGBM point estimation (**{{lgb_mae}}** MAE, **{{lgb_mape}}** MAPE, R² **{{lgb_r2}}**) substantially outperforms the comparable-median baseline (**{{base_mae}}** MAE, **{{base_mape}}** MAPE), while the scale-based 90% interval (**{{scale_cov}}** coverage) and out-of-fold TreeSHAP breakdown add calibrated uncertainty and interpretability. Full pipeline code, all 5 reproducible notebooks, and verification tests are available on GitHub: [car-price-prediction-pipeline](https://github.com/sadik-coban/car-price-prediction-pipeline).
