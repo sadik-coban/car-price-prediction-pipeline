@@ -88,6 +88,7 @@ Başlık sayıları bilerek değişirse `python tools/build_notebooks.py --accep
 - [Veritabanı notları](docs/database.md) ([English](docs/database.en.md)): yarı ham `cars.duckdb`, gözlenen değerler kaydı ve API için `cars_gold.duckdb` sözleşmesi
 - [Kararlar ve sınırlar](docs/decisions.md) ([English](docs/decisions.en.md)): yöntem seçimleri, gizlilik sınırları ve tarihsel kayıtlar
 - [Defter zayıflıkları ve açık noktalar](docs/notebook-weaknesses.md): bilinen sınırlamalar, otomatik test kapsamı ve kapatılan maddeler
+- [Teknik sözlük](docs/glossary.md) ([English](docs/glossary.en.md)): raporlarda geçen 28 temel istatistik, modelleme, kalibrasyon ve SHAP teriminin kısa açıklamaları
 - [Açık fikirler](backlog/ideas.md): mevcut kapsam dışında bırakılan sonraki iyileştirme fikirleri
 
 ---

@@ -88,6 +88,7 @@ When a deliberate analysis change moves headline numbers, accept the updated bas
 - [Database notes](docs/database.en.md) ([Türkçe](docs/database.md)): semi-raw `cars.duckdb`, observed-values register, and the `cars_gold.duckdb` API contract
 - [Decisions and limits](docs/decisions.en.md) ([Türkçe](docs/decisions.md)): methodology choices, privacy boundaries, and historical audit log
 - [Notebook weaknesses and open points](docs/notebook-weaknesses.md) (Turkish): known limitations, test coverage, and closed items
+- [Technical glossary](docs/glossary.en.md) ([Türkçe](docs/glossary.md)): plain-language definitions for 28 core metric, modelling, calibration, and SHAP terms used across the reports
 - [Backlog ideas](backlog/ideas.md): future improvements intentionally left outside the current scope
 
 ---
