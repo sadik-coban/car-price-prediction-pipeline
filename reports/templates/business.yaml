@@ -93,7 +93,7 @@ sections:
 
         - **Percentage error is largest on cheap cars:** median absolute error is **{{q1_med_pct}}** in the cheapest quartile (below {{q1_bound_m}}) compared to **{{q4_med_pct}}** in the costliest quartile (above {{q3_bound_m}}).
         - **Currency error is largest on expensive cars:** **{{q4_tl_share}}** of total ₺ error sits in the top quartile (average error **{{q4_mae_k}}** vs **{{q1_mae_k}}** in the bottom quartile).
-        - **Large errors (±20%+) cluster in sparse niches:** compared to **{{large_pct}}** overall, large error rates rise to **{{large_comp1_pct}}** for comparable-less listings, **{{large_age18_pct}}** for {{old_age}}+ year cars, and **{{large_fs_pct}}** for luxury/sports (F/S) cars, while falling to **{{large_comp100_pct}}** when 100+ comparables exist.
+        - **Large error rates (±20%+) spike in sparse niches:** compared to **{{large_pct}}** overall, large error rates rise to **{{large_comp1_pct}}** for comparable-less listings, **{{large_age18_pct}}** for {{old_age}}+ year cars, and **{{large_fs_pct}}** for luxury/sports (F/S) cars, while falling to **{{large_comp100_pct}}** when 100+ comparables exist.
 
         ![Percentage and lira error by predicted price quartile](figures/{{lang}}-03-quartile-error.png)
 

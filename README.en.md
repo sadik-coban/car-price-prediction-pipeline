@@ -74,10 +74,10 @@ Each notebook is authored as a Jupytext `percent`-format Python script (`noteboo
 
 | # | notebook | scope |
 |---|---|---|
-| 1 | [notebooks/1_data_and_cleaning.ipynb](notebooks/1_data_and_cleaning.ipynb) | Loading, deduplication, leakage checks, engine interval rule, unspecified panels, missingness taxonomy |
+| 1 | [notebooks/1_data_and_cleaning.ipynb](notebooks/1_data_and_cleaning.ipynb) | Loading, deduplication, plate scope, collection filters, engine interval rule, unspecified panels, missingness taxonomy |
 | 2 | [notebooks/2_what_drives_price.ipynb](notebooks/2_what_drives_price.ipynb) | Feature dependence, segment derivation, log-price target, market distributions, hedonic regression |
 | 3 | [notebooks/3_price_model.ipynb](notebooks/3_price_model.ipynb) | Model comparison, simple baselines, brand ablation, LOFO feature contribution, final LightGBM model |
-| 4 | [notebooks/4_errors_and_interval.ipynb](notebooks/4_errors_and_interval.ipynb) | Residuals, large errors, vehicle-adaptive 90% interval, hit probability, forward test, free text |
+| 4 | [notebooks/4_errors_and_interval.ipynb](notebooks/4_errors_and_interval.ipynb) | Residuals, large errors, vehicle-adaptive 90% interval, hit probability, served interval, forward test |
 | 5 | [notebooks/5_shap.ipynb](notebooks/5_shap.ipynb) | Out-of-fold SHAP values, single-listing waterfall, feature shares, dependence curves, LightGBM vs CatBoost |
 
 ---

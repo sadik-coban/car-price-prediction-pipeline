@@ -38,7 +38,7 @@ Across all listings, median error is **4.68%** and **80.0%** fall within ±10% o
 
 - **Percentage error is largest on cheap cars:** median absolute error is **6.9%** in the cheapest quartile (below ₺1.15M) compared to **3.5%** in the costliest quartile (above ₺2.26M).
 - **Currency error is largest on expensive cars:** **38.9%** of total ₺ error sits in the top quartile (average error **₺171K** vs **₺77K** in the bottom quartile).
-- **Large errors (±20%+) cluster in sparse niches:** compared to **4.0%** overall, large error rates rise to **19.0%** for comparable-less listings, **12.0%** for 18+ year cars, and **19.1%** for luxury/sports (F/S) cars, while falling to **2.9%** when 100+ comparables exist.
+- **Large error rates (±20%+) spike in sparse niches:** compared to **4.0%** overall, large error rates rise to **19.0%** for comparable-less listings, **12.0%** for 18+ year cars, and **19.1%** for luxury/sports (F/S) cars, while falling to **2.9%** when 100+ comparables exist.
 
 ![Percentage and lira error by predicted price quartile](figures/en-03-quartile-error.png)
 

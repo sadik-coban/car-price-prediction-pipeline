@@ -74,10 +74,10 @@ Defterlerin kaynağı `notebooks/<ad>.py` (Jupytext `percent` biçimi), okunan v
 
 | # | defter | konu |
 |---|---|---|
-| 1 | [notebooks/1_data_and_cleaning.ipynb](notebooks/1_data_and_cleaning.ipynb) | Veri yükleme, tekilleştirme, sızıntı denetimi, motor aralığı kuralı, belirtilmemiş paneller ve eksiklik sınıfları |
+| 1 | [notebooks/1_data_and_cleaning.ipynb](notebooks/1_data_and_cleaning.ipynb) | Veri yükleme, tekilleştirme, plaka kapsamı, toplama filtreleri, motor aralığı kuralı, belirtilmemiş paneller ve eksiklik sınıfları |
 | 2 | [notebooks/2_what_drives_price.ipynb](notebooks/2_what_drives_price.ipynb) | Değişken bağımlılıkları, segment türetimi, log fiyat hedefi, piyasa dağılımları ve hedonik regresyon |
 | 3 | [notebooks/3_price_model.ipynb](notebooks/3_price_model.ipynb) | Model karşılaştırması, taban kurallar, marka ablasyonu, LOFO öznitelik katkısı ve son LightGBM modeli |
-| 4 | [notebooks/4_errors_and_interval.ipynb](notebooks/4_errors_and_interval.ipynb) | Artıklar, büyük hatalar, araç bazlı ölçekli %90 tahmin aralığı, isabet olasılığı, ileri test ve serbest metin |
+| 4 | [notebooks/4_errors_and_interval.ipynb](notebooks/4_errors_and_interval.ipynb) | Artıklar, büyük hatalar, araç bazlı ölçekli %90 tahmin aralığı, isabet olasılığı, servis edilen aralık ve ileri test |
 | 5 | [notebooks/5_shap.ipynb](notebooks/5_shap.ipynb) | Kat dışı SHAP değerleri, örnek ilan şelalesi, öznitelik payları, bağımlılık eğrileri ve LightGBM / CatBoost kıyası |
 
 ---
@@ -119,5 +119,5 @@ Başlık sayıları bilerek değişirse `python tools/build_notebooks.py --accep
 ### Depo dışında bırakılanlar (`.gitignore`)
 
 - `data/`: Ham tarama dosyaları, `cars.duckdb`, `cars_gold.duckdb`, model/OOF önbellekleri ve büyük artefaktlar (kök-çapalı `/data/` kuralıyla dışarıda tutulur).
-- `archive/`: Eski zincirden kalan yedekler, deneyler, dondurulmuş eski çıktılar, tamamlanmış planlar (`plans-completed/`) ve geri çekilen planlar (`plans-withdrawn/`). Dizin: [`archive/README.md`](archive/README.md).
+- `archive/`: Eski zincirden kalan yedekler, deneyler, dondurulmuş eski çıktılar, tamamlanmış planlar (`plans-completed/`) ve geri çekilen planlar (`plans-withdrawn/`). Dizin: `archive/README.md`.
 - `.claude/`, `.env`, `.venv/`, `.venv-tool/`: Yerel ortam, gizli anahtarlar ve ajan yapılandırmaları.
