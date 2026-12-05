@@ -59,7 +59,7 @@ Varyans ayrıştırmasında benzersiz durum katkısı **0,1049**, benzersiz kiml
 ![Yedi hedonik spesifikasyonun kat dışı R² merdiveni](figures/tr-06-hedonic-ladder.png)
 
 ### 2.3 Kontrollü etkiler ve doğrusal olmayan örüntüler
-Tipik araç merkezinde (`11` yaş, `181.000` km) ve **aynı araç modeli içinde** kestirilen yıllık yaş farkı **−%5,8**, 100 bin km farkı **−%14,8**, ağır hasar kaydı **−%12,5**, değişen parça **−%3,1**, boyalı parça **−%1,0** düzeyindedir. Kimlik kontrolsüz bakıldığında km etkisi zayıflar (**−%10,2**) ve `+100 hp` sınıf etkisini yutarak **+%50,1** görünür. Aynı araç modeli içinde `+100 hp` (**+%19,3**) ve `+1 litre` (**+%5,97**) çok dar değişim aralıkları nedeniyle geniştir. Esnek yıllık basamaklarda yaş farkı 5–10 yaşta **−%6,8**, 15–20 yaşta **−%4,7** olarak ölçülür; boyalı parça ilk parçada **−%2,3** ile belirgindir.
+Tipik araç merkezinde (`11` yaş, `181.000` km) ve **aynı araç modeli içinde** kestirilen yıllık yaş farkı **−%5,8**, 100 bin km farkı **−%14,8**, ağır hasar kaydı **−%12,5**, değişen parça **−%3,1**, boyalı parça **−%1,0** düzeyindedir. Kimlik kontrolsüz bakıldığında km etkisi zayıflar (**−%10,2**) ve `+100 hp` sınıf etkisini yutarak **+%50,2** görünür. Aynı araç modeli içinde `+100 hp` (**+%19,3**) ve `+1 litre` (**+%5,97**) çok dar değişim aralıkları nedeniyle geniştir. Esnek yıllık basamaklarda yaş farkı 5–10 yaşta **−%6,8**, 15–20 yaşta **−%4,7** olarak ölçülür; boyalı parça ilk parçada **−%2,3** ile belirgindir.
 
 ![Segment kontrolü ve araç modeli kontrolü altında hedonik etkiler](figures/tr-02-hedonic-effects.png)
 
@@ -121,7 +121,7 @@ Yalnız marka verildiğinde MAPE **%8,80** iken seri+model ile **%6,49** olur; �
 ## 4. Hatalar, Ölçek Aralığı, İsabet Olasılığı ve İleri Test
 
 ### 4.1 Artık profili ve büyük hatalar
-Kat dışı tahminlerde log fiyat R² **0,9699**, kalibrasyon eğimi **1,0033** olarak ölçülür; yüzde medyan |artık| **%4,68** ve ±%10 içindeki ilan oranı **%80,0** düzeyindedir (ilanların **%52,6** kesimi `≤%5` bandında, **%4,0** kesimi `>%20` bandında). Çeyreklere inildiğinde en ucuz çeyrekte (`Q1`) yüzde medyan hata **%7,0**, en pahalı çeyrekte (`Q4`) ise ₺ hatasının payı **%38,9** (`₺171K` MAE) olur. En büyük 100 lira hatasında **73** eksik tahmin görünmesi yönlü yanlılıktan değil log-lira ölçeğinin simetrisinden gelir (simetrik yazı-tura beklentisi **67,8**).
+Kat dışı tahminlerde log fiyat R² **0,9699**, kalibrasyon eğimi **1,0033** olarak ölçülür; yüzde medyan |artık| **%4,68** ve ±%10 içindeki ilan oranı **%80,0** düzeyindedir (ilanların **%52,6** kesimi `≤%5` bandında, **%4,0** kesimi `>%20` bandında). Çeyreklere inildiğinde en ucuz çeyrekte (`Q1`) yüzde medyan hata **%6,9**, en pahalı çeyrekte (`Q4`) ise ₺ hatasının payı **%38,9** (`₺171K` MAE) olur. En büyük 100 lira hatasında **73** eksik tahmin görünmesi yönlü yanlılıktan değil log-lira ölçeğinin simetrisinden gelir (simetrik yazı-tura beklentisi **67,8**).
 
 ![Tahmin vs Gerçek — OOF kalibrasyon diyagonali](figures/tr-16-pred-vs-true.png)
 
@@ -148,7 +148,7 @@ Büyük hata (`|artık| > %20`, **%4,0** · `1.208` ilan) emsalsiz hücrelerde *
 | 20–99 | 16.505 | %3,0 | %1,9 | %1,1 |
 | 100+ | 5.557 | %2,9 | %2,0 | %0,9 |
 
-Tahmin çeyreklerinde iki zıt eğilim görülür: yüzde medyan hata ucuzdan pahalıya neredeyse yarıya inerken (**%7,0** -> **%3,5**), ortalama TL hatası iki katından fazla büyür (**₺77K** -> **₺171K**; toplam ₺ hatasının **%38,9** payı Q4'tedir).
+Tahmin çeyreklerinde iki zıt eğilim görülür: yüzde medyan hata ucuzdan pahalıya neredeyse yarıya inerken (**%6,9** -> **%3,5**), ortalama TL hatası iki katından fazla büyür (**₺77K** -> **₺171K**; toplam ₺ hatasının **%38,9** payı Q4'tedir).
 
 ![Çeyreklere göre yüzde hata ve ₺ hata profilleri](figures/tr-03-quartile-error.png)
 
@@ -165,13 +165,13 @@ Tahmin çeyreklerinde iki zıt eğilim görülür: yüzde medyan hata ucuzdan pa
 ### 4.2 Çapraz kalibreli ölçek aralığı ve ±%10 isabet olasılığı
 Eski tek pay (`q = 0,1412`) genelde **%89,99** kapsasa da Q1'de **%81,0**, emsalsizde **%70,7** kapsamaya düşüyor ve girdi eksenlerinde **18** grupta hedeften ≥5 puan sapıyordu. Araç özelliklerine duyarlı **ölçek modeli** (`k = 2,0874`) aynı çapraz kalibrasyonda **%90,09** genel kapsama, **%89,9** Q1 kapsaması, **%90,3** emsalsiz kapsama ve **0** sapan grupla daha keskin aralık skoru (`0,3657` vs `0,4211`) verir; ilanların **%62,4** bölümünde tek paydan dardır.
 
-![90% aralık kapsaması: tek pay vs ölçek modeli](figures/tr-04-interval-coverage.png)
+![%90 aralık kapsaması: tek pay vs ölçek modeli](figures/tr-04-interval-coverage.png)
 
 | çeyrek | tahmin bandı | eski tek pay (%90) | ölçek modeli (%90) |
 |---|---|---:|---:|
 | Q1 | < ₺1,15M | %81,0 | %89,9 |
 | Q2 | ₺1,15M – ₺1,53M | %91,0 | %90,2 |
-| Q3 | ₺1,53M – ₺2,26M | %93,2 | %89,6 |
+| Q3 | ₺1,53M – ₺2,26M | %93,3 | %89,6 |
 | Q4 | > ₺2,26M | %94,7 | %90,7 |
 
 Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörülen **%78,3** ile gerçekleşen **%78,3** üzerinde tam kalibredir (Brier **0,1493**, sabit tahmine kıyasla **%12,2** iyileşme).
@@ -191,7 +191,7 @@ Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörü
 | 10’da 9 | 8.483 | %94,2 |
 
 ### 4.3 Tek ileri test ve zaman sınırı
-`2026-03-21` tarihine kadarki **21.099** ilandan eğitilip ilk kez `2026-06-27` taramasında görülen **8.889** yeni ilanda test edildiğinde MAPE **%6,60 → %6,78** (`+0,18` puan, %95 küme bootstrap [0,10, 0,26]), ölçek kapsaması **%86,8** (emsalsizde **%88,5**) ve isabet olasılığı öngörü **%79,1** / gerçekleşen **%75,1** ölçülür. Tek ileri test bu farkın ne kadarının eğitim kümesinin kuruluşu ve boyutundan, ne kadarının taramalar arası fiyat hareketinden geldiğini birbirinden ayırmaz.
+`2026-03-21` tarihine kadarki **21.099** ilandan eğitilip ilk kez `2026-06-27` taramasında görülen **8.889** yeni ilanda test edildiğinde MAPE **%6,60 → %6,78** (`+0,18` puan, %95 küme bootstrap [0,10, 0,26]), ölçek kapsaması **%86,8** (emsalsizde **%88,6**) ve isabet olasılığı öngörü **%79,1** / gerçekleşen **%75,1** ölçülür. Tek ileri test bu farkın ne kadarının eğitim kümesinin kuruluşu ve boyutundan, ne kadarının taramalar arası fiyat hareketinden geldiğini birbirinden ayırmaz.
 
 ## 5. Model Kararı Nasıl Kuruyor: SHAP
 
@@ -200,7 +200,7 @@ Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörü
 
 - **Yaş:** pay **%43,9** · fiyatta tipik etki **%23,5**
 - **Motor (hp + cc):** pay **%20,6** · tipik etki **%12,3** *(LOFO'da küçük kalmasının nedeni bilginin model adında da yer alması; SHAP eğitilmiş modelin o dalı nasıl kullandığını ölçer)*
-- **Kilometre:** pay **%12,9** · tipik etki **%7,8**
+- **Kilometre:** pay **%12,9** · tipik etki **%7,7**
 - **Araç modeli + seri adı:** pay **%10,2** · tipik etki **%5,5**
 - **Hasar (13 kolon):** pay **%6,3** · tipik etki **%3,9**
 - **Segment:** pay **%4,3** · tipik etki **%2,4** · **Marka:** `0,00007` ortalama |katkı| (`~%0,0` — üç yöntem de markanın model adında taşındığını doğrular).
@@ -211,7 +211,7 @@ Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörü
 |---|---:|---:|---:|
 | Yaş (yıl) | 0,2870 | %43,9 | %23,5 |
 | Motor (hp + cc) | 0,1347 | %20,6 | %12,3 |
-| Kilometre | 0,0842 | %12,9 | %7,8 |
+| Kilometre | 0,0842 | %12,9 | %7,7 |
 | Araç modeli + seri | 0,0666 | %10,2 | %5,5 |
 | Hasar (13 kolon) | 0,0412 | %6,3 | %3,9 |
 | Segment | 0,0282 | %4,3 | %2,4 |

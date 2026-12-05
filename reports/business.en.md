@@ -36,7 +36,7 @@ Brand itself adds virtually no independent pricing signal once series and car mo
 
 Across all listings, median error is **4.68%** and **80.0%** fall within ±10% of the asking price, yet error profiles shift sharply across price tiers and comparable density:
 
-- **Percentage error is largest on cheap cars:** median absolute error is **7.0%** in the cheapest quartile (below ₺1.15M) compared to **3.5%** in the costliest quartile (above ₺2.26M).
+- **Percentage error is largest on cheap cars:** median absolute error is **6.9%** in the cheapest quartile (below ₺1.15M) compared to **3.5%** in the costliest quartile (above ₺2.26M).
 - **Currency error is largest on expensive cars:** **38.9%** of total ₺ error sits in the top quartile (average error **₺171K** vs **₺77K** in the bottom quartile).
 - **Large errors (±20%+) cluster in sparse niches:** compared to **4.0%** overall, large error rates rise to **19.0%** for comparable-less listings, **12.0%** for 18+ year cars, and **19.1%** for luxury/sports (F/S) cars, while falling to **2.9%** when 100+ comparables exist.
 
@@ -53,7 +53,7 @@ The **vehicle-adaptive scale interval** adjusts width to expected uncertainty:
 - Delivers a tighter band than the fixed margin on **62.4%** of listings (median width **24.7%**).
 - Pairs the range with an intuitive **"N out of 10" (±10% hit confidence)**: listings scored `9 out of 10` hit within ±10% **94.2%** of the time, versus **57.1%** for `5 out of 10`.
 
-When trained on earlier snapshots and tested on unseen later-snapshot listings (8,889 cars), error edges up slightly (**6.60% → 6.78%**) and interval coverage dips to **86.8%** (**88.5%** without comparables).
+When trained on earlier snapshots and tested on unseen later-snapshot listings (8,889 cars), error edges up slightly (**6.60% → 6.78%**) and interval coverage dips to **86.8%** (**88.6%** without comparables).
 
 ![90% interval coverage: fixed margin vs vehicle-adaptive scale range](figures/en-04-interval-coverage.png)
 

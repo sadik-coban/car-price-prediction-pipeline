@@ -59,7 +59,7 @@ Decomposing full OOF R² yields unique condition **0.1049**, unique identity **0
 ![Hedonic out-of-fold R² ladder across seven specifications](figures/en-06-hedonic-ladder.png)
 
 ### 2.3 Controlled effects and non-linearities
-Within the same car model (centred at 11 years, 181,000 km), controlled associations are **−5.8%** per year of age, **−14.8%** per 100k km, **−12.5%** for heavy damage, **−3.1%** per replaced panel, and **−1.0%** per painted panel. Dropping identity controls shrinks apparent mileage (**−10.2%**) and inflates `+100 hp` to **+50.1%** (confounded with car class), whereas within-model `+100 hp` (**+19.3%**) and `+1 litre` (**+5.97%**) remain noisy because power barely varies inside a model name. Year-dummy steps average **−6.8%**/yr at ages 5–10 vs **−4.7%**/yr at ages 15–20; painted panels taper from **−2.3%** at 1 panel.
+Within the same car model (centred at 11 years, 181,000 km), controlled associations are **−5.8%** per year of age, **−14.8%** per 100k km, **−12.5%** for heavy damage, **−3.1%** per replaced panel, and **−1.0%** per painted panel. Dropping identity controls shrinks apparent mileage (**−10.2%**) and inflates `+100 hp` to **+50.2%** (confounded with car class), whereas within-model `+100 hp` (**+19.3%**) and `+1 litre` (**+5.97%**) remain noisy because power barely varies inside a model name. Year-dummy steps average **−6.8%**/yr at ages 5–10 vs **−4.7%**/yr at ages 15–20; painted panels taper from **−2.3%** at 1 panel.
 
 ![Hedonic effects under segment and car-model controls (95% CI)](figures/en-02-hedonic-effects.png)
 
@@ -121,7 +121,7 @@ Dropping each non-overlapping feature group increases OOF RMSE and MAPE by (LOFO
 ## 4. Errors, Scale Interval, Hit Probability, and Forward Test
 
 ### 4.1 Residual profile and large errors
-Out-of-fold log-price R² is **0.9699** with calibration slope **1.0033**; median absolute error is **4.68%** and **80.0%** of predictions fall within ±10% (**52.6%** sit inside `≤5%` vs **4.0%** beyond `20%`). Across quartiles, `Q1` holds the highest percentage error (**7.0%**) whereas `Q4` carries **38.9%** of total currency error (**₺171K** MAE). Having **73** under-predictions in the top-100 ₺ errors stems from log-to-currency asymmetry rather than bias (symmetric coin-flip expectation **67.8**).
+Out-of-fold log-price R² is **0.9699** with calibration slope **1.0033**; median absolute error is **4.68%** and **80.0%** of predictions fall within ±10% (**52.6%** sit inside `≤5%` vs **4.0%** beyond `20%`). Across quartiles, `Q1` holds the highest percentage error (**6.9%**) whereas `Q4` carries **38.9%** of total currency error (**₺171K** MAE). Having **73** under-predictions in the top-100 ₺ errors stems from log-to-currency asymmetry rather than bias (symmetric coin-flip expectation **67.8**).
 
 ![Predicted vs Actual asking prices — OOF calibration diagonal](figures/en-16-pred-vs-true.png)
 
@@ -148,7 +148,7 @@ Large errors (`|residual| > 20%`, **4.0%** · `1,208` listings) drop from **19.0
 | 20–99 | 16,505 | 3.0% | 1.9% | 1.1% |
 | 100+ | 5,557 | 2.9% | 2.0% | 0.9% |
 
-Predicted price quartiles reveal an opposite risk split: median percentage error nearly halves from Q1 to Q4 (**7.0%** -> **3.5%**), while currency MAE more than doubles (**₺77K** -> **₺171K**, placing **38.9%** of total lira error in Q4).
+Predicted price quartiles reveal an opposite risk split: median percentage error nearly halves from Q1 to Q4 (**6.9%** -> **3.5%**), while currency MAE more than doubles (**₺77K** -> **₺171K**, placing **38.9%** of total lira error in Q4).
 
 ![Percentage and lira error by predicted price quartile](figures/en-03-quartile-error.png)
 
@@ -171,7 +171,7 @@ A fixed conformal margin (`q = 0.1412`) reaches **89.99%** overall only by under
 |---|---|---:|---:|
 | Q1 | < ₺1.15M | 81.0% | 89.9% |
 | Q2 | ₺1.15M – ₺1.53M | 91.0% | 90.2% |
-| Q3 | ₺1.53M – ₺2.26M | 93.2% | 89.6% |
+| Q3 | ₺1.53M – ₺2.26M | 93.3% | 89.6% |
 | Q4 | > ₺2.26M | 94.7% | 90.7% |
 
 Derived from the same nested scores, ±10% hit probability is calibrated out-of-fold (mean predicted **78.3%** vs observed **78.3%**, Brier **0.1493**, **12.2%** skill over constant baseline).
@@ -191,7 +191,7 @@ Derived from the same nested scores, ±10% hit probability is calibrated out-of-
 | 9 out of 10 | 8,483 | 94.2% |
 
 ### 4.3 Single forward test and time boundary
-Trained on **21,099** listings seen up to `2026-03-21` and tested on **8,889** new listings first appearing in `2026-06-27`, MAPE edges from **6.60%** to **6.78%** (`+0.18` pts, 95% cluster CI [0.10, 0.26]), scale coverage reaches **86.8%** (**88.5%** with zero comparables), and observed ±10% hits read **75.1%** vs **79.1%** predicted. A single forward test cannot separate how much of this gap stems from training-set composition and size versus price movement across snapshots.
+Trained on **21,099** listings seen up to `2026-03-21` and tested on **8,889** new listings first appearing in `2026-06-27`, MAPE edges from **6.60%** to **6.78%** (`+0.18` pts, 95% cluster CI [0.10, 0.26]), scale coverage reaches **86.8%** (**88.6%** with zero comparables), and observed ±10% hits read **75.1%** vs **79.1%** predicted. A single forward test cannot separate how much of this gap stems from training-set composition and size versus price movement across snapshots.
 
 ## 5. How the Model Builds a Price: SHAP
 
@@ -200,7 +200,7 @@ All **29,988** listings are explained via exact TreeSHAP from each listing's out
 
 - **Age:** share **43.9%** · typical price effect **23.5%**
 - **Engine (hp + cc):** share **20.6%** · typical effect **12.3%** *(small under LOFO because model name covers it; SHAP measures reliance inside trained trees)*
-- **Mileage:** share **12.9%** · typical effect **7.8%**
+- **Mileage:** share **12.9%** · typical effect **7.7%**
 - **Model + series name:** share **10.2%** · typical effect **5.5%**
 - **Damage (13 columns):** share **6.3%** · typical effect **3.9%**
 - **Segment:** share **4.3%** · typical effect **2.4%** · **Brand:** `0.00007` mean |SHAP| (`~0.0%` — all three methods confirm brand carries zero extra signal beyond model name).
@@ -211,7 +211,7 @@ All **29,988** listings are explained via exact TreeSHAP from each listing's out
 |---|---:|---:|---:|
 | Age (years) | 0.2870 | 43.9% | 23.5% |
 | Engine (hp + cc) | 0.1347 | 20.6% | 12.3% |
-| Mileage | 0.0842 | 12.9% | 7.8% |
+| Mileage | 0.0842 | 12.9% | 7.7% |
 | Car model + series | 0.0666 | 10.2% | 5.5% |
 | Damage (13 columns) | 0.0412 | 6.3% | 3.9% |
 | Segment | 0.0282 | 4.3% | 2.4% |

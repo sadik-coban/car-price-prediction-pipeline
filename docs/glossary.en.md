@@ -75,7 +75,7 @@ Measures how strongly a distribution stretches toward one tail (`0` is symmetric
 ### Quartiles (Q1-Q4)
 Splits listings into four equal `25%` buckets ordered from lowest (`Q1`) to highest (`Q4`) predicted price. Percentage error peaks in `Q1` while absolute lira error concentrates in `Q4`.
 
-- **In this report:** `Q1` (`< ₺1.15M`) has `7.0%` median error; `Q4` (`> ₺2.26M`) accounts for `38.9%` of total lira error.
+- **In this report:** `Q1` (`< ₺1.15M`) has `6.9%` median error; `Q4` (`> ₺2.26M`) accounts for `38.9%` of total lira error.
 
 ### Spearman Correlation (Rank Correlation)
 Measures how strongly two variables move monotonically together (`-1` to `+1`) using value ranks rather than raw linear values, making it robust to outliers and curves.
@@ -114,7 +114,7 @@ An alternative gradient-boosted tree family strong on categoricals and text, use
 ### `TF-IDF + SVD` (Text Vectorization & Dimensionality Reduction)
 Converts `model` and `series` text strings into weighted `3-5` character n-grams (`TF-IDF`) compressed into dense numeric components (`SVD`), always fit strictly inside each training fold.
 
-- **In this report:** Captures trim and package cues (`520i M Sport`, `2.0 TDI S Line`) from `model` and `series` with zero leakage.
+- **In this report:** Transforms the `model` and `series` text columns inside each fold with zero validation leakage.
 
 ### Comparable-Median Baseline
 Mimics traditional manual pricing by taking the median price of the same car model and model year, falling back to all years or overall median when sparse. Sets an honest non-ML bar.

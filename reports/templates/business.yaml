@@ -112,7 +112,7 @@ sections:
 
         Önceki taramalarla eğitilip sonradan gelen yeni taramanın ilanlarında ({{fwd_test_n_fmt}} ilan) sınandığında ortalama hata hafifçe yükselir (**{{fwd_oof_mape}} → {{fwd_mape}}**) ve ölçek aralığı kapsaması **{{fwd_scale_cov}}** seviyesine iner (emsalsiz yeni ilanlarda **{{fwd_scale_nocomp_cov}}**).
 
-        ![90% aralık kapsaması: eski tek pay vs uyarlanabilir ölçek aralığı](figures/{{lang}}-04-interval-coverage.png)
+        ![%90 aralık kapsaması: eski tek pay vs uyarlanabilir ölçek aralığı](figures/{{lang}}-04-interval-coverage.png)
     en:
       heading: "5. Why We Pair an Adaptive Range with a Confidence Score"
       body: |

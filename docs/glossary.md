@@ -75,7 +75,7 @@ Dağılımın bir tarafa (burada pahalı araçlara doğru) ne kadar uzun kuyruk 
 ### Çeyrek (Q1-Q4 / Fiyat Çeyrekleri)
 İlanları tahmin edilen fiyata göre küçükten büyüğe 4 eşit (`%25`) gruba ayırır. `Q1` en ucuz `%25` dilimi, `Q4` en pahalı `%25` dilimi temsil eder; yüzde hata ucuz dilimde, TL hatası pahalı dilimde büyür.
 
-- **Bu raporda:** `Q1` (`< ₺1,15M`) `%7,0` medyan yüzde hataya sahipken `Q4` (`> ₺2,26M`) toplam TL hatasının `%38,9` payını taşır.
+- **Bu raporda:** `Q1` (`< ₺1,15M`) `%6,9` medyan yüzde hataya sahipken `Q4` (`> ₺2,26M`) toplam TL hatasının `%38,9` payını taşır.
 
 ### Spearman Korelasyonu (Sıra Korelasyonu)
 İki değişkenin doğrusal olmasa bile aynı veya ters yönde birlikte hareket etme gücünü sıralamaları (rank) üzerinden ölçer (`-1` ile `+1` arası); uç değerlerden ve eğrisel ilişkilerden etkilenmez.
@@ -114,7 +114,7 @@ Simetrik (oblivious) karar ağaçları kuran ve kategorik/metin sütunlarını d
 ### `TF-IDF + SVD` (Metin Vektörleştirme ve Boyut İndirgeme)
 `model` ve `series` adlarındaki serbest donanım ve model metinlerini (`520i M Sport`, `A4 2.0 TDI S Line` gibi) `3-5` karakterlik parçalara (`char n-gram`) ayırıp ağırlıklandırır (`TF-IDF`) ve az sayıda yoğun sayısal bileşene (`SVD`) sıkıştırır.
 
-- **Bu raporda:** Her CV katında yalnızca eğitim verisiyle sıfırdan kurulur; böylece nadir donanım/model kalıpları sızıntı yapmaz.
+- **Bu raporda:** Her CV katında yalnızca eğitim verisiyle sıfırdan kurulur; böylece nadir donanım ve model kalıpları sızıntı yapmaz.
 
 ### Emsal Medyanı (Comparable-Median Baseline)
 Klasik galericilik fiyatlamasını taklit ederek makine öğrenmesi yerine aynı model ve model yılındaki ilanların ortanca fiyatını alan basit kıyas tabanıdır (emsal yoksa tüm yıllara, o da yoksa piyasa geneline düşer).

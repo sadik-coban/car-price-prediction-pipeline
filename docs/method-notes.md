@@ -430,7 +430,7 @@ def reliability(p_hit, hit):
 
 ### İki Eğrimiz Nasıl Okunur?
 
-- **Kat dışı / OOF (yeşil eğri, 29.988 ilan):** Neredeyse birebir `y = x` köşegeni üstünde yürür (`%49,3 -> %51,4` ile `%96,4 -> %96,8` arası; genel ortalama öngörü **`%78,3`** vs gerçekleşen **`%78,3`**). Yani aynı dönemde verilen `"10'da N"` olasılığı birebir güvenilirdir.
+- **Kat dışı / OOF (yeşil eğri, 29.988 ilan):** Neredeyse birebir `y = x` köşegeni üstünde yürür (`%49,3 -> %51,4` ile `%96,3 -> %96,8` arası; genel ortalama öngörü **`%78,3`** vs gerçekleşen **`%78,3`**). Yani aynı dönemde verilen `"10'da N"` olasılığı birebir güvenilirdir.
 - **İleri test (turuncu eğri, 8.889 yeni ilan):** Genel olarak **`2-6` puan** `y = x` çizgisinin altında kalır (ortalama öngörü **`%79,1`** vs gerçekleşen **`%75,1`**); tek ileri testte eğitim kümesinin kuruluşu, daha az eğitim verisi ve olası fiyat hareketi bir arada görülür. Buna rağmen sıralama gücü bozulmaz: en düşük dilimde `%50,7`'den en yüksek dilimde `%94,2`'ye düzgün biçimde yükselir.
 
 ---

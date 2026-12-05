@@ -36,7 +36,7 @@ Marka tek başına ek bir fiyat sinyali taşımaz: serisi ve araç modeli adı b
 
 İlanların **%80,0** bölümünde tahmin gerçek fiyatın **%4,68** medyan hata payıyla ±%10 bandında kalıyor; ancak risk aracın fiyat bandına ve emsal yoğunluğuna göre keskin biçimde değişiyor:
 
-- **Yüzde hata ucuz araçta büyük:** Tahmini en ucuz çeyrekte (₺1,15M altı) ortanca hata **%7,0**, en pahalı çeyrekte (₺2,26M üstü) ise **%3,5**.
+- **Yüzde hata ucuz araçta büyük:** Tahmini en ucuz çeyrekte (₺1,15M altı) ortanca hata **%6,9**, en pahalı çeyrekte (₺2,26M üstü) ise **%3,5**.
 - **Lira hatası pahalı araçta büyük:** Toplam ₺ hatasının **%38,9** payı en pahalı çeyrekte toplanır (ortalama hata **₺171K**, en ucuzda **₺77K**).
 - **Emsal azaldıkça ±%20 üstü sapma sıçrar:** Genel büyük sapma oranı **%4,0** iken emsalsiz ilanlarda **%19,0**, 18 yaş ve üstü araçlarda **%12,0**, üst/spor (F ve S) sınıflarda **%19,1** düzeyine çıkar; 100+ emsali olan araçlarda ise **%2,9** seviyesine iner.
 
@@ -53,9 +53,9 @@ Güncel çözüm olan **araca özel ölçek aralığı**, beklenen belirsizliğe
 - İlanların **%62,4** kesiminde eski tek paydan daha dar bant verir (medyan aralık genişliği **%24,7**).
 - Yanında sade okunabilen **±%10 isabet olasılığı ("10'da N")** sunar: en yüksek güven puanında (`10'da 9`) gerçekleşen isabet **%94,2**, orta puanda (`10'da 5`) ise **%57,1** düzeyindedir.
 
-Önceki taramalarla eğitilip sonradan gelen yeni taramanın ilanlarında (8.889 ilan) sınandığında ortalama hata hafifçe yükselir (**%6,60 → %6,78**) ve ölçek aralığı kapsaması **%86,8** seviyesine iner (emsalsiz yeni ilanlarda **%88,5**).
+Önceki taramalarla eğitilip sonradan gelen yeni taramanın ilanlarında (8.889 ilan) sınandığında ortalama hata hafifçe yükselir (**%6,60 → %6,78**) ve ölçek aralığı kapsaması **%86,8** seviyesine iner (emsalsiz yeni ilanlarda **%88,6**).
 
-![90% aralık kapsaması: eski tek pay vs uyarlanabilir ölçek aralığı](figures/tr-04-interval-coverage.png)
+![%90 aralık kapsaması: eski tek pay vs uyarlanabilir ölçek aralığı](figures/tr-04-interval-coverage.png)
 
 ## 6. Ne yapmalı ve bu model neyi vermez?
 

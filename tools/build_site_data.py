@@ -211,8 +211,8 @@ def compute_overview_and_cleaning(all_rows, raw_listings, listings):
     ranged["upper"] = (ranged["up"] - ranged["reference"]).abs()
     ranged["inside"] = (ranged["reference"] >= ranged["low"]) & (ranged["reference"] <= ranged["up"])
     split_counts = bounds.groupby("measure")["is_range"].sum()
-    gaps = ranged.groupby("measure")[["lower", "mid", "upper"]].median().round(1)
-    inside_pct = (100 * ranged.groupby("measure")["inside"].mean()).round(1)
+    gaps = ranged.groupby("measure")[["lower", "mid", "upper"]].median().round(4)
+    inside_pct = (100 * ranged.groupby("measure")["inside"].mean()).round(4)
     engine_percentiles = {
         m: {
             cand: [round(float(v), 1) for v in np.percentile(ranged.loc[ranged["measure"] == m, cand], [5, 25, 50, 75, 95])]
@@ -245,7 +245,7 @@ def compute_overview_and_cleaning(all_rows, raw_listings, listings):
 
     fill_rules = json.loads(data.FILL_RULES.read_text(encoding="utf-8"))
     coded = [c for rule in fill_rules["fill"] for c in rule["columns"]]
-    heavy_unspec_pct = float(round(100 * raw_listings["is_heavy_damaged"].isna().mean(), 1))
+    heavy_unspec_pct = float(round(100 * raw_listings["is_heavy_damaged"].isna().mean(), 4))
 
     # Raw column accounting
     missing_pct = 100 * raw_listings.drop(columns=coded).isna().mean()
@@ -311,9 +311,9 @@ def compute_overview_and_cleaning(all_rows, raw_listings, listings):
 
     twin_highlight = {
         "gb_col": "gb_drivetrain",
-        "gb_missing_pct": round(float(100 * raw_listings["gb_drivetrain"].isna().mean()), 1),
+        "gb_missing_pct": round(float(100 * raw_listings["gb_drivetrain"].isna().mean()), 4),
         "kb_col": "kb_drivetrain",
-        "kb_missing_pct": round(float(100 * raw_listings["kb_drivetrain"].isna().mean()), 1),
+        "kb_missing_pct": round(float(100 * raw_listings["kb_drivetrain"].isna().mean()), 4),
     }
 
     overview = {
@@ -339,8 +339,8 @@ def compute_overview_and_cleaning(all_rows, raw_listings, listings):
             "p25": int(price.quantile(0.25)),
             "p75": int(price.quantile(0.75)),
             "p90": int(price.quantile(0.9)),
-            "skew_raw": round(float(stats.skew(price)), 2),
-            "skew_log": round(float(stats.skew(np.log1p(price))), 2),
+            "skew_raw": round(float(stats.skew(price)), 6),
+            "skew_log": round(float(stats.skew(np.log1p(price))), 6),
             "cap": int(price_max),
         },
         "dedup": {
@@ -370,7 +370,7 @@ def compute_overview_and_cleaning(all_rows, raw_listings, listings):
             "percentiles": engine_percentiles,
         },
         "damage_unspecified": {
-            "panel_pct": round(100 * n_unspecified / n_panel_answers, 1),
+            "panel_pct": round(100 * n_unspecified / n_panel_answers, 4),
             "at_least_one_n": int((unspec_per_listing > 0).sum()),
             "all_unspecified_n": int((unspec_per_listing == len(panel_map)).sum()),
             "heavy_damage_pct": heavy_unspec_pct,
@@ -467,15 +467,15 @@ def compute_drivers(listings):
             n_cols = int(x_arr.shape[1] + reg[gcol].nunique() - 1)
         ladder[name] = {
             "n_columns": n_cols,
-            "r2_in_sample": round(float(1 - ((y - in_sample) ** 2).sum() / total_ss), 4),
-            "r2_out_of_fold": round(float(1 - ((y - oof_pred) ** 2).sum() / total_ss), 4),
+            "r2_in_sample": round(float(1 - ((y - in_sample) ** 2).sum() / total_ss), 6),
+            "r2_out_of_fold": round(float(1 - ((y - oof_pred) ** 2).sum() / total_ss), 6),
         }
 
     parts = {
-        "condition_only": round(ladder["model_control"]["r2_out_of_fold"] - ladder["identity_full"]["r2_out_of_fold"], 4),
-        "identity_only": round(ladder["model_control"]["r2_out_of_fold"] - ladder["condition"]["r2_out_of_fold"], 4),
+        "condition_only": round(ladder["model_control"]["r2_out_of_fold"] - ladder["identity_full"]["r2_out_of_fold"], 6),
+        "identity_only": round(ladder["model_control"]["r2_out_of_fold"] - ladder["condition"]["r2_out_of_fold"], 6),
     }
-    parts["shared"] = round(ladder["model_control"]["r2_out_of_fold"] - parts["condition_only"] - parts["identity_only"], 4)
+    parts["shared"] = round(ladder["model_control"]["r2_out_of_fold"] - parts["condition_only"] - parts["identity_only"], 6)
 
     cols_cfg = {
         "no_identity": (f"log_price ~ {terms_formula}", None),
@@ -488,9 +488,9 @@ def compute_drivers(listings):
     for term in term_names:
         terms_out[term] = {
             col_name: {
-                "pct": round(float(tbl.loc[term, "pct"]), 2),
-                "lo": round(float(tbl.loc[term, "pct_lo"]), 2),
-                "hi": round(float(tbl.loc[term, "pct_hi"]), 2),
+                "pct": round(float(tbl.loc[term, "pct"]), 6),
+                "lo": round(float(tbl.loc[term, "pct_lo"]), 6),
+                "hi": round(float(tbl.loc[term, "pct_hi"]), 6),
             }
             for col_name, tbl in coefs.items()
         }
@@ -511,9 +511,9 @@ def compute_drivers(listings):
             "from": start,
             "to": end,
             "n": int(reg["vehicle_age"].between(start, end).sum()),
-            "pct": round(float(hedonic.pct_effect(t.effect[0])), 2),
-            "lo": round(float(hedonic.pct_effect(lo)), 2),
-            "hi": round(float(hedonic.pct_effect(hi)), 2),
+            "pct": round(float(hedonic.pct_effect(t.effect[0])), 6),
+            "lo": round(float(hedonic.pct_effect(lo)), 6),
+            "hi": round(float(hedonic.pct_effect(hi)), 6),
         })
 
     panel_counts = {}
@@ -525,8 +525,8 @@ def compute_drivers(listings):
         tbl = hedonic.coefficient_table(fit_c, lvls)[["pct", "pct_lo", "pct_hi"]].set_axis([1, 2, 3, 4, 5])
         vc = bkt["bucket"].value_counts()
         panel_counts[col] = [
-            {"count": k, "label": "5+" if k == 5 else str(k), "n": int(vc.loc[k]), "pct": round(float(tbl.loc[k, "pct"]), 2),
-             "lo": round(float(tbl.loc[k, "pct_lo"]), 2), "hi": round(float(tbl.loc[k, "pct_hi"]), 2)}
+            {"count": k, "label": "5+" if k == 5 else str(k), "n": int(vc.loc[k]), "pct": round(float(tbl.loc[k, "pct"]), 6),
+             "lo": round(float(tbl.loc[k, "pct_lo"]), 6), "hi": round(float(tbl.loc[k, "pct_hi"]), 6)}
             for k in range(1, 6)
         ]
 
@@ -540,9 +540,9 @@ def compute_drivers(listings):
             "cliffs_delta": cliffs,
         },
         "association": {
-            "theils_series_given_model": round(float(association.theils_u(listings["series"], listings["model"])), 3),
-            "theils_model_given_series": round(float(association.theils_u(listings["model"], listings["series"])), 3),
-            "spearman_age_mileage": round(float(spearman.loc["vehicle_age", "gb_mileage"]), 3),
+            "theils_series_given_model": round(float(association.theils_u(listings["series"], listings["model"])), 6),
+            "theils_model_given_series": round(float(association.theils_u(listings["model"], listings["series"])), 6),
+            "spearman_age_mileage": round(float(spearman.loc["vehicle_age", "gb_mileage"]), 6),
             "high_spearman_pairs": high_pairs,
             "segment_from_model_name": int((seg_path != "series_map").sum()),
             "raw_g_segment_listings": int((raw_seg == "G").sum()),
@@ -570,7 +570,7 @@ def compute_drivers(listings):
 
 
 def _round_metrics(m):
-    return {"mae": int(round(m["mae"])), "medae": int(round(m["medae"])), "rmse": int(round(m["rmse"])), "mape": round(float(m["mape"]), 2), "r2": round(float(m["r2"]), 4)}
+    return {"mae": int(round(m["mae"])), "medae": int(round(m["medae"])), "rmse": int(round(m["rmse"])), "mape": round(float(m["mape"]), 6), "r2": round(float(m["r2"]), 6)}
 
 
 def compute_model_section(listings, model_table, cv_folds, oof):
@@ -599,10 +599,10 @@ def compute_model_section(listings, model_table, cv_folds, oof):
         m = model.price_metrics(price[mask], dealer_pred[mask])
         tiers[rung] = {
             "n": int(mask.sum()),
-            "share_pct": round(100 * float(mask.mean()), 2),
+            "share_pct": round(100 * float(mask.mean()), 6),
             "mae": int(round(m["mae"])),
-            "mape": round(float(m["mape"]), 2),
-            "r2": round(float(m["r2"]), 4),
+            "mape": round(float(m["mape"]), 6),
+            "r2": round(float(m["r2"]), 6),
         }
 
     own_cell = dealer_rung == "key_year"
@@ -627,7 +627,7 @@ def compute_model_section(listings, model_table, cv_folds, oof):
     lofo_flat = {}
     for name in flat:
         m = model.price_metrics(price, np.expm1(lofo_runs[name]["pred_log"]))
-        lofo_flat[name] = {"d_rmse": int(round(m["rmse"] - base_metrics["rmse"])), "d_mape": round(float(m["mape"] - base_metrics["mape"]), 3)}
+        lofo_flat[name] = {"d_rmse": int(round(m["rmse"] - base_metrics["rmse"])), "d_mape": round(float(m["mape"] - base_metrics["mape"]), 6)}
 
     final_trees = int(np.median(base["trees"]))
     final = cache.load_or_run(model.fit_final, model_table, final_trees)
@@ -646,16 +646,16 @@ def compute_model_section(listings, model_table, cv_folds, oof):
             "baseline_mae": comparison["baseline_model_year"]["mae"],
             "model_mae": comparison["lightgbm"]["mae"],
             "gap_tl": int(round(all_gap)),
-            "improvement_pct": round(100 * all_gap / comparison["baseline_model_year"]["mae"], 1),
-            "gap_100_cars_m": round(all_gap * 100 / 1e6, 1),
+            "improvement_pct": round(100 * all_gap / comparison["baseline_model_year"]["mae"], 4),
+            "gap_100_cars_m": round(all_gap * 100 / 1e6, 4),
         },
         "same_listing_vs_baseline": {
             "n": int(own_cell.sum()),
-            "share_pct": round(100 * float(own_cell.mean()), 2),
+            "share_pct": round(100 * float(own_cell.mean()), 6),
             "baseline_mae": int(round(same_base_mae)),
             "model_mae": int(round(same_model_mae)),
             "gap_tl": int(round(same_base_mae - same_model_mae)),
-            "improvement_pct": round(100 * (same_base_mae - same_model_mae) / same_base_mae, 1),
+            "improvement_pct": round(100 * (same_base_mae - same_model_mae) / same_base_mae, 4),
         },
         "brand_ablation": ablation,
         "lofo": lofo_flat,
@@ -705,8 +705,8 @@ def compute_errors_section(listings, model_table, oof):
     cov_q = {
         q: {
             "n": int((quarter == q).sum()),
-            "single_pct": round(100 * float(cov["single"][quarter == q].mean()), 2),
-            "scale_pct": round(100 * float(cov["scale"][quarter == q].mean()), 2),
+            "single_pct": round(100 * float(cov["single"][quarter == q].mean()), 6),
+            "scale_pct": round(100 * float(cov["scale"][quarter == q].mean()), 6),
         }
         for q in quarters
     }
@@ -718,18 +718,18 @@ def compute_errors_section(listings, model_table, oof):
         {
             "bucket": lbl,
             "n": int((cell_bin == lbl).sum()),
-            "large_pct": round(100 * float(large[cell_bin == lbl].mean()), 2),
-            "over_pct": round(100 * float(over[cell_bin == lbl].mean()), 2),
-            "under_pct": round(100 * float(under[cell_bin == lbl].mean()), 2),
+            "large_pct": round(100 * float(large[cell_bin == lbl].mean()), 6),
+            "over_pct": round(100 * float(over[cell_bin == lbl].mean()), 6),
+            "under_pct": round(100 * float(under[cell_bin == lbl].mean()), 6),
         }
         for lbl in cell_labels
     ]
 
     error_bands = {
-        "le_5": {"n": int((abs_resid <= 5).sum()), "pct": round(float(100 * (abs_resid <= 5).mean()), 1)},
-        "5_10": {"n": int(((abs_resid > 5) & (abs_resid <= 10)).sum()), "pct": round(float(100 * ((abs_resid > 5) & (abs_resid <= 10)).mean()), 1)},
-        "10_20": {"n": int(((abs_resid > 10) & (abs_resid <= 20)).sum()), "pct": round(float(100 * ((abs_resid > 10) & (abs_resid <= 20)).mean()), 1)},
-        "gt_20": {"n": int((abs_resid > 20).sum()), "pct": round(float(100 * (abs_resid > 20).mean()), 1)},
+        "le_5": {"n": int((abs_resid <= 5).sum()), "pct": round(float(100 * (abs_resid <= 5).mean()), 6)},
+        "5_10": {"n": int(((abs_resid > 5) & (abs_resid <= 10)).sum()), "pct": round(float(100 * ((abs_resid > 5) & (abs_resid <= 10)).mean()), 6)},
+        "10_20": {"n": int(((abs_resid > 10) & (abs_resid <= 20)).sum()), "pct": round(float(100 * ((abs_resid > 10) & (abs_resid <= 20)).mean()), 6)},
+        "gt_20": {"n": int((abs_resid > 20).sum()), "pct": round(float(100 * (abs_resid > 20).mean()), 6)},
     }
     h_lo, h_hi, h_step = -35.0, 35.0, 2.5
     h_edges = np.arange(h_lo, h_hi + h_step * 0.5, h_step)
@@ -764,7 +764,7 @@ def compute_errors_section(listings, model_table, oof):
         {
             "bucket": lbl,
             "x": round(float(pm.loc[pm["bin"] == lbl, "n"].median()), 1),
-            "y": round(float(pm.loc[pm["bin"] == lbl, "med"].median()), 2),
+            "y": round(float(pm.loc[pm["bin"] == lbl, "med"].median()), 6),
             "models": int((pm["bin"] == lbl).sum()),
         }
         for lbl in cell_labels
@@ -856,11 +856,11 @@ def compute_errors_section(listings, model_table, oof):
 
     errors_sec = {
         "summary": {
-            "r2_price": round(float(model.price_metrics(price, pred)["r2"]), 4),
-            "r2_log": round(float(1 - ((log_price - log_pred) ** 2).sum() / ((log_price - log_price.mean()) ** 2).sum()), 4),
-            "abs_resid_median_pct": round(float(np.median(abs_resid)), 2),
-            "within_10_pct": round(float(100 * (abs_resid <= 10).mean()), 2),
-            "calibration_slope": round(float(slope), 4),
+            "r2_price": round(float(model.price_metrics(price, pred)["r2"]), 6),
+            "r2_log": round(float(1 - ((log_price - log_pred) ** 2).sum() / ((log_price - log_price.mean()) ** 2).sum()), 6),
+            "abs_resid_median_pct": round(float(np.median(abs_resid)), 6),
+            "within_10_pct": round(float(100 * (abs_resid <= 10).mean()), 6),
+            "calibration_slope": round(float(slope), 6),
             "calibration_intercept": int(round(intercept)),
             "sym_under_n": int((price / pred > 1.2).sum()),
             "sym_over_n": int((pred / price > 1.2).sum()),
@@ -869,22 +869,22 @@ def compute_errors_section(listings, model_table, oof):
             {
                 "quarter": q,
                 "n": int(by_q_df.loc[q, "n"]),
-                "median_abs_pct": round(float(by_q_df.loc[q, "median_abs_pct"]), 2),
+                "median_abs_pct": round(float(by_q_df.loc[q, "median_abs_pct"]), 6),
                 "mae": int(round(by_q_df.loc[q, "mae"])),
-                "tl_share_pct": round(float(by_q_df.loc[q, "tl_share_pct"]), 1),
+                "tl_share_pct": round(float(by_q_df.loc[q, "tl_share_pct"]), 6),
             }
             for q in quarters
         ],
         "quartile_bounds": [int(round(b)) for b in q_bounds],
         "large_errors": {
             "n": int(large.sum()),
-            "pct": round(float(100 * large.mean()), 2),
+            "pct": round(float(100 * large.mean()), 6),
             "over_n": int(over.sum()),
             "under_n": int(under.sum()),
-            "age_18_plus_pct": round(float(100 * large[age18].mean()), 2),
-            "segment_f_s_pct": round(float(100 * large[seg_fs].mean()), 2),
+            "age_18_plus_pct": round(float(100 * large[age18].mean()), 6),
+            "segment_f_s_pct": round(float(100 * large[seg_fs].mean()), 6),
             "top100_under_n": int((price[top_idx] > pred[top_idx]).sum()),
-            "top100_sym_under_mean": round(float(sym.mean()), 1),
+            "top100_sym_under_mean": round(float(sym.mean()), 4),
         },
         "comparable_buckets": comp_buckets,
         "bands": error_bands,
@@ -894,35 +894,35 @@ def compute_errors_section(listings, model_table, oof):
         "extreme_examples": extreme_examples,
         "interval": {
             "single": {
-                "q_all": round(q_all, 4),
-                "lower_pct": round(float(100 * np.expm1(-q_all)), 1),
-                "upper_pct": round(float(100 * np.expm1(q_all)), 1),
-                "coverage_pct": round(float(arms["single"]["coverage"]), 2),
-                "width_median_pct": round(float(arms["single"]["width_median"]), 1),
-                "interval_score": round(float(arms["single"]["interval_score"]), 4),
-                "no_comparable_pct": round(float(arms["single"]["coverage_no_comparable"]), 2),
+                "q_all": round(q_all, 6),
+                "lower_pct": round(float(100 * np.expm1(-q_all)), 6),
+                "upper_pct": round(float(100 * np.expm1(q_all)), 6),
+                "coverage_pct": round(float(arms["single"]["coverage"]), 6),
+                "width_median_pct": round(float(arms["single"]["width_median"]), 6),
+                "interval_score": round(float(arms["single"]["interval_score"]), 6),
+                "no_comparable_pct": round(float(arms["single"]["coverage_no_comparable"]), 6),
                 "input_groups_off_5": int(single_off_5),
             },
             "scale": {
-                "k": round(float(k_all), 4),
-                "coverage_pct": round(float(arms["scale"]["coverage"]), 2),
-                "width_median_pct": round(float(arms["scale"]["width_median"]), 1),
-                "interval_score": round(float(arms["scale"]["interval_score"]), 4),
-                "no_comparable_pct": round(float(arms["scale"]["coverage_no_comparable"]), 2),
+                "k": round(float(k_all), 6),
+                "coverage_pct": round(float(arms["scale"]["coverage"]), 6),
+                "width_median_pct": round(float(arms["scale"]["width_median"]), 6),
+                "interval_score": round(float(arms["scale"]["interval_score"]), 6),
+                "no_comparable_pct": round(float(arms["scale"]["coverage_no_comparable"]), 6),
                 "input_groups_off_5": int(scale_off_5),
-                "narrower_than_single_pct": round(float(100 * (r_scale < q_single).mean()), 1),
+                "narrower_than_single_pct": round(float(100 * (r_scale < q_single).mean()), 6),
             },
             "coverage_by_quartile": cov_q,
             "hit_probability": {
-                "mean_predicted_pct": round(float(rel["mean_predicted"]), 1),
-                "mean_observed_pct": round(float(rel["mean_observed"]), 1),
-                "brier": round(float(rel["brier"]), 4),
-                "brier_skill_pct": round(float(rel["skill_pct"]), 1),
+                "mean_predicted_pct": round(float(rel["mean_predicted"]), 6),
+                "mean_observed_pct": round(float(rel["mean_observed"]), 6),
+                "brier": round(float(rel["brier"]), 6),
+                "brier_skill_pct": round(float(rel["skill_pct"]), 6),
                 "by_shown": [
-                    {"shown": int(n), "n": int(row["n"]), "observed_pct": round(float(row["observed"]), 1)}
+                    {"shown": int(n), "n": int(row["n"]), "observed_pct": round(float(row["observed"]), 6)}
                     for n, row in rel["by_shown"].iterrows()
                 ],
-                "deciles": [{"predicted": round(float(r["predicted"]), 2), "observed": round(float(r["observed"]), 2)} for _, r in rel["deciles"].iterrows()],
+                "deciles": [{"predicted": round(float(r["predicted"]), 6), "observed": round(float(r["observed"]), 6)} for _, r in rel["deciles"].iterrows()],
             },
         },
         "forward_test": {
@@ -931,19 +931,17 @@ def compute_errors_section(listings, model_table, oof):
             "train_n": int(len(train)),
             "test_n": int(len(test)),
             "trees": int(ahead["trees"]),
-            "mape": round(float(fwd_ape.mean()), 2),
-            "oof_same_mape": round(float(oof_same_ape.mean()), 2),
-            "mape_difference": round(float(fwd_ape.mean() - oof_same_ape.mean()), 2),
-            "mape_diff_ci": [round(float(np.percentile(diff_draws, 2.5)), 2), round(float(np.percentile(diff_draws, 97.5)), 2)],
-            "signed_log_mean": round(float(signed.mean()), 2),
-            "signed_log_median": round(float(np.median(signed)), 2),
-            "single_coverage_pct": round(float(fwd_arms["single"]["coverage"]), 2),
-            "scale_coverage_pct": round(float(fwd_arms["scale"]["coverage"]), 2),
-            "scale_no_comparable_coverage_pct": round(float(fwd_arms["scale"]["coverage_no_comparable"]), 2),
-            "scale_k": round(float(k_fwd), 4),
-            "hit_mean_predicted_pct": round(float(fwd_rel["mean_predicted"]), 1),
-            "hit_mean_observed_pct": round(float(fwd_rel["mean_observed"]), 1),
-            "deciles": [{"predicted": round(float(r["predicted"]), 2), "observed": round(float(r["observed"]), 2)} for _, r in fwd_rel["deciles"].iterrows()],
+            "mape": round(float(fwd_ape.mean()), 6),
+            "oof_same_mape": round(float(oof_same_ape.mean()), 6),
+            "mape_difference": round(float(fwd_ape.mean() - oof_same_ape.mean()), 6),
+            "mape_diff_ci": [round(float(np.percentile(diff_draws, 2.5)), 6), round(float(np.percentile(diff_draws, 97.5)), 6)],
+            "single_coverage_pct": round(float(fwd_arms["single"]["coverage"]), 6),
+            "scale_coverage_pct": round(float(fwd_arms["scale"]["coverage"]), 6),
+            "scale_no_comparable_coverage_pct": round(float(fwd_arms["scale"]["coverage_no_comparable"]), 6),
+            "scale_k": round(float(k_fwd), 6),
+            "hit_mean_predicted_pct": round(float(fwd_rel["mean_predicted"]), 6),
+            "hit_mean_observed_pct": round(float(fwd_rel["mean_observed"]), 6),
+            "deciles": [{"predicted": round(float(r["predicted"]), 6), "observed": round(float(r["observed"]), 6)} for _, r in fwd_rel["deciles"].iterrows()],
         },
     }
     err_ctx = {
@@ -979,7 +977,7 @@ def compute_shap_section(listings, model_table, cv_folds, oof, final_trees):
     for item in ("vehicle_age", "gb_mileage", "power_hp_val"):
         x = listings[item].to_numpy(dtype=float)
         ok = np.isfinite(x)
-        spearman_dir[item] = round(float(spearmanr(x[ok], values[item].to_numpy()[ok]).statistic), 4)
+        spearman_dir[item] = round(float(spearmanr(x[ok], values[item].to_numpy()[ok]).statistic), 6)
 
     age = listings["vehicle_age"].to_numpy(dtype=float)
     young, old = (age >= 0) & (age < 3), (age >= 18) & (age < 100)
@@ -1026,8 +1024,8 @@ def compute_shap_section(listings, model_table, cv_folds, oof, final_trees):
         p1 = float(np.expm1(cur_wf))
         top_items.append({
             "key": k,
-            "phi": round(phi_k, 4),
-            "factor": round(float(np.exp(phi_k)), 3),
+            "phi": round(phi_k, 6),
+            "factor": round(float(np.exp(phi_k)), 6),
             "delta_tl": int(round(p1 - p0)),
             "cum_tl": int(round(p1)),
         })
@@ -1042,43 +1040,43 @@ def compute_shap_section(listings, model_table, cv_folds, oof, final_trees):
         "groups": [
             {
                 "key": g,
-                "mean_abs": round(float(r["value"]), 4),
-                "share_pct": round(float(r["share"]), 1),
-                "typical_pct": round(float(r["typical"]), 2),
-                "down_pct": round(float(r["down"]), 1),
+                "mean_abs": round(float(r["value"]), 6),
+                "share_pct": round(float(r["share"]), 6),
+                "typical_pct": round(float(r["typical"]), 6),
+                "down_pct": round(float(r["down"]), 6),
             }
             for g, r in groups.iterrows()
         ],
-        "age_mileage_share_pct": round(float(joint.loc["age_mileage", "share"]), 1),
-        "age_mileage_typical_pct": round(float(joint.loc["age_mileage", "typical"]), 2),
-        "brand_mean_abs": round(float(groups.loc["brand", "value"]), 5),
+        "age_mileage_share_pct": round(float(joint.loc["age_mileage", "share"]), 6),
+        "age_mileage_typical_pct": round(float(joint.loc["age_mileage", "typical"]), 6),
+        "brand_mean_abs": round(float(groups.loc["brand", "value"]), 6),
         "spearman": {
             "age": spearman_dir["vehicle_age"],
             "mileage": spearman_dir["gb_mileage"],
             "power": spearman_dir["power_hp_val"],
         },
         "curves": {
-            "age_ends_age_ratio": round(age_ratio, 4),
-            "age_ends_pred_ratio": round(pred_ratio, 4),
-            "hp_band_ratio": round(hp_ratio, 4),
-            "km_first_step_pct": round(float(km_steps["drop_per_100k"].iloc[0]), 2),
-            "km_band_young_median": round(km_young, 4),
-            "km_band_old_median": round(km_old, 4),
+            "age_ends_age_ratio": round(age_ratio, 6),
+            "age_ends_pred_ratio": round(pred_ratio, 6),
+            "hp_band_ratio": round(hp_ratio, 6),
+            "km_first_step_pct": round(float(km_steps["drop_per_100k"].iloc[0]), 6),
+            "km_band_young_median": round(km_young, 6),
+            "km_band_old_median": round(km_old, 6),
         },
         "model_comparison": {
-            "final_oof_max_share_gap": round(float((var_share["lightgbm"] - var_share["oof"]).abs().max()), 2),
+            "final_oof_max_share_gap": round(float((var_share["lightgbm"] - var_share["oof"]).abs().max()), 6),
             "shares": [
                 {
                     "key": g,
-                    "oof_pct": round(float(var_share.loc[g, "oof"]), 1),
-                    "lightgbm_pct": round(float(var_share.loc[g, "lightgbm"]), 1),
-                    "catboost_pct": round(float(var_share.loc[g, "catboost"]), 1),
+                    "oof_pct": round(float(var_share.loc[g, "oof"]), 6),
+                    "lightgbm_pct": round(float(var_share.loc[g, "lightgbm"]), 6),
+                    "catboost_pct": round(float(var_share.loc[g, "catboost"]), 6),
                 }
                 for g in groups.index
             ],
-            "corr_age": round(float(np.corrcoef(lgb_v["vehicle_age"], cb_v["vehicle_age"])[0, 1]), 4),
-            "corr_mileage": round(float(np.corrcoef(lgb_v["gb_mileage"], cb_v["gb_mileage"])[0, 1]), 4),
-            "corr_age_mileage": round(float(np.corrcoef(lgb_v["vehicle_age"] + lgb_v["gb_mileage"], cb_v["vehicle_age"] + cb_v["gb_mileage"])[0, 1]), 4),
+            "corr_age": round(float(np.corrcoef(lgb_v["vehicle_age"], cb_v["vehicle_age"])[0, 1]), 6),
+            "corr_mileage": round(float(np.corrcoef(lgb_v["gb_mileage"], cb_v["gb_mileage"])[0, 1]), 6),
+            "corr_age_mileage": round(float(np.corrcoef(lgb_v["vehicle_age"] + lgb_v["gb_mileage"], cb_v["vehicle_age"] + cb_v["gb_mileage"])[0, 1]), 6),
         },
         "example": {
             "model": str(ex["model"]),
@@ -1090,13 +1088,13 @@ def compute_shap_section(listings, model_table, cv_folds, oof, final_trees):
             "actual_price": int(round(price[chosen])),
             "pred_price": pred_price_exact,
             "base_price": base_price_exact,
-            "abs_resid_pct": round(float(abs_resid[chosen]), 2),
-            "base_log": round(row_base, 4),
-            "contribution_sum_log": round(float(row_values.sum()), 4),
+            "abs_resid_pct": round(float(abs_resid[chosen]), 6),
+            "base_log": round(row_base, 6),
+            "contribution_sum_log": round(float(row_values.sum()), 6),
             "top_items": top_items,
             "other_count": int(len(rest_keys)),
-            "other_phi": round(other_phi_raw, 4),
-            "other_factor": round(float(np.exp(other_phi_raw)), 3),
+            "other_phi": round(other_phi_raw, 6),
+            "other_factor": round(float(np.exp(other_phi_raw)), 6),
             "other_delta_tl": int(round(pred_price_exact - p_after_5)),
         },
     }
@@ -1118,21 +1116,22 @@ def compute_shap_section(listings, model_table, cv_folds, oof, final_trees):
 def assert_baseline_crosscheck(site_data, baselines):
     """Verifies site_data.json matches committed notebook baseline numbers."""
     checks = [
-        ("n_listings", site_data["overview"]["n_listings"], baselines["1_data_and_cleaning"]["listings"]),
-        ("lightgbm_mae", site_data["model"]["comparison"]["lightgbm"]["mae"], baselines["3_price_model"]["lightgbm_mae"]),
-        ("lightgbm_mape", site_data["model"]["comparison"]["lightgbm"]["mape"], baselines["3_price_model"]["lightgbm_mape"]),
-        ("model_year_mae", site_data["model"]["comparison"]["baseline_model_year"]["mae"], baselines["3_price_model"]["model_year_mae"]),
-        ("age_pct", site_data["drivers"]["hedonic"]["terms"]["age"]["model_control"]["pct"], baselines["2_what_drives_price"]["age_pct"]),
-        ("scale_coverage_pct", site_data["errors"]["interval"]["scale"]["coverage_pct"], baselines["4_errors_and_interval"]["scale_coverage_pct"]),
-        ("scale_no_comp_pct", site_data["errors"]["interval"]["scale"]["no_comparable_pct"], baselines["4_errors_and_interval"]["scale_no_comparable_coverage_pct"]),
-        ("forward_mape", site_data["errors"]["forward_test"]["mape"], baselines["4_errors_and_interval"]["forward_mape"]),
-        ("forward_scale_cov", site_data["errors"]["forward_test"]["scale_coverage_pct"], baselines["4_errors_and_interval"]["forward_scale_coverage_pct"]),
-        ("spearman_age", site_data["shap"]["spearman"]["age"], baselines["5_shap"]["spearman_age"]),
-        ("catboost_age_pct", site_data["shap"]["model_comparison"]["shares"][0]["catboost_pct"], baselines["5_shap"]["catboost_share_age_pct"]),
+        ("n_listings", site_data["overview"]["n_listings"], baselines["1_data_and_cleaning"]["listings"], None),
+        ("lightgbm_mae", site_data["model"]["comparison"]["lightgbm"]["mae"], baselines["3_price_model"]["lightgbm_mae"], None),
+        ("lightgbm_mape", site_data["model"]["comparison"]["lightgbm"]["mape"], baselines["3_price_model"]["lightgbm_mape"], 2),
+        ("model_year_mae", site_data["model"]["comparison"]["baseline_model_year"]["mae"], baselines["3_price_model"]["model_year_mae"], None),
+        ("age_pct", site_data["drivers"]["hedonic"]["terms"]["age"]["model_control"]["pct"], baselines["2_what_drives_price"]["age_pct"], 2),
+        ("scale_coverage_pct", site_data["errors"]["interval"]["scale"]["coverage_pct"], baselines["4_errors_and_interval"]["scale_coverage_pct"], 2),
+        ("scale_no_comp_pct", site_data["errors"]["interval"]["scale"]["no_comparable_pct"], baselines["4_errors_and_interval"]["scale_no_comparable_coverage_pct"], 2),
+        ("forward_mape", site_data["errors"]["forward_test"]["mape"], baselines["4_errors_and_interval"]["forward_mape"], 2),
+        ("forward_scale_cov", site_data["errors"]["forward_test"]["scale_coverage_pct"], baselines["4_errors_and_interval"]["forward_scale_coverage_pct"], 2),
+        ("spearman_age", site_data["shap"]["spearman"]["age"], baselines["5_shap"]["spearman_age"], 4),
+        ("catboost_age_pct", site_data["shap"]["model_comparison"]["shares"][0]["catboost_pct"], baselines["5_shap"]["catboost_share_age_pct"], 1),
     ]
-    for name, got, exp in checks:
-        if got != exp:
-            raise ValueError(f"Baseline mismatch on {name}: got {got!r}, expected {exp!r}")
+    for name, got, exp, digits in checks:
+        cmp_val = round(got, digits) if digits is not None else got
+        if cmp_val != exp:
+            raise ValueError(f"Baseline mismatch on {name}: got {cmp_val!r} (raw {got!r}), expected {exp!r}")
 
 
 def _save_fig(fig, path, dpi=150):
@@ -1207,7 +1206,7 @@ def generate_figures(fig_dir, site_data, listings, raw_ctx, err_ctx, shap_ctx):
         axes[1].bar(q_labels, [r["mae"] / 1e3 for r in qs], color=AMBER)
         axes[1].set_ylabel("Ortalama |₺ hata| (bin ₺)" if tr else "Mean |₺ error| (₺K)")
         axes[1].set_title("₺ hata (pahalı araçta büyük)" if tr else "₺ error (higher on costly cars)", fontsize=10)
-        for ax, vals, fmt in [(axes[0], [r["median_abs_pct"] for r in qs], lambda v: f"{v:.1f}%"),
+        for ax, vals, fmt in [(axes[0], [r["median_abs_pct"] for r in qs], lambda v: f"%{v:.1f}".replace(".", ",") if tr else f"{v:.1f}%"),
                               (axes[1], [r["mae"] / 1e3 for r in qs], lambda v: f"₺{v:.0f}K")]:
             ax.set_ylim(0, max(vals) * 1.18)
             for idx, v in enumerate(vals):
@@ -1266,7 +1265,8 @@ def generate_figures(fig_dir, site_data, listings, raw_ctx, err_ctx, shap_ctx):
         vals = [lad[k]["r2_out_of_fold"] for k, _ in lad_order]
         ax.barh(y_l, vals, color=[ACCENT if k == "model_control" else NEUTRAL for k, _ in lad_order])
         for i, v in enumerate(vals):
-            ax.text(v + 0.01, i, f"{v:.3f}", va="center", fontsize=8)
+            lbl_r2 = f"{v:.3f}".replace(".", ",") if tr else f"{v:.3f}"
+            ax.text(v + 0.01, i, lbl_r2, va="center", fontsize=8)
         ax.set_yticks(y_l, [lbl for _, lbl in lad_order])
         ax.invert_yaxis()
         ax.set_xlim(0, 1.08)

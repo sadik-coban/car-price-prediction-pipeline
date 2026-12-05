@@ -215,7 +215,7 @@ sections:
         ### 4.2 Çapraz kalibreli ölçek aralığı ve ±%10 isabet olasılığı
         Eski tek pay (`q = {{single_q}}`) genelde **{{single_cov}}** kapsasa da Q1'de **{{single_q1_cov}}**, emsalsizde **{{single_no_comp_cov}}** kapsamaya düşüyor ve girdi eksenlerinde **{{single_off_5}}** grupta hedeften ≥5 puan sapıyordu. Araç özelliklerine duyarlı **ölçek modeli** (`k = {{scale_k}}`) aynı çapraz kalibrasyonda **{{scale_cov}}** genel kapsama, **{{scale_q1_cov}}** Q1 kapsaması, **{{scale_no_comp_cov}}** emsalsiz kapsama ve **{{scale_off_5}}** sapan grupla daha keskin aralık skoru (`{{scale_is}}` vs `{{single_is}}`) verir; ilanların **{{scale_narrower_pct}}** bölümünde tek paydan dardır.
 
-        ![90% aralık kapsaması: tek pay vs ölçek modeli](figures/{{lang}}-04-interval-coverage.png)
+        ![%90 aralık kapsaması: tek pay vs ölçek modeli](figures/{{lang}}-04-interval-coverage.png)
 
         {{tbl_cov_quartile}}
 
