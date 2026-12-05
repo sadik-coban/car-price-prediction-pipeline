@@ -540,10 +540,11 @@ per_listing_counts.rename_axis("belirtilmemiş parça sayısı").rename("ilan").
 #
 # ### 4.1 Boşluk ile "belirtilmemiş" ayrı şeyler
 #
-# Bazı kolonlarda boş değer eksik veri değil, sayfanın "belirtilmemiş" cevabı: ağır hasar kaydı (iki sekmede), ilk
-# sahip bilgisi, 39 parça bayrağı ve hasar sayaçları. Tahmin modeli bu bilinmeyeni bilinçli bir kararla "yok" okur:
-# hayır ya da 0. Bu kolonların listesi veritabanı kolunun doldurma kurallarından okunuyor (`data.FILL_RULES`).
-# Bu kolonlar eksik listesine ve bloklara girmez; boş payları burada ayrıca gösteriliyor.
+# Bazı kolonlarda boş değer eksik veri değil, sayfanın boş ya da "belirtilmemiş" bıraktığı alandır: ağır hasar kaydı
+# (çoğu ilanda bu alan sayfada hiç yer almaz), ilk sahip bilgisi, 39 parça bayrağı ve hasar sayaçları. Tahmin modeli bu
+# bilinmeyeni bilinçli bir kararla "yok" okur: hayır ya da 0. Bu kolonların listesi veritabanı kolunun doldurma
+# kurallarından okunuyor (`data.FILL_RULES`). Bu kolonlar eksik listesine ve bloklara girmez; boş payları burada ayrıca
+# gösteriliyor.
 
 # %%
 fill_rules = json.loads(data.FILL_RULES.read_text(encoding="utf-8"))
@@ -643,9 +644,8 @@ class_table.rename(index=CLASSES, columns={"n": "kolon", "columns": "kolonlar"})
 # %% [markdown]
 # **Ne görüyoruz.** Ham kolonların yaklaşık yarısı tahmin modeline giriyor; bunların çoğu parça bayrağı. Atılanların
 # en büyük grubu birlikte boş bloklar; onları ikizler, türetilmiş tekrarlar ve kimlik / metin kolonları izliyor.
-# Kurala uymayan dört kolon (`kb_color`, `kb_seller_type`, `kb_trade_available`, `gb_warranty_status`) `clean-notebooks`
-# kaydında tek tek sınandı: satıcı tipi, takas ve garanti hatayı ölçülebilir biçimde değiştirmiyor, renk çok küçük
-# bir katkı veriyor; bilerek dışarıda bırakıldılar.
+# Kurala uymayan dört kolon (`kb_color`, `kb_seller_type`, `kb_trade_available`, `gb_warranty_status`) bilerek
+# tahmin modelinin kapsamı dışında bırakıldı.
 #
 # ### 4.3 Öznitelikler ne kadar boş
 #
@@ -674,7 +674,7 @@ feature_missing[feature_missing.index.isin(has_missing)].rename_axis("öznitelik
 #
 # 1. **Plaka:** yalnız TR plakalı satırlar alındı. Mavi plakalı ve plaka bilgisi boş ilanlar tümden dışarıda (1.3).
 # 2. **Tekilleştirme:** `ad_id` başına en son tarama satırı (1.1). Fiyat geçmişi tahmin modeline girmiyor (1.2).
-#    Farklı `ad_id` ile yeniden yayımlanan aynı araçlar ayıklanmadı (`clean-notebooks` teknik kaydında ölçüldü).
+#    Farklı `ad_id` ile yeniden yayımlanan aynı araçlar ayıklanmadı.
 # 3. **"Belirtilmemiş" = yok:** belirtilmemiş parça orijinal, belirtilmemiş ağır hasar kaydı ağır hasarsız sayıldı
 #    (3 ve 4.1).
 # 4. **Motor aralığı → tek sayı:** hacim aralığın üst sınırı, güç alt ve üst sınırın ortalaması (2).

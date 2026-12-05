@@ -89,7 +89,7 @@ def cross_single_q(abs_err, fold, level=0.90):
 
 Tek payın yerine araç özelliklerine göre beklenen belirsizliği tahmin eden bir **ölçek modeli `s(x)`** konur; yarı genişlik `r = k * s(x)` olur.
 
-1. **Emsal sayısı (`other_fold_counts`):** Her ilanın `(model, vehicle_age)` hücresindeki diğer katlarda yer alan emsal sayısı hesaplanır (kendi katı sayılmaz).
+1. **Emsal sayısı (`other_fold_counts`):** Her ilanın `(model, gb_year)` hücresindeki diğer katlarda yer alan emsal sayısı hesaplanır (kendi katı sayılmaz).
 2. **Ölçek matrisi (`scale_matrices`):** Tahmin modelinin metin dışı öznitelikleri + `log_pred` + `comparables` sütunu alınır.
 3. **Ölçek modeli (`fit_scale`):** `abs_err` hedefi üzerine küçük bir `LGBMRegressor` eğitilir; yalnızca `comparables` sütununda `monotone_constraints = -1` (emsal arttıkça belirsizlik artamaz) uygulanır. Tahmin alttan `S_FLOOR = 0.02` ile kırpılır.
 4. **Çifte (iç içe) sızıntısız kalibrasyon (`cross_scale`):**
@@ -117,7 +117,7 @@ def cross_scale(table, abs_err, log_pred, comparables, fold, level=0.90):
 
 ### C) Ek Çıktı: ±%10 İsabet Olasılığı (`p_within` ve `shown`)
 
-Aynı iç içe normalize skorlar (`inner = abs_err / s`) ek bir model eğitmeden `|price - pred| <= %10` olasılığını da verir:
+Aynı iç içe normalize skorlar (`inner = abs_err / s`) ek bir model eğitmeden log-simetrik `±%10` bandı (`|log1p(price) - log1p(pred)| <= log1p(0.10)`) içinde kalma olasılığını da verir:
 
 1. Hata sınırını ölçeğe böl: `cut = log1p(0.10) / s(x)`.
 2. Sıralı `inner` skorlarının `cut` altındaki payını bul: `p = searchsorted(sorted_scores, cut) / len(sorted_scores)`.
@@ -207,7 +207,7 @@ p_hit = interval.p_within(sorted_oof_scores, s)  # ±%10 isabet olasılığı ->
 
 ## 4. Ölçek Modelinde `S_FLOOR = 0.02` ve `monotone_constraints = -1` Neden ve Nasıl Çalışır?
 
-Bu iki kural [`notebooks/lib/interval.py`](../notebooks/lib/interval.py) içinde tek seferde tanımlanmış tasarım ve güvenlik sınırlarıdır; ikisi de hiperparametre aramasıyla değil ([`docs/decisions.md`](decisions.md)), modelin mantıksız veya sayısal olarak bozuk çıktılar üretmesini engellemek için konmuştur.
+Bu iki kural [`notebooks/lib/interval.py`](../notebooks/lib/interval.py) içinde tek seferde tanımlanmış tasarım ve güvenlik sınırlarıdır; ikisi de hiperparametre aramasıyla değil, modelin mantıksız veya sayısal olarak bozuk çıktılar üretmesini engellemek için konmuştur.
 
 ### A) Neden `S_FLOOR = 0.02` (Alt Sınır)?
 
@@ -231,7 +231,7 @@ LightGBM'de `monotone_constraints` listesi her sütun için üç değerden birin
 - **`-1`:** Azalan (monoton artmayan) ilişki: özellik arttıkça tahmin **artamaz**.
 
 **Neden `-1`?**
-Burada özellik **`comparables` (emsal sayısı)**, hedef ise **belirsizlik/hata ölçeği `s`** değeridir. Aynı `(model, yaş)` hücresinde benzer ilan sayısı arttıkça tahmin belirsizliğinin artmaması beklenir (*"daha çok emsal, aralığı hiç genişletmez"*). Öteki tüm sütunlar `0`, yalnızca `comparables` sütunu `-1` alır:
+Burada özellik **`comparables` (emsal sayısı)**, hedef ise **belirsizlik/hata ölçeği `s`** değeridir. Aynı `(model, gb_year)` hücresinde benzer ilan sayısı arttıkça tahmin belirsizliğinin artmaması beklenir (*"daha çok emsal, aralığı hiç genişletmez"*). Öteki tüm sütunlar `0`, yalnızca `comparables` sütunu `-1` alır:
 
 ```python
 monotone = [-1 if column == COMPARABLES else 0 for column in X.columns]
@@ -242,7 +242,7 @@ regressor = lgb.LGBMRegressor(**SCALE_PARAMS, monotone_constraints=monotone)
 1. LightGBM ağaç kurarken `comparables <= esik` biçiminde bir bölünme adayı denediğinde sol çocuğun (`comparables` küçük) tahmini sağ çocuğun (`comparables` büyük) tahmininden **küçükse** bu bölünmeyi yasaklar (kazancı eler): her zaman `tahmin_sol >= tahmin_sağ` şartını zorlar.
 2. Ardından o iki çocuğun altındaki dallara da üst/alt yaprak sınırlarını (`[min, max]` aralığı) aşağı doğru taşır; böylece alt dallardaki diğer bölünmeler de `comparables` eksenindeki bu sıralamayı sonradan bozamaz.
 3. Kısacası bir ağacın gürültülü bir yaprakta *"emsal 5'ten 20'ye çıkınca hata payı biraz büyüsün"* diye ters yönde sıçrama yapmasını yapısal olarak imkansız kılar.
-4. **Not ([`docs/decisions.md`](decisions.md)):** Bu bir tasarım kuralıdır; ileri testte kısıtlı ve kısıtsız modelin genel kapsaması ölçülebilir biçimde aynıdır, asıl amacı arayüzde emsal arttıkça aralığın genişlemesi gibi ters sezgili durumları engellemektir.
+4. **Not:** Bu bir tasarım kuralıdır; asıl amacı arayüzde emsal arttıkça aralığın genişlemesi gibi ters sezgili durumları engellemektir.
 
 ---
 
@@ -369,7 +369,7 @@ cov_quarter = frame.groupby("quarter").agg(
 `k`, yan ölçek modelinin tahmin ettiği **beklenen ortalama hatayı (`s(x)`)**, **%90 kapsama sağlayan aralık yarı genişliğine (`r`)** çeviren conformal kalibrasyon çarpanıdır ([`notebooks/lib/interval.py`](../notebooks/lib/interval.py)):
 
 - Formül: `r(x) = k * s(x) = 2,0874 * s(x)`
-- **Neden gerekir?** `s(x)` aracın beklenen *ortalama* mutlak log hatasını tahmin eder (`E[|e| | x]`). Fiyatın %90 olasılıkla aralığın içinde kalması için ortalama hata kadar değil, yaklaşık **2,09 katı** kadar pay gerekir (normal dağılım varsayımı yapmadan veriden ölçülür).
+- **Neden gerekir?** `s(x)` aracın beklenen *ortalama* mutlak log hatasını tahmin eder (`E[|e| | x]`). Aralığın dönem içi ilanların yaklaşık %90'ını kapsaması için ortalama hata kadar değil, yaklaşık **2,09 katı** kadar pay gerekir (normal dağılım varsayımı yapmadan veriden ölçülür).
 - **Nasıl hesaplanır?**
   1. Her kalibrasyon ilanında normalize skor hesaplanır: `u_i = |e_i| / s(x_i)` ("gerçek hata, beklenen hatanın kaç katı çıktı?").
   2. Tüm `u_i` skorları sıralanır ve `%90` sonlu örneklem conformal yüzdeliği (`ceil((n + 1) * 0.90)` sırası) alınır -> `k = 2,0874`.
@@ -430,8 +430,8 @@ def reliability(p_hit, hit):
 
 ### İki Eğrimiz Nasıl Okunur?
 
-- **Kat dışı / OOF (yeşil eğri, 29.988 ilan):** Neredeyse birebir `y = x` köşegeni üstünde yürür (`%49,3 -> %51,4` ile `%96,3 -> %96,8` arası; genel ortalama öngörü **`%78,3`** vs gerçekleşen **`%78,3`**). Yani aynı dönemde verilen `"10'da N"` olasılığı birebir güvenilirdir.
-- **İleri test (turuncu eğri, 8.889 yeni ilan):** Genel olarak **`2-6` puan** `y = x` çizgisinin altında kalır (ortalama öngörü **`%79,1`** vs gerçekleşen **`%75,1`**); tek ileri testte eğitim kümesinin kuruluşu, daha az eğitim verisi ve olası fiyat hareketi bir arada görülür. Buna rağmen sıralama gücü bozulmaz: en düşük dilimde `%50,7`'den en yüksek dilimde `%94,2`'ye düzgün biçimde yükselir.
+- **Kat dışı / OOF (yeşil eğri, 29.988 ilan):** Neredeyse birebir `y = x` köşegeni üstünde yürür (`%49,3 -> %51,4` ile `%96,3 -> %96,8` arası; genel ortalama öngörü **`%78,3`** vs gerçekleşen **`%78,3`**). Yani aynı dönemde verilen `"10'da N"` olasılığı dönem içi OOF'ta iyi kalibredir.
+- **İleri test (turuncu eğri, 8.889 yeni ilan):** Genel olarak `y = x` çizgisinin birkaç puan altında kalır (ortalama öngörü **`%79,1`** vs gerçekleşen **`%75,1`**); tek ileri testte eğitim kümesinin kuruluşu, daha az eğitim verisi ve olası fiyat hareketi bir arada görülür. Buna rağmen sıralama gücü bozulmaz: en düşük dilimde `%50,7`'den en yüksek dilimde `%94,2`'ye düzgün biçimde yükselir.
 
 ---
 

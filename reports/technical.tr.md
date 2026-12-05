@@ -4,17 +4,17 @@
 
 > Bu rapor 2026-01-18 – 2026-06-27 arasındaki 4 canlı taramanın tüm bulgularını tek bir doğrulanmış analiz hattından aktarır.
 
-### 1.1 Kapsam, tekilleştirme ve sızıntı kontrolü
+### 1.1 Kapsam, tekilleştirme ve tekrar kontrolü
 Veri seti **45.159** TR plakalı ham tarama satırından oluşur (plakasız veya mavi plakalı **76** ilan vergi rejimi farkı nedeniyle dışarıdadır). Her ilanın zaman-içi son görüntüsü ilan numarası üzerinden alınarak **29.988** tekil ilana inilir (**17.896** BMW, **12.092** Audi; medyan fiyat **₺1,54M**, ortalama **₺1,87M**).
 
-Beş katlı çapraz doğrulama (`5-fold CV`) tekilleştirilmiş ilan tablosu üzerinde kurulduğu için birden çok taramada görülen **10.831** ilanın eski ve yeni kopyaları farklı katlara düşüp sızıntı üretemez. Toplama filtreleri üst fiyatı **₺6,5M**'da (`10` ilan tam tavanda) ve yaşı en fazla **21** yılda keser; elektrikli araç ve SUV kategorisi kapsam dışındadır.
+Beş katlı çapraz doğrulama (`5-fold CV`) tekilleştirilmiş ilan tablosu üzerinde kurulduğu için birden çok taramada görülen **10.831** ilanın aynı ilan numarasına ait eski ve yeni kopyaları farklı katlara düşemez (farklı ilan numarasıyla yeniden yayımlanan araçlar ayıklanmamıştır). Toplama filtreleri üst fiyatı **₺6,5M**'da (`10` ilan tam tavanda) ve yaşı en fazla **21** yılda keser; elektrikli araç ve SUV kategorisi kapsam dışındadır.
 
 ### 1.2 Motor aralığı kuralı ve belirtilmemiş paneller
-İlanların bir bölümünde motor hacmi (`7.865` ilan) ve gücü (`7.797` ilan) aralık olarak verilir. Kesin değerli aynı araç modelleri referans alındığında, hacimde gerçek değer üst sınıra yakınken (üst sınır medyan sapması **5,0 cc**, orta nokta **95,5 cc**), güçte orta nokta en yakın değeri verir (**7,0 hp** vs üst **14,0 hp**). Bu nedenle hacimde üst sınır, güçte orta nokta kuralı doğrulanmıştır.
+İlanların bir bölümünde motor hacmi (`7.865` ilan) ve gücü (`7.797` ilan) aralık olarak verilir. Kesin değerli aynı araç modelleri referans alındığında, hacimde referans değer üst sınıra yakınken (üst sınır medyan sapması **5,0 cc**, orta nokta **95,5 cc**), güçte orta nokta en yakın değeri verir (**7,0 hp** vs üst **14,0 hp**). Bu nedenle hacimde üst sınır, güçte orta nokta kuralı referanslarla uyumludur.
 
 ![Motor kuralı doğrulaması: hacim üst sınır vs güç orta nokta](figures/tr-05-engine-rule.png)
 
-Kaporta panel sorularının **%15,3** oranındaki yanıtı ve ağır hasar kaydının **%68,2** oranı satıcılar tarafından *"belirtilmemiş"* bırakılmıştır (`1.235` ilanda 13 panelin tamamı belirtilmemiş). Bilinçli karar gereği bu boşluklar modelde orijinal (`0`) olarak işlenir. Ham **117** kolonun **53** tanesi **25** model özniteliğine (`14` sayısal, `9` kategorik, `2` metin `TF-IDF+SVD`) beslenir; **63** kolon kimlik/tekrar/birlikte-boş bloklar nedeniyle elenir.
+Kaporta panel yanıtlarının **%15,3** oranı ve ağır hasar kaydının **%68,2** oranı boş/belirtilmemiş durumdadır (ağır hasar alanı ilanların çoğunda sayfada hiç yer almaz; `1.235` ilanda 13 panelin tamamı belirtilmemiş). Bilinçli karar gereği bu boşluklar modelde orijinal (`0`) olarak işlenir. Ham **117** kolonun **53** tanesi **25** model özniteliğine (`14` sayısal, `9` kategorik, `2` metin `TF-IDF+SVD`) beslenir; **63** kolon kimlik/tekrar/birlikte-boş bloklar nedeniyle elenir.
 
 **Modele giren 25 öznitelik:**
 
@@ -24,7 +24,7 @@ Kaporta panel sorularının **%15,3** oranındaki yanıtı ve ağır hasar kayd�
 | Kategorik | 9 | `brand`, `kb_body_type`, `kb_drivetrain`, `segment`, `kb_transmission`, `kb_fuel`, `roof_state`, `hood_state`, `trunk_state` |
 | Metin (TF-IDF+SVD) | 2 | `model`, `series` |
 
-**Atılan 63 kolon grubu (gerekçeleriyle):** aynı bilginin ikiz kaynaklarından boşluk oranı yüksek olanlar atılır (ör. `gb_drivetrain` **%74,0** boşken `kb_drivetrain` **%1,5** boş); katalog bloğu kolonları `%98,8–100` oranında birlikte boş kalır.
+**Atılan 63 kolon grubu (gerekçeleriyle):** aynı bilginin ikiz kaynak çiftlerinden biri (boşluk oranı yüksek olan veya daha dar kapsamlı ikiz; ör. `gb_drivetrain` **%74,0** boşken `kb_drivetrain` **%1,5** boş) atılır; katalog bloğu kolonları `%98,8–100` oranında birlikte boş kalır.
 
 | grup | gerekçe | kolon | örnek kolonlar |
 |---|---|---:|---|
@@ -39,9 +39,9 @@ Kaporta panel sorularının **%15,3** oranındaki yanıtı ve ağır hasar kayd�
 ## 2. Fiyatı Ne Belirliyor: Piyasa Yapısı ve Hedonik Model
 
 ### 2.1 Hedef dönüşümü ve öznitelik bağlılığı
-Ham fiyat dağılımı belirgin sağa çarpıktır (**1,62**); `log1p(fiyat)` dönüşümü çarpıklığı **0,28** seviyesine indirerek hata ağırlığını görece eşitler. Kategorik özniteliklerde `model → seri` yönlü Theil's U belirsizlik azalması **0,999** iken tersi **0,387**'dir; yani marka ve seri bilgisi model adının içindedir. Sitenin bozuk ham `G` segmenti (`215` MPV ilanı) yerine seri/model adından türetilen temiz segment kullanılır. Sayısal kolonlarda en güçlü Spearman korelasyonu yaş–kilometre arasındadır (**0,736**).
+Ham fiyat dağılımı belirgin sağa çarpıktır (**1,62**); `log1p(fiyat)` dönüşümü çarpıklığı **0,28** seviyesine indirerek hata ağırlığını görece eşitler. Kategorik özniteliklerde `model → seri` yönlü Theil's U belirsizlik azalması **0,999** iken tersi **0,387**'dir; yani marka ve seri bilgisi model adının içindedir. Sitenin bozuk ham `G` segmenti (`215` 2 Serisi ilanı) yerine seri/model adından türetilen temiz segment kullanılır. Sayısal öznitelikler arasında en güçlü Spearman korelasyonu yaş–kilometre arasındadır (**0,736**).
 
-![Temel sayısal özniteliklerde Spearman korelasyon ısı haritası](figures/tr-13-spearman.png)
+![Fiyat ve temel sayısal özniteliklerde Spearman korelasyon ısı haritası](figures/tr-13-spearman.png)
 
 Seri × segment matrisi fiyatların B segmentinden üst ve spor sınıflara doğru nasıl kademelendiğini, siyah noktayla işaretli tek ilanlık hücrelerin ise nadir ve yüksek varyanslı nişleri oluşturduğunu gösterir.
 
@@ -79,7 +79,7 @@ Tipik araç merkezinde (`11` yaş, `181.000` km) ve **aynı araç modeli içinde
 ## 3. Fiyat Tahmin Modeli ve Öznitelik Katkısı
 
 ### 3.1 Model karşılaştırması ve emsal medyanı tabanı
-Ortak sızıntısız 5-fold kat dışı değerlendirmede LightGBM (`TF-IDF+SVD`) ile CatBoost varyantları ve galericilik tabanları aynı katlarda sınanmıştır:
+Ortak 5-fold kat dışı değerlendirmede (metin dönüşümleri her kat içinde kurulur; LightGBM erken durdurması doğrulama katını izler) LightGBM (`TF-IDF+SVD`) ile CatBoost varyantları ve galericilik tabanları aynı katlarda sınanmıştır:
 
 | model / taban | MAE | MedAE | RMSE | MAPE | R² (₺) |
 |---|---:|---:|---:|---:|---:|
@@ -121,7 +121,7 @@ Yalnız marka verildiğinde MAPE **%8,80** iken seri+model ile **%6,49** olur; �
 ## 4. Hatalar, Ölçek Aralığı, İsabet Olasılığı ve İleri Test
 
 ### 4.1 Artık profili ve büyük hatalar
-Kat dışı tahminlerde log fiyat R² **0,9699**, kalibrasyon eğimi **1,0033** olarak ölçülür; yüzde medyan |artık| **%4,68** ve ±%10 içindeki ilan oranı **%80,0** düzeyindedir (ilanların **%52,6** kesimi `≤%5` bandında, **%4,0** kesimi `>%20` bandında). Çeyreklere inildiğinde en ucuz çeyrekte (`Q1`) yüzde medyan hata **%6,9**, en pahalı çeyrekte (`Q4`) ise ₺ hatasının payı **%38,9** (`₺171K` MAE) olur. En büyük 100 lira hatasında **73** eksik tahmin görünmesi yönlü yanlılıktan değil log-lira ölçeğinin simetrisinden gelir (simetrik yazı-tura beklentisi **67,8**).
+Kat dışı tahminlerde log fiyat R² **0,9699**, kalibrasyon eğimi **1,0033** olarak ölçülür; yüzde medyan |artık| **%4,68** ve ±%10 içindeki ilan oranı **%80,0** düzeyindedir (ilanların **%52,6** kesimi `≤%5` bandında, **%4,0** kesimi `>%20` bandında). Çeyreklere inildiğinde en ucuz çeyrekte (`Q1`) yüzde medyan hata **%6,9**, en pahalı çeyrekte (`Q4`) ise ₺ hatasının payı **%38,9** (`₺171K` MAE) olur. En büyük 100 lira hatasında **73** eksik tahmin görünmesi yönlü yanlılıktan değil log-lira ölçeğinin asimetrisinden gelir (simetrik yazı-tura beklentisi **67,8**).
 
 ![Tahmin vs Gerçek — OOF kalibrasyon diyagonali](figures/tr-16-pred-vs-true.png)
 
@@ -136,7 +136,7 @@ Yüzde artıklar sıfır etrafında neredeyse simetrik toplanır; kesikli ±%10 
 
 ![OOF artık dağılımı ve ±%10 bandı](figures/tr-15-error-hist.png)
 
-Büyük hata (`|artık| > %20`, **%4,0** · `1.208` ilan) emsalsiz hücrelerde **%19,0**, 18+ yaşta **%12,0** ve F/S sınıfta **%19,1** iken 100+ emsalli hücrelerde **%2,9** seviyesine düşer.
+Büyük hata (`|artık| > %20`, **%4,0** · `1.208` ilan) emsal yoğunluğuna göre keskin biçimde ayrışır: emsalsiz hücrelerde **%19,0** iken 100+ emsalli hücrelerde **%2,9** seviyesine düşer (genel alt gruplarda 18+ yaşta **%12,0**, F/S sınıfta **%19,1**).
 
 ![Emsali az olan modelde hata büyük — model başına medyan hata](figures/tr-17-n-vs-error.png)
 
@@ -147,6 +147,8 @@ Büyük hata (`|artık| > %20`, **%4,0** · `1.208` ilan) emsalsiz hücrelerde *
 | 5–19 | 5.732 | %4,7 | %3,0 | %1,7 |
 | 20–99 | 16.505 | %3,0 | %1,9 | %1,1 |
 | 100+ | 5.557 | %2,9 | %2,0 | %0,9 |
+
+*Not: Fazla/düşük tahmin ayrımı yüzde artığın asimetrik `>%20` tanımından gelir; tek başına yönlü yanlılık göstergesi değildir.*
 
 Tahmin çeyreklerinde iki zıt eğilim görülür: yüzde medyan hata ucuzdan pahalıya neredeyse yarıya inerken (**%6,9** -> **%3,5**), ortalama TL hatası iki katından fazla büyür (**₺77K** -> **₺171K**; toplam ₺ hatasının **%38,9** payı Q4'tedir).
 
@@ -163,7 +165,7 @@ Tahmin çeyreklerinde iki zıt eğilim görülür: yüzde medyan hata ucuzdan pa
 | BMW 750i Long | 2007 | 271.000 | ₺1.190.000 | ₺2.831.842 | −%138,0 | 0 |
 
 ### 4.2 Çapraz kalibreli ölçek aralığı ve ±%10 isabet olasılığı
-Eski tek pay (`q = 0,1412`) genelde **%89,99** kapsasa da Q1'de **%81,0**, emsalsizde **%70,7** kapsamaya düşüyor ve girdi eksenlerinde **18** grupta hedeften ≥5 puan sapıyordu. Araç özelliklerine duyarlı **ölçek modeli** (`k = 2,0874`) aynı çapraz kalibrasyonda **%90,09** genel kapsama, **%89,9** Q1 kapsaması, **%90,3** emsalsiz kapsama ve **0** sapan grupla daha keskin aralık skoru (`0,3657` vs `0,4211`) verir; ilanların **%62,4** bölümünde tek paydan dardır.
+Eski tek pay (tüm veri eşiği `q = 0,1412`) genelde **%89,99** kapsasa da Q1'de **%81,0**, eğitim katlarında emsalsizde **%70,7** kapsamaya düşüyor ve girdi eksenlerinde **18** grupta hedeften ≥5 puan sapıyordu. Araç özelliklerine duyarlı **ölçek modeli** (tüm veri çarpanı `k = 2,0874`) aynı çapraz kalibrasyonda **%90,09** genel kapsama, **%89,9** Q1 kapsaması, **%90,3** emsalsiz kapsama ve girdi eksenlerinde **0** sapan grupla daha keskin aralık skoru (`0,3657` vs `0,4211`) verir; ilanların **%62,4** bölümünde tek paydan dardır.
 
 ![%90 aralık kapsaması: tek pay vs ölçek modeli](figures/tr-04-interval-coverage.png)
 
@@ -174,7 +176,7 @@ Eski tek pay (`q = 0,1412`) genelde **%89,99** kapsasa da Q1'de **%81,0**, emsal
 | Q3 | ₺1,53M – ₺2,26M | %93,3 | %89,6 |
 | Q4 | > ₺2,26M | %94,7 | %90,7 |
 
-Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörülen **%78,3** ile gerçekleşen **%78,3** üzerinde tam kalibredir (Brier **0,1493**, sabit tahmine kıyasla **%12,2** iyileşme).
+Aynı iç içe skorlardan türetilen ±%10 log-simetrik isabet olasılığı (`|log1p(gerçek) - log1p(tahmin)| ≤ log1p(0,10)`, standart yüzde ±%10 bandından [%80,0] daha dar bir eşiktir) dönem içi OOF'ta öngörülen **%78,3** ile gerçekleşen **%78,3** üzerinde kalibredir (Brier **0,1493**, sabit tahmine kıyasla **%12,2** iyileşme).
 
 ![İsabet olasılığı güvenilirlik eğrisi: kat dışı vs ileri test](figures/tr-08-hit-reliability.png)
 
@@ -191,19 +193,19 @@ Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörü
 | 10’da 9 | 8.483 | %94,2 |
 
 ### 4.3 Tek ileri test ve zaman sınırı
-`2026-03-21` tarihine kadarki **21.099** ilandan eğitilip ilk kez `2026-06-27` taramasında görülen **8.889** yeni ilanda test edildiğinde MAPE **%6,60 → %6,78** (`+0,18` puan, %95 küme bootstrap [0,10, 0,26]), ölçek kapsaması **%86,8** (emsalsizde **%88,6**) ve isabet olasılığı öngörü **%79,1** / gerçekleşen **%75,1** ölçülür. Tek ileri test bu farkın ne kadarının eğitim kümesinin kuruluşu ve boyutundan, ne kadarının taramalar arası fiyat hareketinden geldiğini birbirinden ayırmaz.
+`2026-03-21` tarihine kadarki **21.099** ilandan eğitilip ilk kez `2026-06-27` taramasında görülen **8.889** yeni ilanda test edildiğinde, aynı ilanların OOF hatasına göre MAPE **%6,60 → %6,78** (`+0,18` puan, %95 küme bootstrap [0,10, 0,26]), ölçek kapsaması **%86,8** (emsalsizde **%88,6**) ve isabet olasılığı öngörü **%79,1** / gerçekleşen **%75,1** ölçülür. Tek ileri test bu farkın ne kadarının eğitim kümesinin kuruluşu ve boyutundan, ne kadarının taramalar arası fiyat hareketinden geldiğini birbirinden ayırmaz.
 
 ## 5. Model Kararı Nasıl Kuruyor: SHAP
 
 ### 5.1 Kat dışı TreeSHAP ve grup payları
-**29.988** ilanın tamamında, her ilan onu görmemiş kat modelinden exact TreeSHAP ile açıklanmıştır (en büyük toplamsallık sapması `2.8e-11`). Tahmini parçalara ayıran SHAP grup payları (% ortalama |katkı|) ve tipik fiyat etkileri:
+**29.988** ilanın tamamında, her ilan onu görmemiş kat modelinden exact TreeSHAP ile açıklanmıştır (en büyük toplamsallık sapması `2,8e-11`). Tahmini parçalara ayıran SHAP grup payları (% ortalama |katkı|) ve tipik fiyat etkileri:
 
 - **Yaş:** pay **%43,9** · fiyatta tipik etki **%23,5**
 - **Motor (hp + cc):** pay **%20,6** · tipik etki **%12,3** *(LOFO'da küçük kalmasının nedeni bilginin model adında da yer alması; SHAP eğitilmiş modelin o dalı nasıl kullandığını ölçer)*
 - **Kilometre:** pay **%12,9** · tipik etki **%7,7**
 - **Araç modeli + seri adı:** pay **%10,2** · tipik etki **%5,5**
 - **Hasar (13 kolon):** pay **%6,3** · tipik etki **%3,9**
-- **Segment:** pay **%4,3** · tipik etki **%2,4** · **Marka:** `0,00007` ortalama |katkı| (`~%0,0` — üç yöntem de markanın model adında taşındığını doğrular).
+- **Segment:** pay **%4,3** · tipik etki **%2,4** · **Marka:** `0,00007` ortalama |katkı| (`~%0,0` — markanın zaten model ve seri adının içinde taşınmasını yansıtır).
 
 ![OOF SHAP grup payları](figures/tr-09-shap-groups.png)
 
@@ -230,11 +232,11 @@ Bağımlılık eğrileri yön tutarlılığını doğrular (Spearman: yaş **-0,
 
 ![Yaş, kilometre ve güç için OOF SHAP bağımlılık eğrileri](figures/tr-18-shap-dependence.png)
 
-`150-250 bin km` bandında LightGBM 10 yaş altındaki araçlarda kilometreye daha belirgin ceza keser (`-0,030` vs `-0,006`); ancak bu yön ayrımı LightGBM'in pay bölüşümüne özgüdür ve CatBoost aynı bantta işareti ters çevirir.
+`150-250 bin km` bandında kat dışı LightGBM 10 yaş altındaki araçlarda kilometreye daha belirgin ceza keser (`-0,030` vs `-0,006`); ancak bu yön ayrımı LightGBM'in pay bölüşümüne özgüdür ve son CatBoost modelinde aynı bantta işaret tersine döner.
 
 ![Aynı kilometrede farklı yaş: km'nin SHAP katkısı](figures/tr-19-shap-km-age.png)
 
-Aynı doğrulukta çalışan LightGBM ve CatBoost (`SVD`) pay dağılımında ayrışır: LightGBM yaşa **%43,9**, km'ye **%12,9** verirken CatBoost yaşa **%30,9**, km'ye **%22,1** yazar. Buna karşın **yaş + km toplam katkısının** iki model arasındaki ilan bazlı korelasyonu **0,9970** ile ayrı korelasyonların üstündedir (**%54,7** birleşik pay): korelasyonlu iki özellikten payın hangisine yazılacağı modele özgüdür, birleşik etki ise kararlıdır.
+Aynı doğrulukta çalışan tüm veriyle eğitilmiş son LightGBM ve CatBoost (`SVD`) modelleri pay dağılımında ayrışır (§5.1 kat dışı, aşağıdaki tablo ise son tam-veri modellerinin paylarıdır): LightGBM yaşa **%43,9**, km'ye **%12,9** verirken CatBoost yaşa **%30,9**, km'ye **%22,1** yazar. Buna karşın **yaş + km toplam katkısının** iki model arasındaki ilan bazlı korelasyonu **0,9970** ile ayrı korelasyonların üstündedir: korelasyonlu iki özellikten payın hangisine yazılacağı modele özgüdür, birleşik etki ise kararlıdır.
 
 ![LightGBM ve CatBoost SHAP grup payları karşılaştırması](figures/tr-11-shap-models.png)
 
@@ -274,8 +276,8 @@ Otomatik seçilen medyan-artık örneği **520i Executive (2016, 216.000 km)** g
 - **Kapsam:** Veri seti yalnızca TR plakalı BMW ve Audi binek ilanlarını kapsar (29.988 tekil ilan, ₺6,5M fiyat tavanı, azami 21 yaş; elektrikli araç ve SUV kategorisi hariçtir); diğer markalara genellenebilirlik ölçülmemiştir.
 - **Hedef tanımı:** Model pazarlık sonrası gerçekleşen satış fiyatını değil **ilan fiyatını** tahmin eder.
 - **Gözlemsel ilişkiler:** Hedonik katsayılar ve SHAP ayrıştırmaları nedensel müdahale etkisi değil, veri ve model içi ilişkileri özetler.
-- **Eksik hasar bildirimleri ve gözlenmeyen özellikler:** Kaporta panellerindeki %15,3 ve ağır hasar kaydındaki %68,2 *"belirtilmemiş"* yanıtı bilinçli olarak orijinal (`0`) işlenir; hasar şiddeti ile forma yansımayan opsiyonlar veya modifiyeler modele girmez.
+- **Eksik hasar bildirimleri ve gözlenmeyen özellikler:** Kaporta panellerindeki %15,3 ve ağır hasar kaydındaki %68,2 boş/belirtilmemiş yanıt bilinçli olarak orijinal (`0`) işlenir; hasar şiddeti ile forma yansımayan opsiyonlar veya modifiyeler modele girmez.
 - **Zaman sınırı:** Model zamanı özellik olarak görmez; yeni taramalar eklendikçe taze ilanlardaki hata (%6,78) ve aralık kapsaması (%86,8) izlenmeli, sapma belirginleşirse model yeniden eğitilmelidir.
 
 ### 6.2 Sonuç ve kaynak kod
-Tekilleştirilmiş 29.988 ilan üzerinde LightGBM nokta tahmini (**₺109.776** MAE, **%6,49** MAPE, R² **0,9745**) karşılaştırılabilir medyan bazını (**₺191.224** MAE, **%11,20** MAPE) belirgin biçimde aşar; ölçek tabanlı %90 aralık (**%90,09** kapsama) ve kat dışı TreeSHAP dökümü tahmini belirsizlik ve açıklanabilirlik katmanlarıyla tamamlar. Tüm analiz kodu, yeniden üretilebilir 5 defter ve doğrulama testleri GitHub deposunda yer alır: [car-price-prediction-pipeline](https://github.com/sadik-coban/car-price-prediction-pipeline).
+Tekilleştirilmiş 29.988 ilan üzerinde LightGBM nokta tahmini (**₺109.776** MAE, **%6,49** MAPE, R² **0,9745**) karşılaştırılabilir medyan bazını (**₺191.224** MAE, **%11,20** MAPE) belirgin biçimde aşar; ölçek tabanlı %90 aralık (dönem içi OOF **%90,09** kapsama) ve kat dışı TreeSHAP dökümü tahmini belirsizlik ve açıklanabilirlik katmanlarıyla tamamlar. Tüm analiz kodu, yeniden üretilebilir 5 defter ve doğrulama testleri GitHub deposunda yer alır: [car-price-prediction-pipeline](https://github.com/sadik-coban/car-price-prediction-pipeline).

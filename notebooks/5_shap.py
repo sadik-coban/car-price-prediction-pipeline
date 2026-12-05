@@ -91,7 +91,7 @@ print("İlanlar:", len(listings), "| öznitelik:", len(data.FEATURES), "| katlar
 #
 # SHAP eğitilmiş bir tahmin modelinin tek bir tahminini parçalara ayırır: bu ilanda yaş tahmini şu kadar aşağı çekti,
 # güç şu kadar yukarı itti; taban değer ile parçaların toplamı tahmini tam verir. Tahmin modeli yeniden eğitilmez. 3.
-# defterdeki LOFO (4.1) başka bir soru soruyor: bir öznitelik çıkarılıp tahmin modeli yeniden kurulunca hata ne kadar
+# defterdeki LOFO (4. bölüm) başka bir soru soruyor: bir öznitelik çıkarılıp tahmin modeli yeniden kurulunca hata ne kadar
 # büyüyor. LOFO "bu öznitelik olmasaydı ne kaybedilirdi"yi, SHAP "eğitilmiş tahmin modeli bu özniteliği ne kadar
 # kullanıyor"u ölçer. Birbirinin yerini tutan iki öznitelikte LOFO'nun kaybı küçük kalır, SHAP ise payı ikisine
 # bölüştürür.
@@ -250,9 +250,9 @@ fine.round({"value": 4, "share": 1}).rename(index=ITEM_TR, columns={"value": "or
 #
 # ### 3.2 Gruplar
 #
-# Birlikte okunan kalemler 3. defterin LOFO'sundaki (4.1) gruplarla toplanıyor: **motor** (güç + hacim), **hasar** (13
+# Birlikte okunan kalemler 3. defterin LOFO'sundaki (4. bölüm) gruplarla toplanıyor: **motor** (güç + hacim), **hasar** (13
 # hasar kolonu) ve **ad** (araç modeli + seri adı); öteki kalemler kendi başına. Grubun katkısı her ilanda üyelerinin
-# katkılarının işaretli toplamı (3.3). Tabloda her grubun ortalama |katkısı|, payı ve iki ölçü daha:
+# katkılarının işaretli toplamıdır. Tabloda her grubun ortalama |katkısı|, payı ve iki ölçü daha:
 #
 # - **fiyatta tipik etki**: katkının fiyattaki karşılığının, |e^φ − 1|, ilanlar üzerindeki medyanı (%);
 # - **aşağı iten**: grubun katkısının eksi olduğu ilanların payı (%).
@@ -295,7 +295,7 @@ plt.show()
 
 # %% [markdown]
 # Yaş ile km birlikte değişiyor; tahmin modeli payı ikisi arasında bölüştürüyor ve bu bölüşüm tahmin modeline bağlı
-# (5.4). İkisinin birlikte katkısı, yani her ilanda iki katkının toplamı, aynı ölçülerle:
+# (5. bölüm). İkisinin birlikte katkısı, yani her ilanda iki katkının toplamı, aynı ölçülerle:
 
 # %%
 JOINT = {"age_mileage": ["vehicle_age", "gb_mileage"],
@@ -394,7 +394,7 @@ fig.tight_layout()
 plt.show()
 
 # %% [markdown]
-# **Yaş: en yeni ve en eski ilanlar.** 0–2 yaşındaki ve 18 yaş ve üstündeki ilanlar (sınırlar eski zincirin). İki
+# **Yaş: en yeni ve en eski ilanlar.** 0–2 yaşındaki ve 18 yaş ve üstündeki ilanlar. İki
 # grupta yaşın katkısının medyanı; iki medyanın farkının çarpanı (tahmin modelinin yalnız yaşa yazdığı fark); iki
 # grubun medyan ilan fiyatının ve medyan kat dışı tahmininin oranı.
 
@@ -454,7 +454,7 @@ km_steps.round(2).astype({"from": int, "to": int}).rename(columns={
 # ### 4.3 Yaş ve km birlikte
 #
 # Km'ye karşı km'nin katkısı, renk ilanın yaşı. Altında aynı 150–250 bin km bandında km'nin katkısının medyanı, 10
-# yaşın altındaki ve 10 yaş ve üstündeki ilanlarda (sınırlar eski zincirin).
+# yaşın altındaki ve 10 yaş ve üstündeki ilanlarda.
 
 # %%
 fig, ax = plt.subplots(figsize=(7, 4))
@@ -497,7 +497,7 @@ km_age.round(4).rename({"young_n": "10 yaş altı: ilan", "old_n": "10 yaş ve �
 # doğrulukta iki tahmin modeli payları aynı biçimde mi bölüyor?
 #
 # *(Not: Kendi metin işleyişli CatBoost `ShapValues` çıktısı kategorik/metin kolonlarını izlemediği ve süreçten
-# sürece dağılım değiştirdiği için dışarıda bırakıldı; `docs/notebook-weaknesses.md`.)*
+# sürece dağılım değiştirdiği için dışarıda bırakıldı.)*
 
 # %%
 final_trees = int(np.median(cache.load_or_run(model.oof_lightgbm, model_table, cv_folds)["trees"]))

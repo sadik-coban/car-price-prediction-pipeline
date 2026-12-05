@@ -1192,7 +1192,7 @@ def generate_figures(fig_dir, site_data, listings, raw_ctx, err_ctx, shap_ctx):
         ax.set_yticks(y_pos, [lbl for _, lbl in terms_order])
         ax.invert_yaxis()
         ax.set_xlabel("Kontrollü fiyat farkı (%)" if tr else "Controlled price difference (%)")
-        ax.set_title("Hedonik etkiler (aynı araç modeli içinde, %95 GA)" if tr else "Hedonic differences (within car model, 95% CI)", fontsize=10)
+        ax.set_title("Hedonik etkiler (segment ve araç modeli kontrolü, %95 GA)" if tr else "Hedonic differences (segment vs car-model control, 95% CI)", fontsize=10)
         ax.legend(frameon=False, fontsize=8.5, loc="lower left")
         _save_fig(fig, fig_dir / f"{lang}-02-hedonic-effects.png")
 
@@ -1435,7 +1435,7 @@ def generate_figures(fig_dir, site_data, listings, raw_ctx, err_ctx, shap_ctx):
                 val_str = f"{val:.2f}".replace(".", ",") if tr else f"{val:.2f}"
                 ax.text(j, i, val_str, ha="center", va="center", fontsize=7.5, color=txt_col)
         fig.colorbar(im, ax=ax, shrink=0.82, label="Spearman ρ")
-        ax.set_title("Temel sayısal özniteliklerde Spearman korelasyonu" if tr else "Spearman correlation across key numeric features", fontsize=10)
+        ax.set_title("Fiyat ve temel sayısal özniteliklerde Spearman korelasyonu" if tr else "Spearman correlation across price and key numeric features", fontsize=10)
         _save_fig(fig, fig_dir / f"{lang}-13-spearman.png")
 
         # 14-series-segment

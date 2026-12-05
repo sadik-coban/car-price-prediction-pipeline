@@ -340,7 +340,7 @@ within.round(2).astype({"n_f_s": int}).rename(index=SIZE_BINS, columns={"n_f_s":
 #
 # Yüzde hatada her ilan eşit; ₺ hatasında pahalı ilanlar ağır basar. En büyük 100 ₺ hatası (|gerçek − tahmin|): kaçı
 # eksik, kaçı fazla tahmin; kaçının tahmini en pahalı çeyrekte; kaçı segmenti araç modeli adından çözülen ilanlardan
-# (M, RS ve S aileleri ile i8 ve Z4 M; 2. defter, 2.1).
+# (M, RS ve S aileleri ile i8 ve Z4 M; 2. defter, 2. bölüm).
 
 # %%
 TOP_N = 100
@@ -375,8 +375,8 @@ print(f"Simetrik log hatayla eksik tahmin: ortalama {symmetric.mean():.1f}, %95 
 # işareti değil (1.3'teki kalibrasyon doğrusu da bunu söylüyor). Segmenti araç modeli adından çözülen ilanlar bütün
 # ilanların da en pahalı çeyreğin de küçük bir kısmı, ama en büyük 100 ₺ hatası içinde belirgin daha sık. Bu sıklığı
 # tek bir "kaç kat" sayısına çevirmek yanıltır: sayı, hangi grupla karşılaştırıldığına (bütün ilanlar, en pahalı çeyrek)
-# göre çok değişiyor. Ayrıca motor hacmi veya gücü kendi araç modelinin medyanından 1,5 kattan fazla sapan ~15
-# katalog hatası ilan da yüksek artıklar üretiyor (`spec_rule`, `clean-notebooks` kaydında ölçüldü).
+# göre çok değişiyor. Ayrıca motor hacmi veya gücü kendi araç modelinin medyanından belirgin biçimde sapan katalog
+# hatası ilanlar da yüksek artıklar üretebiliyor.
 
 # %% [markdown]
 # ## 3. %90 aralık
@@ -619,8 +619,7 @@ plt.show()
 # **Ne görüyoruz.** Girdi eksenlerinde tek payın birçok grubu %90 hedefinden 5 puandan fazla saparken, ölçek
 # modelinde hiçbir grup 5 puan sapmıyor. s'nin görmediği eksenlerde ise (satıcı, il, renk, garanti) ölçek modeli
 # tek payın büyük gruplardaki açığını daraltsa da bazı küçük gruplarda açık tamamen kapanmıyor; s'nin görmediği bir
-# bilginin yarattığı belirsizlik aralık modelinden tek başına telafi edilemiyor (ayrıntılı Bonferroni–Wilson güven
-# aralığı tabloları `clean-notebooks` kaydındadır).
+# bilginin yarattığı belirsizlik aralık modelinden tek başına telafi edilemiyor.
 #
 # ### 3.5 Payın dağılımı
 #
@@ -918,8 +917,7 @@ by_part.round(2).astype({"n": int}).rename(index={"quarter": "tahmin çeyreği",
 #
 # İşaretli log hata, (log gerçek − log tahmin) · 100: artı değer yeni ilanların tahminin üstünde durduğu demek. Bu
 # sayı bir fiyat artışı diye okunmamalı: içinde eğitim kümesinin nasıl kurulduğu da var (eğitimdeki ilanların bir kısmı
-# son taramadan önce kalkmış ilanların eski fiyatları). Karar kaydında (`docs/decisions.md`, 2026-11-23) ayrıca
-# incelendi; bu defter tarihi ve dönemi analiz etmiyor.
+# son taramadan önce kalkmış ilanların eski fiyatları). Bu defter tarihi ve dönemi analiz etmiyor.
 
 # %%
 signed = (np.log1p(test_price) - np.log1p(test_pred)) * 100
@@ -981,12 +979,9 @@ plt.show()
 #   emsalsiz ilanlarda yine hedefe yakın.
 #
 # **Bu sayılar nasıl okunmalı.** %90 yaklaşık tutar ve yalnız aynı dönemin ilanları için: sonradan gelen ilanlarda
-# birkaç puan düşük (6) ve fiyat seviyesi yükselirse en dar aralıklar kapsamayı ilk kaybeder. Ölçek modelinin yöntemi,
-# ayarları, monotonluk kısıtı, alt sınırı ve ±%10 toleransı sonuçlar görüldükten sonra kondu; hiçbirinde arama
-# yapılmadı, ama elde bağımsız bir test de kalmadı. Tahmin modeli zamanı görmez; kapsama ve isabet ilan fiyatı
-# içindir, satış fiyatı için değil. *(Not: Satıcının ilan açıklamasının TF-IDF + SVD kolu `clean-notebooks` dalında
-# ayrıca ölçüldü; kat dışı MAPE'yi 0,077 puan düşürüp RMSE farkı sıfırı içerdiği için servis edilen modele
-# eklenmedi.)*
+# birkaç puan düşük (6). Ölçek modelinin yöntemi, ayarları, monotonluk kısıtı, alt sınırı ve ±%10 toleransı sonuçlar
+# görüldükten sonra kondu; hiçbirinde arama yapılmadı, ama elde bağımsız bir test de kalmadı. Tahmin modeli zamanı
+# görmez; kapsama ve isabet ilan fiyatı içindir, satış fiyatı için değil.
 
 # %% [markdown]
 # ## Başlık sayıları

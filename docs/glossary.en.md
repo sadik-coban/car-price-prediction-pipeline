@@ -48,19 +48,19 @@ Splits the data into 5 folds, training on 4 and testing on the held-out fold fiv
 - **In this report:** Run on the `29,988` deduplicated listings so repeated snapshots of one listing never split across folds.
 
 ### Out-of-Fold (OOF)
-Predictions produced for each listing exclusively by the fold model that never saw it in training. Combining the 5 held-out validation slices yields an honest, leak-free prediction for every listing without touching training residuals.
+Predictions produced for each listing by the 4-fold model that excluded it from training (text encoders fit strictly inside each training fold; LightGBM early stopping monitors the validation fold).
 
-- **In this report:** All reported error bands, interval coverage, reliability curves, and SHAP shares use `29,988` OOF predictions.
+- **In this report:** Except for forward-test curves, reported error bands, interval coverage, reliability curves, and OOF TreeSHAP shares use `29,988` OOF predictions.
 
 ### Data Leakage
-Occurs when information from the test set leaks into training, artificially inflating accuracy (such as duplicate scrapes landing in both train and validation, or fitting text encoders on the full table). Deduplication and inside-fold pipelines prevent it here.
+Occurs when information from the test set leaks into training, artificially inflating accuracy (such as duplicate scrapes landing in both train and validation, or fitting text encoders on the full table). Listing-ID deduplication and inside-fold text pipelines prevent those here (same-car reposts under new listing IDs are not deduplicated).
 
-- **In this report:** Deduplicating `45,159` raw rows down to `29,988` listings keeps the `10,831` multi-scrape ads from splitting across folds.
+- **In this report:** Deduplicating `45,159` raw rows down to `29,988` listings keeps the `10,831` multi-scrape listing IDs from splitting across folds.
 
 ### Forward Test (Temporal Out-of-Time Test)
 Trains the model on earlier snapshots and evaluates strictly on fresh listings appearing in a later snapshot. Nothing from the test snapshot shapes trees, intervals, or scaling parameters.
 
-- **In this report:** Trained on `21,099` listings up to `2026-03-21` and tested on `8,889` fresh listings in `2026-06-27` (`6.78%` MAPE).
+- **In this report:** Trained on `21,099` listings up to `2026-03-21` and tested on `8,889` fresh listings in `2026-06-27` (`6.78%` MAPE vs `6.60%` OOF on the same listings).
 
 ### `log1p` Transform (Natural Log: `ln(1 + price)`)
 Because a `₺300K` miss means something very different on a `₺800K` car than on a `₺6M` car, fitting on `ln(1 + price)` dampens high-end leverage and aligns optimization with percentage accuracy.
@@ -88,9 +88,9 @@ An asymmetric information-theoretic measure (`0` to `1`) for categorical data. W
 - **In this report:** `Theil's U(series | model)` is `0.999` vs `0.387` in reverse, confirming model names already encode series and brand.
 
 ### Cluster Bootstrap & 95% CI
-Because listings of the same car model share error patterns, resampling whole model clusters (`1,000` draws with replacement) avoids over-confident standard errors. Under repeated resampling with the same procedure, `95%` of constructed intervals are expected to cover the true value; here the central `95%` spread of `1,000` cluster bootstrap draws summarizes sampling uncertainty.
+A `95% CI` (confidence interval) summarizes sampling uncertainty so that under repeated sampling with the same procedure, `95%` of constructed intervals are expected to cover the true value. In this report it is built in two ways: model-clustered OLS `t` intervals in the hedonic regression table, and `1,000`-draw **cluster bootstrap** resampling whole car-model clusters for the forward-test MAPE gap.
 
-- **In this report:** Forward-test MAPE change (`+0.18` pts) has a `95%` cluster bootstrap CI of `[0.10, 0.26]`.
+- **In this report:** Forward-test MAPE change (`+0.18` pts) has a `95%` cluster bootstrap CI of `[0.10, 0.26]`, while hedonic `95%` CIs come from model-clustered OLS `t` intervals.
 
 ---
 
@@ -112,9 +112,9 @@ An alternative gradient-boosted tree family strong on categoricals and text, use
 - **In this report:** CatBoost (`SVD`) scores `6.44%` MAPE / `₺110,085` MAE, effectively tied with LightGBM.
 
 ### `TF-IDF + SVD` (Text Vectorization & Dimensionality Reduction)
-Converts `model` and `series` text strings into weighted `3-5` character n-grams (`TF-IDF`) compressed into dense numeric components (`SVD`), always fit strictly inside each training fold.
+Converts `model` and `series` text strings into weighted `3-5` character n-grams (`TF-IDF`) compressed into dense numeric components (`SVD`), fit inside each training fold during CV and on all listings for the final served model.
 
-- **In this report:** Transforms the `model` and `series` text columns inside each fold with zero validation leakage.
+- **In this report:** Fit inside each CV fold to avoid leakage, and refit on all `29,988` listings for the final served model.
 
 ### Comparable-Median Baseline
 Mimics traditional manual pricing by taking the median price of the same car model and model year, falling back to all years or overall median when sparse. Sets an honest non-ML bar.
@@ -122,7 +122,7 @@ Mimics traditional manual pricing by taking the median price of the same car mod
 - **In this report:** Scores `11.20%` MAPE / `₺191,224` MAE overall vs LightGBM's `6.49%` / `₺109,776` (`43%` error reduction).
 
 ### LOFO & Ablation (Leave-One-Feature-Group-Out)
-Drops one feature group (`LOFO`) or column (`ablation`) and retrains to measure unique predictive signal, revealing how much remaining columns can substitute for the removed feature.
+Removes a single feature or feature group (`LOFO`) or adds/removes targeted components (`ablation`) and retrains on the same folds to measure unique predictive signal, revealing how much remaining columns can substitute for the removed feature.
 
 - **In this report:** Dropping mileage raises MAPE by `+2.63` pts, whereas adding brand onto series+model shifts MAE by just `₺1`.
 

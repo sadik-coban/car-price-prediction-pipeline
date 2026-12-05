@@ -188,9 +188,9 @@ metric_table({"lightgbm": base_price}).rename(index={"lightgbm": "tahmin modeli 
 # **Ne görüyoruz.** Tipik ilanın hatası (MedAE) ortalama hatadan (MAE) belirgin küçük, RMSE ise MAE'den de büyük:
 # hataların çoğu küçük, bir kısmı büyük, ve RMSE büyükleri ağır tartıyor. Hata fiyatın yüzdesi olarak tek haneli; R²,
 # ₺ fiyatın ilanlar arasındaki değişiminin neredeyse tamamının açıklandığını söylüyor. Erken durdurma katlar arasında
-# farklı turlarda duruyor; son tahmin modeli bu sayıların medyanıyla eğitiliyor (5. bölüm). *(Erken durdurma turunun
-# puanlanan kattan seçilmesinin kat dışı MAPE'ye etkisi 0,01 puandan küçüktür; `clean-notebooks` dalında iç içe
-# çapraz doğrulamayla ölçülmüştür.)*
+# farklı turlarda duruyor; son tahmin modeli bu sayıların medyanıyla eğitiliyor (5. bölüm). *(Not: Erken durdurma turu
+# puanlanan kattan seçildiğinden kat dışı hata bu yönüyle hafif iyimser kalabilir; erken durdurmasız CatBoost ile aynı
+# doğrulukta çıkması etkinin pratikte küçük kaldığını destekler.)*
 
 # %% [markdown]
 # ## 2. Tabanlar ve karşılaştırma
@@ -376,11 +376,9 @@ arm_table.rename(index=ARMS_TR, columns={**METRIC_TR, "trees": "ağaç, kat kat"
 # yokken geri kalanların telafi edemediği kısım; özniteliğin tahmin modelinde ne kadar kullanıldığı değil. Ana ölçü
 # RMSE farkı (₺), yanında MAPE farkı (puan); ikisi de "çıkarılmış eksi temel koşum", artı işaret hatanın büyüdüğü demek.
 #
-# Altı kategorik öznitelik (marka, kasa tipi, çekiş, segment, vites, yakıt) tek tek çıkarılmıyor (2026-09-25 kararı);
-# markanın katkısı 3. bölümde. Öteki taraftan tahmin modelinde olmayan dört ham kolon (`kb_color`, `kb_seller_type`,
-# `kb_trade_available`, `gb_warranty_status`) `clean-notebooks` dalında plasebo kontrollü ekleme sınamasıyla
-# ölçüldü: son üçü hatayı ölçülebilir biçimde değiştirmedi, renk MAPE'yi ~0,04 puan iyileştirdi; servis edilen
-# tahmin modelinden ayrılmamak için dört kolon da eklenmedi.
+# Altı kategorik öznitelik (marka, kasa tipi, çekiş, segment, vites, yakıt) tek tek çıkarılmıyor; markanın katkısı 3.
+# bölümde. Tahmin modelinde olmayan dört ham kolon (`kb_color`, `kb_seller_type`, `kb_trade_available`,
+# `gb_warranty_status`) ise servis edilen model kapsamı dışında bırakıldı.
 
 # %%
 GROUPS = {"engine": ["power_hp_val", "engine_cc_val"],

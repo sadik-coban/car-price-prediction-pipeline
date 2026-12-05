@@ -167,8 +167,8 @@ high_pairs.replace({"a": NUM_TR, "b": NUM_TR}).round(3).rename(
 # %% [markdown]
 # **Ne görüyoruz.** 0.5'i aşan çiftler beklenen bağlar: yaşlı araç çok yol yapmış, büyük motor güçlü, kapıları boyanmış
 # aracın çamurlukları da çoğunlukla boyalı. Yaş ve km boyalı ve değişen parça sayılarıyla da zayıf ama pozitif
-# ilişkili: eski araçta işlem görmüş parça daha çok. Bu bağların hedonik regresyondaki karşılığı 5.6'da VIF ile
-# ölçülüyor; orada kapı ve çamurluk boyası ayrı değil, toplam boyalı parça sayısı olarak giriyor.
+# ilişkili: eski araçta işlem görmüş parça daha çok. 5. bölümdeki hedonik regresyonda kapı ve çamurluk boyası ayrı
+# değil, toplam boyalı parça sayısı olarak giriyor.
 
 # %% [markdown]
 # ## 2. Segment
@@ -395,7 +395,7 @@ reg_table["hp100"] = reg_table["power_hp_val"] / 100
 reg_table["litre"] = reg_table["engine_cc_val"] / 1000
 
 # %% [markdown]
-# OLS boş değerle çalışmaz. Motor gücü ya da hacmi boş olan ilanlar (1. defter, 2.2: değeri olmayan ilanlar) bu yüzden
+# OLS boş değerle çalışmaz. Motor gücü ya da hacmi boş olan ilanlar (1. defter, 4.3) bu yüzden
 # regresyona giremez. Kaç ilan, hangi yüzden? İkisi birden boş olan ilan toplamda bir kez sayılır.
 
 # %%
@@ -655,9 +655,6 @@ pd.concat(by_count).round(2).rename(index=COUNT_TR, level=0).rename(index={COUNT
 # dönemdeki farklı model yılları). **Boyalı parçada** ilk boyalı parça en çok düşürüyor, sonrakiler daha az; 5 ve
 # fazlası ilk parçanın tekrarından belirgin az. **Değişen parça** ise doğrusala yakın: doğrusal katsayının katlanmış
 # hâli 2'den 5 ve fazlasına kadar her satırın aralığına düşüyor.
-#
-# *(Not: Ortalanmış VIF < 10, Breusch–Pagan / seri kümesi denetimleri, motor aykırı değer duyarlılığı ve ağır hasar
-# "belirtilmemiş" ayrımı `clean-notebooks` dalında ayrıca doğrulanmıştır; ana bulguyu değiştirmez.)*
 
 # %% [markdown]
 # ## Özet

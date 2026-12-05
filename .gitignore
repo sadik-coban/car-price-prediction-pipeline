@@ -14,6 +14,9 @@
 # kopyası). Dizin: archive/README.md
 /archive/
 
+# kendimize notlar: karar kaydı ve defter zayıflıkları (2026-12-05'te docs/ altından taşındı)
+/notes/
+
 # --- ortam / sırlar ----------------------------------------------------------
 .env
 .venv/

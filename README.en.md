@@ -4,14 +4,14 @@
 
 This repository contains the end-to-end analysis, modelling, and verification pipeline from scraped second-hand BMW and Audi listings to bilingual technical and decision reports.
 
-**Golden rule:** No data figure is ever hand-written. Headline numbers in the notebooks are locked under [`tests/baselines/`](tests/baselines/), and every number in the rendered reports is read from [`reports/site_data.json`](reports/site_data.json), which is computed directly from `notebooks/lib/*`. The only deliberate exception is example annotations whose dynamically computed comparisons come from the data ([docs/decisions.en.md](docs/decisions.en.md)).
+**Golden rule:** No data figure is ever hand-written. Headline numbers in the notebooks are locked under [`tests/baselines/`](tests/baselines/), and every number in the rendered reports is read from [`reports/site_data.json`](reports/site_data.json), which is computed directly from `notebooks/lib/*`.
 
 ---
 
 ## Key results
 
 - **Accuracy vs baseline (`29,988` deduplicated BMW/Audi listings, 5-fold OOF):** LightGBM reaches **`₺109,776` MAE / `6.49%` MAPE / `0.9745` R²**, compared with **`₺191,224` MAE / `11.20%` MAPE** for the comparable-median baseline (`43%` lower error, `~₺81K` per car).
-- **Adaptive `90%` interval & confidence score:** The scale model holds **`90.09%`** in-period 5-fold OOF coverage (`89.9%` in `Q1`, `90.3%` with zero comparables), narrows **`62.4%`** of intervals relative to a fixed margin, and pairs with calibrated `±10%` hit probabilities (`N out of 10`, Brier `0.1493`). On the forward test (`8,889` fresh listings), MAPE reads `6.78%` and coverage `86.8%`.
+- **Adaptive `90%` interval & confidence score:** The scale model holds **`90.09%`** in-period 5-fold OOF coverage (`89.9%` in `Q1`, `90.3%` with zero comparables), narrows **`62.4%`** of intervals relative to a fixed margin, and pairs with in-period OOF calibrated `±10%` hit probabilities (`N out of 10`, Brier `0.1493`). On the forward test (`8,889` fresh listings), MAPE reads `6.78%` (`6.60%` OOF on the same listings), coverage `86.8%`, and predicted/observed hits `79.1%` / `75.1%`.
 - **Reports & glossary:** [Decision note (EN)](reports/business.en.md) · [Technical report (EN)](reports/technical.en.md) · [Karar notu (TR)](reports/business.tr.md) · [Teknik rapor (TR)](reports/technical.tr.md) · [Technical glossary](docs/glossary.en.md)
 
 ![Comparable median vs LightGBM MAE comparison](reports/figures/en-01-base-vs-model.png)
@@ -97,9 +97,8 @@ When a deliberate analysis change moves headline numbers, accept the updated bas
 
 - Reports: [Decision note (EN)](reports/business.en.md) · [Technical report (EN)](reports/technical.en.md) · [Karar notu (TR)](reports/business.tr.md) · [Teknik rapor (TR)](reports/technical.tr.md)
 - [Database notes](docs/database.en.md) ([Türkçe](docs/database.md)): semi-raw `cars.duckdb`, observed-values register, and the `cars_gold.duckdb` API contract
-- [Decisions and limits](docs/decisions.en.md) ([Türkçe](docs/decisions.md)): methodology choices, privacy boundaries, and historical audit log
-- [Notebook weaknesses and open points](docs/notebook-weaknesses.md) (Turkish): known limitations, test coverage, and closed items
 - [Technical glossary](docs/glossary.en.md) ([Türkçe](docs/glossary.md)): plain-language definitions for 27 core metric, modelling, calibration, and SHAP terms used across the reports
+- [Method notes](docs/method-notes.md) (Turkish): concise algorithm and code walkthroughs for the pipeline
 - [Backlog ideas](backlog/ideas.md): future improvements intentionally left outside the current scope
 
 ---
@@ -114,7 +113,7 @@ When a deliberate analysis change moves headline numbers, accept the updated bas
 | `tools/` | `build_notebooks.py`, `build_site_data.py`, `build_reports.py`, `verify.py`, and `observed_values.py` |
 | `reports/` | YAML templates (`reports/templates/`), generated `site_data.json`, 38 figures (`reports/figures/{tr,en}-01..19-*.png`), and `business.{tr,en}.md` / `technical.{tr,en}.md` |
 | `tests/` | `db/`, `scraper/`, `lib/`, `notebooks/`, `reports/` test suites plus `baselines/*.json` headline baselines |
-| `docs/` · `backlog/` | Database and decision docs, notebook weaknesses register, and future ideas |
+| `docs/` · `backlog/` | Database doc, technical glossary, method notes, and future ideas |
 
 ### Excluded from git (`.gitignore`)
 

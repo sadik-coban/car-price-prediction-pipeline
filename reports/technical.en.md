@@ -4,17 +4,17 @@
 
 > All figures in this report cover 4 live snapshots between 2026-01-18 and 2026-06-27, derived from a single reproducible analysis pipeline.
 
-### 1.1 Scope, deduplication, and leakage prevention
+### 1.1 Scope, deduplication, and repeat-listing control
 Starting from **45,159** TR-plated rows (**76** non-TR or missing-plate listings are excluded due to differing tax regimes), taking the latest snapshot per listing ID yields **29,988** unique listings (**17,896** BMW, **12,092** Audi; median asking price **₺1.54M**, mean **₺1.87M**).
 
-Five-fold cross-validation operates on the deduplicated table so the **10,831** re-scraped listings cannot straddle train/validation folds. Collection boundaries cap asking prices at **₺6.5M** (`10` listings at cap) and vehicle age at **21** years, excluding electric vehicles and SUVs.
+Five-fold cross-validation operates on the deduplicated table so repeated scrapes of the **10,831** multi-snapshot listing IDs cannot straddle train/validation folds (same-car reposts under new listing IDs are not deduplicated). Collection boundaries cap asking prices at **₺6.5M** (`10` listings at cap) and vehicle age at **21** years, excluding electric vehicles and SUVs.
 
-### 1.2 Engine range rule and seller-unspecified panels
-Listings report engine size (`7,865`) and power (`7,797`) as ranges in roughly a quarter of the sample. Checked against exact-value references of the same car model, engine size sits nearest the **upper bound** (median gap **5.0 cc** vs midpoint **95.5 cc**), while power sits nearest the **midpoint** (**7.0 hp** vs upper **14.0 hp**).
+### 1.2 Engine range rule and blank/unspecified panels
+Listings report engine size (`7,865`) and power (`7,797`) as ranges in roughly a quarter of the sample. Checked against exact-value references of the same car model, reference engine size sits nearest the **upper bound** (median gap **5.0 cc** vs midpoint **95.5 cc**), while power sits nearest the **midpoint** (**7.0 hp** vs upper **14.0 hp**), consistent with the upper-bound (cc) and midpoint (hp) rule.
 
 ![Engine rule validation: upper bound for cc vs midpoint for hp](figures/en-05-engine-rule.png)
 
-Across body panels, **15.3%** of entries — and **68.2%** of heavy-damage flags — are left *"unspecified"* by sellers (`1,235` listings leave all 13 panels blank), and are treated as original (`0`) by design. Out of **117** raw columns, **53** feed the **25** model features (`14` numeric, `9` categorical, `2` text via `TF-IDF+SVD`), while **63** are excluded as identity, redundant, or co-missing catalog blocks.
+Across body panels, **15.3%** of entries — and **68.2%** of heavy-damage flags (the field is absent on most listing pages) — are blank or *"unspecified"* (`1,235` listings leave all 13 panels blank), and are treated as original (`0`) by design. Out of **117** raw columns, **53** feed the **25** model features (`14` numeric, `9` categorical, `2` text via `TF-IDF+SVD`), while **63** are excluded as identity, redundant, or co-missing catalog blocks.
 
 **Retained 25 model features:**
 
@@ -24,7 +24,7 @@ Across body panels, **15.3%** of entries — and **68.2%** of heavy-damage flags
 | Categorical | 9 | `brand`, `kb_body_type`, `kb_drivetrain`, `segment`, `kb_transmission`, `kb_fuel`, `roof_state`, `hood_state`, `trunk_state` |
 | Text (TF-IDF+SVD) | 2 | `model`, `series` |
 
-**Excluded 63 raw columns by reason:** twin columns with heavier missingness are dropped in favor of the cleaner source (e.g. `gb_drivetrain` **74.0%** missing vs `kb_drivetrain` **1.5%**), and catalog specs fail together (`98.8–100%` co-missingness).
+**Excluded 63 raw columns by reason:** duplicate twin pairs drop the narrower or more heavily missing twin (e.g. `gb_drivetrain` **74.0%** missing vs `kb_drivetrain` **1.5%**), and catalog specs fail together (`98.8–100%` co-missingness).
 
 | group | reason | cols | sample columns |
 |---|---|---:|---|
@@ -39,9 +39,9 @@ Across body panels, **15.3%** of entries — and **68.2%** of heavy-damage flags
 ## 2. What Drives Price: Market Structure and Hedonic Model
 
 ### 2.1 Target transformation and feature dependence
-Raw asking price is strongly right-skewed (**1.62**); transforming via `log1p(price)` lowers skewness to **0.28** so relative errors weigh evenly across tiers. Directional Theil's U shows `model` nearly determines `series` (**0.999** vs reverse **0.387**). Clean derived segments replace the portal's corrupt raw `G` tag (`215` mislabelled MPV listings). Among numeric features, the strongest Spearman correlation pairs vehicle age with mileage (**0.736**).
+Raw asking price is strongly right-skewed (**1.62**); transforming via `log1p(price)` lowers skewness to **0.28** so relative errors weigh evenly across tiers. Directional Theil's U shows `model` nearly determines `series` (**0.999** vs reverse **0.387**). Clean derived segments replace the portal's corrupt raw `G` tag (`215` mislabelled 2 Series listings). Among numeric features, the strongest Spearman correlation pairs vehicle age with mileage (**0.736**).
 
-![Spearman correlation heatmap across core numeric features](figures/en-13-spearman.png)
+![Spearman correlation heatmap across price and core numeric features](figures/en-13-spearman.png)
 
 The series × segment matrix maps how median prices step up from segment B into luxury and sports tiers, while black-dotted single-listing cells mark sparse, high-variance niches.
 
@@ -79,7 +79,7 @@ Within the same car model (centred at 11 years, 181,000 km), controlled associat
 ## 3. Price Prediction Model and Feature Contribution
 
 ### 3.1 Model comparison and comparable-median baselines
-Evaluated on the same leak-free 5-fold CV split against laddered median baselines:
+Evaluated on a shared 5-fold CV split (text encoders fit strictly inside each fold; LightGBM early stopping monitors the validation fold) against laddered median baselines:
 
 | model / baseline | MAE | MedAE | RMSE | MAPE | R² (₺) |
 |---|---:|---:|---:|---:|---:|
@@ -136,7 +136,7 @@ Percentage residuals concentrate nearly symmetrically around zero, with the dash
 
 ![OOF residual distribution with ±10% band](figures/en-15-error-hist.png)
 
-Large errors (`|residual| > 20%`, **4.0%** · `1,208` listings) drop from **19.0%** in single-listing cells (12.0% at 18+ yrs, 19.1% in F/S segments) to **2.9%** at 100+ comparables.
+Large errors (`|residual| > 20%`, **4.0%** · `1,208` listings) drop sharply with comparable density, from **19.0%** in single-listing cells down to **2.9%** at 100+ comparables (overall subgroup rates: **12.0%** for 18+ yrs and **19.1%** for F/S segments).
 
 ![Fewer comparables, larger error — median error per car model](figures/en-17-n-vs-error.png)
 
@@ -147,6 +147,8 @@ Large errors (`|residual| > 20%`, **4.0%** · `1,208` listings) drop from **19.0
 | 5–19 | 5,732 | 4.7% | 3.0% | 1.7% |
 | 20–99 | 16,505 | 3.0% | 1.9% | 1.1% |
 | 100+ | 5,557 | 2.9% | 2.0% | 0.9% |
+
+*Note: The over/under-prediction split reflects the asymmetric `>20%` percentage-residual definition rather than directional model bias.*
 
 Predicted price quartiles reveal an opposite risk split: median percentage error nearly halves from Q1 to Q4 (**6.9%** -> **3.5%**), while currency MAE more than doubles (**₺77K** -> **₺171K**, placing **38.9%** of total lira error in Q4).
 
@@ -163,7 +165,7 @@ Predicted price quartiles reveal an opposite risk split: median percentage error
 | BMW 750i Long | 2007 | 271,000 | ₺1,190,000 | ₺2,831,842 | −138.0% | 0 |
 
 ### 4.2 Cross-calibrated scale interval and ±10% hit probability
-A fixed conformal margin (`q = 0.1412`) reaches **89.99%** overall only by under-covering Q1 (**81.0%**) and comparable-less listings (**70.7%**), missing the 90% target by ≥5 pts in **18** input groups. The **scale model** (`k = 2.0874`) holds **90.09%** overall, **89.9%** in Q1, **90.3%** with no comparables, and **0** groups off target, improving interval score (`0.3657` vs `0.4211`) while narrowing **62.4%** of intervals.
+A fixed conformal margin (full-data `q = 0.1412`) reaches **89.99%** overall only by under-covering Q1 (**81.0%**) and listings with zero training-fold comparables (**70.7%**), missing the 90% target by ≥5 pts in **18** input groups. The **scale model** (full-data `k = 2.0874`) holds **90.09%** overall, **89.9%** in Q1, **90.3%** with zero training-fold comparables, and **0** input-axis groups off target, improving interval score (`0.3657` vs `0.4211`) while narrowing **62.4%** of intervals.
 
 ![90% interval coverage: single margin vs scale model](figures/en-04-interval-coverage.png)
 
@@ -174,7 +176,7 @@ A fixed conformal margin (`q = 0.1412`) reaches **89.99%** overall only by under
 | Q3 | ₺1.53M – ₺2.26M | 93.3% | 89.6% |
 | Q4 | > ₺2.26M | 94.7% | 90.7% |
 
-Derived from the same nested scores, ±10% hit probability is calibrated out-of-fold (mean predicted **78.3%** vs observed **78.3%**, Brier **0.1493**, **12.2%** skill over constant baseline).
+Derived from the same nested scores, the log-symmetric ±10% hit probability (`|log1p(actual) - log1p(pred)| ≤ log1p(0.10)`, a slightly tighter threshold than the standard percentage ±10% band [80.0%]) is calibrated in-period out-of-fold (mean predicted **78.3%** vs observed **78.3%**, Brier **0.1493**, **12.2%** skill over constant baseline).
 
 ![Hit probability reliability curve: OOF vs forward test](figures/en-08-hit-reliability.png)
 
@@ -191,7 +193,7 @@ Derived from the same nested scores, ±10% hit probability is calibrated out-of-
 | 9 out of 10 | 8,483 | 94.2% |
 
 ### 4.3 Single forward test and time boundary
-Trained on **21,099** listings seen up to `2026-03-21` and tested on **8,889** new listings first appearing in `2026-06-27`, MAPE edges from **6.60%** to **6.78%** (`+0.18` pts, 95% cluster CI [0.10, 0.26]), scale coverage reaches **86.8%** (**88.6%** with zero comparables), and observed ±10% hits read **75.1%** vs **79.1%** predicted. A single forward test cannot separate how much of this gap stems from training-set composition and size versus price movement across snapshots.
+Trained on **21,099** listings seen up to `2026-03-21` and tested on **8,889** new listings first appearing in `2026-06-27`, MAPE on those same listings edges from **6.60%** (OOF) to **6.78%** (`+0.18` pts, 95% cluster CI [0.10, 0.26]), scale coverage reaches **86.8%** (**88.6%** with zero comparables), and observed ±10% hits read **75.1%** vs **79.1%** predicted. A single forward test cannot separate how much of this gap stems from training-set composition and size versus price movement across snapshots.
 
 ## 5. How the Model Builds a Price: SHAP
 
@@ -203,7 +205,7 @@ All **29,988** listings are explained via exact TreeSHAP from each listing's out
 - **Mileage:** share **12.9%** · typical effect **7.7%**
 - **Model + series name:** share **10.2%** · typical effect **5.5%**
 - **Damage (13 columns):** share **6.3%** · typical effect **3.9%**
-- **Segment:** share **4.3%** · typical effect **2.4%** · **Brand:** `0.00007` mean |SHAP| (`~0.0%` — all three methods confirm brand carries zero extra signal beyond model name).
+- **Segment:** share **4.3%** · typical effect **2.4%** · **Brand:** `0.00007` mean |SHAP| (`~0.0%` — reflecting that brand is already embedded in the model and series names).
 
 ![Out-of-fold SHAP feature group shares](figures/en-09-shap-groups.png)
 
@@ -230,11 +232,11 @@ Dependence curves confirm directional monotonicity (Spearman: age **-0.99**, mil
 
 ![Out-of-fold SHAP dependence curves for age, mileage, and power](figures/en-18-shap-dependence.png)
 
-Inside the `150-250k km` band, LightGBM assigns a steeper mileage penalty to cars under age 10 (`-0.030` vs `-0.006`); however, this directional split is specific to LightGBM's credit allocation and flips sign under CatBoost.
+Inside the `150-250k km` band, out-of-fold LightGBM assigns a steeper mileage penalty to cars under age 10 (`-0.030` vs `-0.006`); however, this directional split is specific to LightGBM's credit allocation and flips sign in the final CatBoost model.
 
 ![Mileage SHAP contribution split by vehicle age](figures/en-19-shap-km-age.png)
 
-Equally accurate LightGBM and CatBoost (`SVD`) split correlated features differently: LightGBM allocates **43.9%** to age and **12.9%** to mileage vs CatBoost's **30.9%** and **22.1%**. Yet listing-level correlation of their **combined age + mileage contribution** reaches **0.9970** (**54.7%** joint share): individual shares depend on the learner, while their joint contribution stays invariant.
+Equally accurate final full-data LightGBM and CatBoost (`SVD`) models split correlated features differently (§5.1 reports OOF shares, while the table below compares final full-data models): LightGBM allocates **43.9%** to age and **12.9%** to mileage vs CatBoost's **30.9%** and **22.1%**. Yet listing-level correlation of their **combined age + mileage contribution** reaches **0.9970**: individual shares depend on the learner, while their joint contribution stays invariant.
 
 ![LightGBM vs CatBoost SHAP group share comparison](figures/en-11-shap-models.png)
 
@@ -274,8 +276,8 @@ For the automatically chosen median-residual listing **520i Executive (2016, 216
 - **Scope:** The dataset covers TR-plated BMW and Audi passenger listings only (29,988 deduplicated listings, ₺6.5M price cap, max age 21; electric vehicles and SUVs excluded); generalization to other brands is untested.
 - **Target definition:** The model estimates **asking prices**, not negotiated transaction prices.
 - **Observational estimates:** Both hedonic coefficients and SHAP decompositions summarize empirical and model-internal associations rather than causal interventions.
-- **Unspecified damage and unobserved attributes:** Seller *"unspecified"* answers in body panels (15.3%) and heavy damage (68.2%) are intentionally encoded as original (`0`); damage severity and unstructured options or aftermarket modifications are unseen.
+- **Unspecified damage and unobserved attributes:** Blank or *"unspecified"* answers in body panels (15.3%) and heavy damage (68.2%) are intentionally encoded as original (`0`); damage severity and unstructured options or aftermarket modifications are unseen.
 - **Time boundary:** The model is time-agnostic; as new snapshots arrive, error (6.78%) and interval coverage (86.8%) on fresh listings should be monitored and the model retrained if degradation widens.
 
 ### 6.2 Summary and source code
-Across 29,988 deduplicated listings, LightGBM point estimation (**₺109,776** MAE, **6.49%** MAPE, R² **0.9745**) substantially outperforms the comparable-median baseline (**₺191,224** MAE, **11.20%** MAPE), while the scale-based 90% interval (**90.09%** coverage) and out-of-fold TreeSHAP breakdown add calibrated uncertainty and interpretability. Full pipeline code, all 5 reproducible notebooks, and verification tests are available on GitHub: [car-price-prediction-pipeline](https://github.com/sadik-coban/car-price-prediction-pipeline).
+Across 29,988 deduplicated listings, LightGBM point estimation (**₺109,776** MAE, **6.49%** MAPE, R² **0.9745**) substantially outperforms the comparable-median baseline (**₺191,224** MAE, **11.20%** MAPE), while the scale-based 90% interval (**90.09%** in-period OOF coverage) and out-of-fold TreeSHAP breakdown add calibrated uncertainty and interpretability. Full pipeline code, all 5 reproducible notebooks, and verification tests are available on GitHub: [car-price-prediction-pipeline](https://github.com/sadik-coban/car-price-prediction-pipeline).

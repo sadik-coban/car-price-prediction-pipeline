@@ -4,8 +4,7 @@ Aralık log ölçekte kurulur: expm1(log1p(tahmin) ± r), r yarı genişlik. Tek
 modelinde r = k · s(x): s, ilanın kat dışı mutlak log hatasını tahmin modelinin metin dışı kodlu girdilerinden, log
 tahminden ve emsal sayısından tahmin eden küçük bir LightGBM'dir; emsal arttıkça artamaz (monotonluk kısıtı) ve
 S_FLOOR'da alttan kırpılır. k, iç içe skorların (hata / s) sonlu örneklem %90 yüzdeliği. İsabet olasılığı aynı
-skorlardan: ilan fiyatının tahminin ±%10 yakınında olma olasılığı. Ayarlar bir kez kondu, aranmadı (karar kaydı,
-2026-11-23). Yöntem eski zincirin analysis/lib/conformal.py dosyasından; kod bu defter için yeniden yazıldı.
+skorlardan: ilan fiyatının tahminin ±%10 yakınında olma olasılığı. Ayarlar bir kez kondu, aranmadı.
 Modülü import etmek hiçbir dosya okumaz, yazmaz.
 """
 import lightgbm as lgb

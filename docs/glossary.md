@@ -48,19 +48,19 @@ Tek bir eğitim/test bölünmesine bağlı şansı ortadan kaldırmak için veri
 - **Bu raporda:** Tekilleştirilmiş `29.988` ilan üzerinde uygulanır; aynı ilanın eski ve yeni kopyaları farklı katlara düşemez.
 
 ### Kat Dışı / OOF (Out-of-Fold)
-5 katlı çapraz doğrulamada her ilanın tahmini yalnızca onu eğitimde hiç görmemiş 4 katlık modelden alınır. Tüm hata metrikleri, aralık kapsaması ve SHAP değerleri bu sızıntısız tahminler üzerinden hesaplanır.
+5 katlı çapraz doğrulamada her ilanın tahmini, onu eğitim setine almayan 4 katlık modelden alınır (metin dönüşümleri yalnızca eğitim katında kurulur; LightGBM erken durdurması doğrulama katını izler).
 
-- **Bu raporda:** Rapordaki tüm doğruluk, hata, kalibrasyon ve TreeSHAP grafikleri `29.988` ilanın OOF tahminine dayanır.
+- **Bu raporda:** İleri test eğrileri hariç rapordaki doğruluk, hata, kalibrasyon ve OOF TreeSHAP grafikleri `29.988` ilanın kat dışı tahminine dayanır.
 
 ### Veri Sızıntısı (Data Leakage)
-Test veya doğrulama bilgisinin eğitime karışıp model başarısını yapay biçimde yüksek göstermesidir. Örneğin aynı ilanın farklı tarihli kopyalarının hem eğitime hem teste düşmesi veya TF-IDF sözlüğünün tüm veriyle kurulması sızıntı yaratır; bu projede tekilleştirme ve kat içi dönüşümle engellenir.
+Test veya doğrulama bilgisinin eğitime karışıp model başarısını yapay biçimde yüksek göstermesidir. Örneğin aynı ilanın farklı tarihli kopyalarının hem eğitime hem teste düşmesi veya TF-IDF sözlüğünün tüm veriyle kurulması sızıntı yaratır; bu projede `ad_id` tekilleştirmesi ve kat içi metin dönüşümüyle azaltılır (farklı `ad_id` ile yeniden yayımlanan araçlar ayıklanmamıştır).
 
-- **Bu raporda:** `45.159` ham taramadan `10.831` tekrarlı ilan tekilleştirilerek CV sızıntısı önlenmiştir.
+- **Bu raporda:** `45.159` ham taramadan `10.831` tekrarlı ilan tekilleştirilerek aynı ilan numarasının farklı katlara düşmesi önlenmiştir.
 
 ### İleri Test (Forward Test)
-Geçmiş taramalarla eğitilen modeli yalnızca sonraki tarihte ilk kez görülen yeni ilanlarda sınayarak canlı ortamdaki zaman sınırını ölçer. Test kümesindeki ilanlar modele hiç gösterilmemiş taze ilanlardır.
+Geçmiş taramalarla eğitilen modeli yalnızca sonraki tarihte ilk kez görülen yeni ilanlarda sınar. Test kümesindeki ilanlar modele eğitimde gösterilmemiş taze ilanlardır.
 
-- **Bu raporda:** `2026-03-21` taraması dahil `21.099` ilanla eğitilip `2026-06-27` taramasındaki `8.889` yeni ilanda MAPE `%6,78` ölçüldü.
+- **Bu raporda:** `2026-03-21` taraması dahil `21.099` ilanla eğitilip `2026-06-27` taramasındaki `8.889` yeni ilanda MAPE `%6,78` ölçüldü (aynı ilanların OOF hatası `%6,60`).
 
 ### `log1p` Dönüşümü (Doğal Logaritma: `ln(1 + fiyat)`)
 Otomobil fiyatları sağa çarpık olduğu için `₺6M` bir araçtaki `₺300K` hata ile `₺800K` bir araçtaki `₺300K` hata aynı değildir. `log1p` ölçeğinde eğitilen modeller uç pahalı araçların baskısını azaltır ve hataları görece oransal kılar.
@@ -88,9 +88,9 @@ Klasik korelasyon kategorik (metin) sütunlarda çalışmaz; Theil's U bilgi kur
 - **Bu raporda:** `model -> series` yönünde `0,999` iken tersi `0,387`: yani model adı bilindiğinde seri ve marka zaten bellidir.
 
 ### Küme Bootstrap / %95 GA (Cluster Bootstrap & %95 Güven Aralığı)
-Aynı model adı içindeki ilanlar birbirine benzediği için tek tek satır çekmek yerine araç modeli kümeleri yerine koyarak `1.000` kez çekilir. Aynı yeniden örnekleme süreci tekrarlandığında üretilen aralıkların uzun vadede `%95`'inin gerçek değeri kapsaması beklenir; burada `1.000` küme bootstrap çekilişinin ortadaki `%95`'lik yayılım bandı örnekleme belirsizliğini özetler.
+`%95 GA` (güven aralığı), aynı yöntem tekrarlandığında uzun vadede `%95`'inin gerçek değeri kapsaması beklenen örnekleme belirsizliği bandıdır. Bu raporda iki yöntemle kurulur: hedonik regresyon tablosunda araç modeline göre kümeli `t` dağılımıyla, ileri test MAPE farkında ise `568` araç modeli kümesi yerine koyarak `1.000` kez yeniden örneklenen **küme bootstrap** ile.
 
-- **Bu raporda:** İleri testteki `+0,18` puan MAPE artışının `%95` küme bootstrap GA değeri `[0,10, 0,26]` puan.
+- **Bu raporda:** İleri testteki `+0,18` puan MAPE artışının `%95` küme bootstrap GA değeri `[0,10, 0,26]` puan; hedonik tablodaki `%95` GA'lar ise kümeli OLS `t` aralıklarıdır.
 
 ---
 
@@ -114,7 +114,7 @@ Simetrik (oblivious) karar ağaçları kuran ve kategorik/metin sütunlarını d
 ### `TF-IDF + SVD` (Metin Vektörleştirme ve Boyut İndirgeme)
 `model` ve `series` adlarındaki serbest donanım ve model metinlerini (`520i M Sport`, `A4 2.0 TDI S Line` gibi) `3-5` karakterlik parçalara (`char n-gram`) ayırıp ağırlıklandırır (`TF-IDF`) ve az sayıda yoğun sayısal bileşene (`SVD`) sıkıştırır.
 
-- **Bu raporda:** Her CV katında yalnızca eğitim verisiyle sıfırdan kurulur; böylece nadir donanım ve model kalıpları sızıntı yapmaz.
+- **Bu raporda:** Çapraz doğrulamada her katta yalnızca eğitim verisiyle sıfırdan kurulur; son servis modelinde ise tüm `29.988` ilan üzerinden eğitilir.
 
 ### Emsal Medyanı (Comparable-Median Baseline)
 Klasik galericilik fiyatlamasını taklit ederek makine öğrenmesi yerine aynı model ve model yılındaki ilanların ortanca fiyatını alan basit kıyas tabanıdır (emsal yoksa tüm yıllara, o da yoksa piyasa geneline düşer).
@@ -122,7 +122,7 @@ Klasik galericilik fiyatlamasını taklit ederek makine öğrenmesi yerine aynı
 - **Bu raporda:** Emsal medyanı `%11,20` MAPE / `₺191.224` MAE verirken LightGBM `%6,49` MAPE / `₺109.776` MAE ile `%43` daha az hata yapar.
 
 ### LOFO ve Ablasyon (Leave-One-Feature-Out / Çıkarım Testi)
-Bir özellik grubunu (`LOFO`) veya sütunu (`ablasyon`) çıkarıp modeli yeniden eğiterek hataya gerçek katkısını ölçer; kalan sütunların çıkan bilgiyi ne kadar ikame edebildiğini ortaya çıkarır.
+Bir tek özelliği veya özellik grubunu dışarıda bırakıp modeli aynı katlarda yeniden eğiterek hataya katkısını ölçen çıkarım sınamasıdır (`LOFO` tekil veya gruplu çıkarım, `ablasyon` ise belirli bileşenlerin kontrollü eklenip çıkarılması). Kalan sütunların çıkan bilgiyi ne kadar ikame edebildiğini gösterir.
 
 - **Bu raporda:** Kilometre çıkarılınca `+2,63` puan MAPE artarken, marka ablasyonu model adı zaten markayı taşıdığı için MAE'yi yalnızca `₺1` değiştirir.
 

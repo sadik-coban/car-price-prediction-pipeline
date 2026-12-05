@@ -4,14 +4,14 @@
 
 Bu depo, ikinci el BMW ve Audi ilan verisinden çift dilli teknik ve karar raporlarına kadar uzanan analiz, modelleme ve doğrulama zincirini taşır.
 
-**Altın kural:** Hiçbir veri sayısı elle yazılmaz. Defterlerdeki başlık sayıları [`tests/baselines/`](tests/baselines/) altında doğrulanır; raporlardaki her sayı ise doğrudan `notebooks/lib/*` modüllerinden türetilen [`reports/site_data.json`](reports/site_data.json) dosyasından okunur. Tek istisna, veriden dinamik karşılaştırma alan örnek notlarıdır ([docs/decisions.md](docs/decisions.md)).
+**Altın kural:** Hiçbir veri sayısı elle yazılmaz. Defterlerdeki başlık sayıları [`tests/baselines/`](tests/baselines/) altında doğrulanır; raporlardaki her sayı ise doğrudan `notebooks/lib/*` modüllerinden türetilen [`reports/site_data.json`](reports/site_data.json) dosyasından okunur.
 
 ---
 
 ## Öne çıkan sonuçlar
 
 - **Doğruluk vs taban (`29.988` tekil BMW/Audi ilanı, 5-fold OOF):** LightGBM **`₺109.776` MAE / `%6,49` MAPE / `0,9745` R²** verir; aynı model ve model yılına bakan klasik emsal medyanı ise **`₺191.224` MAE / `%11,20` MAPE** düzeyinde kalır (`%43` daha düşük hata, araç başına `~₺81K` fark).
-- **Uyarlanabilir `%90` aralık ve güven puanı:** Ölçek modeli dönem içi 5-fold OOF'ta genel **`%90,09`** kapsama tutturur (`Q1` ucuz çeyrekte `%89,9`, emsalsizde `%90,3`); ilanların **`%62,4`** kesiminde sabit marjdan daha dar bant verir ve kalibreli `±%10` isabet olasılığı (`10'da N`, Brier `0,1493`) üretir. İleri testte (`8.889` yeni ilan) MAPE `%6,78`, ölçek kapsaması `%86,8` ölçülür.
+- **Uyarlanabilir `%90` aralık ve güven puanı:** Ölçek modeli dönem içi 5-fold OOF'ta genel **`%90,09`** kapsama tutturur (`Q1` ucuz çeyrekte `%89,9`, emsalsizde `%90,3`); ilanların **`%62,4`** kesiminde sabit marjdan daha dar bant verir ve dönem içi OOF'ta kalibreli `±%10` isabet olasılığı (`10'da N`, Brier `0,1493`) üretir. İleri testte (`8.889` yeni ilan) MAPE `%6,78` (aynı ilanların OOF hatası `%6,60`), ölçek kapsaması `%86,8`, öngörülen/gerçekleşen isabet `%79,1` / `%75,1` ölçülür.
 - **Raporlar ve sözlük:** [Karar notu (TR)](reports/business.tr.md) · [Teknik rapor (TR)](reports/technical.tr.md) · [Decision note (EN)](reports/business.en.md) · [Technical report (EN)](reports/technical.en.md) · [Teknik sözlük](docs/glossary.md)
 
 ![Emsal medyanı ve LightGBM MAE karşılaştırması](reports/figures/tr-01-base-vs-model.png)
@@ -97,9 +97,8 @@ Başlık sayıları bilerek değişirse `python tools/build_notebooks.py --accep
 
 - Raporlar: [Karar notu (TR)](reports/business.tr.md) · [Teknik rapor (TR)](reports/technical.tr.md) · [Decision note (EN)](reports/business.en.md) · [Technical report (EN)](reports/technical.en.md)
 - [Veritabanı notları](docs/database.md) ([English](docs/database.en.md)): yarı ham `cars.duckdb`, gözlenen değerler kaydı ve API için `cars_gold.duckdb` sözleşmesi
-- [Kararlar ve sınırlar](docs/decisions.md) ([English](docs/decisions.en.md)): yöntem seçimleri, gizlilik sınırları ve tarihsel kayıtlar
-- [Defter zayıflıkları ve açık noktalar](docs/notebook-weaknesses.md): bilinen sınırlamalar, otomatik test kapsamı ve kapatılan maddeler
 - [Teknik sözlük](docs/glossary.md) ([English](docs/glossary.en.md)): raporlarda geçen 27 temel istatistik, modelleme, kalibrasyon ve SHAP teriminin kısa açıklamaları
+- [Yöntem notları](docs/method-notes.md): analiz ve modelleme zincirindeki algoritmaların kısa özetleri ve kod karşılıkları
 - [Açık fikirler](backlog/ideas.md): mevcut kapsam dışında bırakılan sonraki iyileştirme fikirleri
 
 ---
@@ -114,7 +113,7 @@ Başlık sayıları bilerek değişirse `python tools/build_notebooks.py --accep
 | `tools/` | `build_notebooks.py`, `build_site_data.py`, `build_reports.py`, `verify.py` ve `observed_values.py` |
 | `reports/` | YAML şablonları (`reports/templates/`), üretilmiş `site_data.json`, 38 figür (`reports/figures/{tr,en}-01..19-*.png`) ve `business.{tr,en}.md` / `technical.{tr,en}.md` |
 | `tests/` | `db/`, `scraper/`, `lib/`, `notebooks/`, `reports/` test paketleri ve `baselines/*.json` referans başlık sayıları |
-| `docs/` · `backlog/` | Veritabanı ve karar belgeleri, defter zayıflıkları kaydı ve açık fikirler listesi |
+| `docs/` · `backlog/` | Veritabanı belgesi, teknik sözlük, yöntem notları ve açık fikirler listesi |
 
 ### Depo dışında bırakılanlar (`.gitignore`)
 
