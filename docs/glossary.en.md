@@ -2,7 +2,7 @@
 
 > Türkçe (varsayılan): [glossary.md](glossary.md) · ← [README.en.md](../README.en.md)
 
-Plain-language definitions for the **28** metric, validation, modelling, and interpretability terms used across the [Technical report](../reports/technical.en.md) and [Decision note](../reports/business.en.md).
+Plain-language definitions for the **27** metric, validation, modelling, and interpretability terms used across the [Technical report](../reports/technical.en.md) and [Decision note](../reports/business.en.md).
 
 ---
 
@@ -88,7 +88,7 @@ An asymmetric information-theoretic measure (`0` to `1`) for categorical data. W
 - **In this report:** `Theil's U(series | model)` is `0.999` vs `0.387` in reverse, confirming model names already encode series and brand.
 
 ### Cluster Bootstrap & 95% CI
-Because listings of the same car model share error patterns, resampling whole model clusters (`1,000` draws with replacement) avoids over-confident standard errors and yields a conservative `95%` confidence interval.
+Because listings of the same car model share error patterns, resampling whole model clusters (`1,000` draws with replacement) avoids over-confident standard errors. Under repeated resampling with the same procedure, `95%` of constructed intervals are expected to cover the true value; here the central `95%` spread of `1,000` cluster bootstrap draws summarizes sampling uncertainty.
 
 - **In this report:** Forward-test MAPE change (`+0.18` pts) has a `95%` cluster bootstrap CI of `[0.10, 0.26]`.
 
@@ -149,11 +149,6 @@ Instead of a fixed margin, a second model uses each car's features (`x`) to pred
 Coverage is the share of prices inside the band; the proper interval score rewards narrow bands while adding a heavy penalty for misses outside the interval (lower is better).
 
 - **In this report:** Scale model lifts `Q1` coverage from `81.0%` to `89.9%` and improves interval score from `0.4211` to `0.3657`.
-
-### `PSI / KS / EMD` (Drift Metrics)
-Standard statistical distribution-shift tests between snapshots that conflate real market drift with listing survival when stock dumps share many unsold ads.
-
-- **In this report:** Excluded in favor of a clean single forward test on newly appearing listings only.
 
 ### SHAP / TreeSHAP (Beeswarm & Waterfall)
 Computes exact game-theoretic Shapley attributions on trees. Beeswarms show global direction across all cars, while waterfalls break down one listing step by step; measures model reliance, not causality.

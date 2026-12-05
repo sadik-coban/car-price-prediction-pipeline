@@ -53,7 +53,7 @@ Güncel çözüm olan **araca özel ölçek aralığı**, beklenen belirsizliğe
 - İlanların **%62,4** kesiminde eski tek paydan daha dar bant verir (medyan aralık genişliği **%24,7**).
 - Yanında sade okunabilen **±%10 isabet olasılığı ("10'da N")** sunar: en yüksek güven puanında (`10'da 9`) gerçekleşen isabet **%94,2**, orta puanda (`10'da 5`) ise **%57,1** düzeyindedir.
 
-Zaman boyutunda tek dürüst sınır ileri testten gelir: tahmin modeli tarihi görmediği için sonradan gelen yeni taramanın ilanlarında (8.889 ilan) ortalama hata hafifçe yükselir (**%6,60 → %6,78**) ve ölçek aralığı kapsaması **%86,8** seviyesine iner (emsalsiz yeni ilanlarda **%88,5**).
+Zaman boyutunda tek dürüst sınır ileri testten gelir: önceki taramalarla eğitilip sonradan gelen yeni taramanın ilanlarında (8.889 ilan) sınandığında ortalama hata hafifçe yükselir (**%6,60 → %6,78**) ve ölçek aralığı kapsaması **%86,8** seviyesine iner (emsalsiz yeni ilanlarda **%88,5**).
 
 ![90% aralık kapsaması: eski tek pay vs uyarlanabilir ölçek aralığı](figures/tr-04-interval-coverage.png)
 

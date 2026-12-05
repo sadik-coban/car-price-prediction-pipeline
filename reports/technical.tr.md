@@ -190,8 +190,8 @@ Aynı iç içe skorlardan türetilen ±%10 isabet olasılığı OOF'ta öngörü
 | 10’da 8 | 6.983 | %84,8 |
 | 10’da 9 | 8.483 | %94,2 |
 
-### 4.3 Tek ileri test ve veri sınırımız (neden PSI/drift yok?)
-`2026-03-21` tarihine kadarki **21.099** ilandan eğitilip ilk kez `2026-06-27` taramasında görülen **8.889** yeni ilanda test edildiğinde MAPE **%6,60 → %6,78** (`+0,18` puan, %95 küme bootstrap [0,10, 0,26]), ölçek kapsaması **%86,8** (emsalsizde **%88,5**) ve isabet olasılığı öngörü **%79,1** / gerçekleşen **%75,1** ölçülür. Son taramadaki yeni ilanlar zamanı görmeyen modelin tahmininden ortalama **+%2,5** (medyan **+%2,0**) yukarıda kaldığı için hem aralık kapsaması hem ±%10 isabet oranı birkaç puan geriler; ancak güven dilimleri boyunca sıralama korunur. Taramalar düzensiz aralıklarla alınan stok dökümleri olduğu ve ilanların büyük bölümünü paylaştığı için taramalar arası ham dağılım testleri (PSI/KS/EMD) piyasa kaymasını hayatta kalma ve bileşim etkisinden ayıramaz; bu nedenle zaman sınırı yalnızca bu tek ileri test ile dürüstçe raporlanır.
+### 4.3 Tek ileri test ve zaman sınırı
+`2026-03-21` tarihine kadarki **21.099** ilandan eğitilip ilk kez `2026-06-27` taramasında görülen **8.889** yeni ilanda test edildiğinde MAPE **%6,60 → %6,78** (`+0,18` puan, %95 küme bootstrap [0,10, 0,26]), ölçek kapsaması **%86,8** (emsalsizde **%88,5**) ve isabet olasılığı öngörü **%79,1** / gerçekleşen **%75,1** ölçülür. Tek ileri test bu farkın ne kadarının eğitim kümesinin kuruluşu ve boyutundan, ne kadarının taramalar arası fiyat hareketinden geldiğini birbirinden ayırmaz.
 
 ## 5. Model Kararı Nasıl Kuruyor: SHAP
 
@@ -230,7 +230,7 @@ Bağımlılık eğrileri yön tutarlılığını doğrular (Spearman: yaş **-0,
 
 ![Yaş, kilometre ve güç için OOF SHAP bağımlılık eğrileri](figures/tr-18-shap-dependence.png)
 
-Yaş ve kilometre birlikte etkileşir: `150-250 bin km` bandında LightGBM 10 yaş altındaki araçlarda kilometreye daha belirgin ceza keser (`-0,030` vs `-0,006`).
+`150-250 bin km` bandında LightGBM 10 yaş altındaki araçlarda kilometreye daha belirgin ceza keser (`-0,030` vs `-0,006`); ancak bu yön ayrımı LightGBM'in pay bölüşümüne özgüdür ve CatBoost aynı bantta işareti ters çevirir.
 
 ![Aynı kilometrede farklı yaş: km'nin SHAP katkısı](figures/tr-19-shap-km-age.png)
 

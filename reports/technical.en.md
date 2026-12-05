@@ -190,8 +190,8 @@ Derived from the same nested scores, ±10% hit probability is calibrated out-of-
 | 8 out of 10 | 6,983 | 84.8% |
 | 9 out of 10 | 8,483 | 94.2% |
 
-### 4.3 Single forward test and time boundary (why PSI/drift is excluded)
-Trained on **21,099** listings seen up to `2026-03-21` and tested on **8,889** new listings first appearing in `2026-06-27`, MAPE edges from **6.60%** to **6.78%** (`+0.18` pts, 95% cluster CI [0.10, 0.26]), scale coverage reaches **86.8%** (**88.5%** with zero comparables), and observed ±10% hits read **75.1%** vs **79.1%** predicted. Because new listings in the latest snapshot sit **+2.5%** higher on average (median **+2.0%**) than the time-agnostic model predicts, both interval coverage and the ±10% hit rate slip by a few points, while ranking across confidence deciles holds. Because snapshots are irregular stock dumps sharing overlapping ads, cross-snapshot PSI/KS/EMD mixes market movement with listing survival and composition shift and is therefore excluded in favor of this single clean forward test.
+### 4.3 Single forward test and time boundary
+Trained on **21,099** listings seen up to `2026-03-21` and tested on **8,889** new listings first appearing in `2026-06-27`, MAPE edges from **6.60%** to **6.78%** (`+0.18` pts, 95% cluster CI [0.10, 0.26]), scale coverage reaches **86.8%** (**88.5%** with zero comparables), and observed ±10% hits read **75.1%** vs **79.1%** predicted. A single forward test cannot separate how much of this gap stems from training-set composition and size versus price movement across snapshots.
 
 ## 5. How the Model Builds a Price: SHAP
 
@@ -230,7 +230,7 @@ Dependence curves confirm directional monotonicity (Spearman: age **-0.99**, mil
 
 ![Out-of-fold SHAP dependence curves for age, mileage, and power](figures/en-18-shap-dependence.png)
 
-Age and mileage interact strongly: inside the `150-250k km` band, LightGBM penalizes mileage more steeply for cars under age 10 (`-0.030` vs `-0.006`).
+Inside the `150-250k km` band, LightGBM assigns a steeper mileage penalty to cars under age 10 (`-0.030` vs `-0.006`); however, this directional split is specific to LightGBM's credit allocation and flips sign under CatBoost.
 
 ![Mileage SHAP contribution split by vehicle age](figures/en-19-shap-km-age.png)
 

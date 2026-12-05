@@ -1243,7 +1243,7 @@ def generate_figures(fig_dir, site_data, listings, raw_ctx, err_ctx, shap_ctx):
         for ax, m in zip(axes, ("engine_cc", "power_hp")):
             part = ranged[ranged["measure"] == m]
             ax.boxplot([part[c] for c in cands], whis=(5, 95), showfliers=False)
-            xlabels = [n + ("\n(seçilen)" if tr else "\n(chosen)" if c == chosen_rule[m] else "") for c, n in zip(cands, cand_names)]
+            xlabels = [n + (("\n(seçilen)" if tr else "\n(chosen)") if c == chosen_rule[m] else "") for c, n in zip(cands, cand_names)]
             ax.set_xticks([1, 2, 3], xlabels)
             ax.set_title(titles[m], fontsize=10)
             ax.set_ylabel("|aday − referans|" if tr else "|candidate − reference|")

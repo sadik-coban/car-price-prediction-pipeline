@@ -8,6 +8,16 @@ Bu depo, ikinci el BMW ve Audi ilan verisinden çift dilli teknik ve karar rapor
 
 ---
 
+## Öne çıkan sonuçlar
+
+- **Doğruluk vs taban (`29.988` tekil BMW/Audi ilanı, 5-fold OOF):** LightGBM **`₺109.776` MAE / `%6,49` MAPE / `0,9745` R²** verir; aynı model ve model yılına bakan klasik emsal medyanı ise **`₺191.224` MAE / `%11,20` MAPE** düzeyinde kalır (`%43` daha düşük hata, araç başına `~₺81K` fark).
+- **Uyarlanabilir `%90` aralık ve güven puanı:** Ölçek modeli genel **`%90,09`** OOF kapsama tutturur (`Q1` ucuz çeyrekte `%89,9`, emsalsizde `%90,3`); ilanların **`%62,4`** kesiminde sabit marjdan daha dar bant verir ve kalibreli `±%10` isabet olasılığı (`10'da N`, Brier `0,1493`) üretir.
+- **Raporlar ve sözlük:** [Karar notu (TR)](reports/business.tr.md) · [Teknik rapor (TR)](reports/technical.tr.md) · [Decision note (EN)](reports/business.en.md) · [Technical report (EN)](reports/technical.en.md) · [Teknik sözlük](docs/glossary.md)
+
+![Emsal medyanı ve LightGBM MAE karşılaştırması](reports/figures/tr-01-base-vs-model.png)
+
+---
+
 ## Zincir
 
 ```text
@@ -26,7 +36,7 @@ scraper/ -> data/raw/{audi,bmw}/<tarih>/details.jsonl
 
 ## Nasıl koşulur
 
-```bash
+```powershell
 # 0) ortam (repo kökünde)
 python -m venv .venv && .\.venv\Scripts\Activate.ps1
 pip install -r requirements-pipeline.txt
@@ -59,7 +69,7 @@ python tools/verify.py --data       # gerçek veri (data/) ve nitel cümle testl
 
 ## Defterler
 
-Defterlerin kaynağı `notebooks/<ad>.py` (Jupytext `percent` biçimi), okunan ve çıktıları saklanan hali `notebooks/<ad>.ipynb` dosyalarıdır. Ajanlar `.py` kaynağını düzenler; `tools/build_notebooks.py` ise temiz kernel ile çalıştırıp `.ipynb` çıktısını üretir.
+Defterlerin kaynağı `notebooks/<ad>.py` (Jupytext `percent` biçimi), okunan ve çıktıları saklanan hali `notebooks/<ad>.ipynb` dosyalarıdır. Düzenlemeler `.py` kaynağında yapılır; `tools/build_notebooks.py` temiz kernel ile çalıştırıp `.ipynb` çıktısını üretir.
 
 | # | defter | konu |
 |---|---|---|
@@ -88,7 +98,7 @@ Başlık sayıları bilerek değişirse `python tools/build_notebooks.py --accep
 - [Veritabanı notları](docs/database.md) ([English](docs/database.en.md)): yarı ham `cars.duckdb`, gözlenen değerler kaydı ve API için `cars_gold.duckdb` sözleşmesi
 - [Kararlar ve sınırlar](docs/decisions.md) ([English](docs/decisions.en.md)): yöntem seçimleri, gizlilik sınırları ve tarihsel kayıtlar
 - [Defter zayıflıkları ve açık noktalar](docs/notebook-weaknesses.md): bilinen sınırlamalar, otomatik test kapsamı ve kapatılan maddeler
-- [Teknik sözlük](docs/glossary.md) ([English](docs/glossary.en.md)): raporlarda geçen 28 temel istatistik, modelleme, kalibrasyon ve SHAP teriminin kısa açıklamaları
+- [Teknik sözlük](docs/glossary.md) ([English](docs/glossary.en.md)): raporlarda geçen 27 temel istatistik, modelleme, kalibrasyon ve SHAP teriminin kısa açıklamaları
 - [Açık fikirler](backlog/ideas.md): mevcut kapsam dışında bırakılan sonraki iyileştirme fikirleri
 
 ---

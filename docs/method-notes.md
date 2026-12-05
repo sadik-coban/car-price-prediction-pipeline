@@ -193,7 +193,7 @@ scale_model.fit(X_scale, abs_err, categorical_feature=scale_cat)
 
 # === ADIM 4: Canlı Tahmin (iki model arka arkaya çalışır) ===
 # 1) Ana model fiyatı tahmin eder
-log_pred = float(np.clip(final_model.predict(X_new)[0], 0, np.log1p(6_500_000)))
+log_pred = float(np.clip(final_model.predict(X_new)[0], 0, np.log1p(15_000_000)))  # errors.PRICE_CAP = 1.5e7 (veri tavanı 6,5M, servis kırpma sınırı 15M)
 pred_price = np.expm1(log_pred)
 
 # 2) Yan model aynı araç + log_pred + emsal sayısına bakıp ölçeği tahmin eder
@@ -431,7 +431,7 @@ def reliability(p_hit, hit):
 ### İki Eğrimiz Nasıl Okunur?
 
 - **Kat dışı / OOF (yeşil eğri, 29.988 ilan):** Neredeyse birebir `y = x` köşegeni üstünde yürür (`%49,3 -> %51,4` ile `%96,4 -> %96,8` arası; genel ortalama öngörü **`%78,3`** vs gerçekleşen **`%78,3`**). Yani aynı dönemde verilen `"10'da N"` olasılığı birebir güvenilirdir.
-- **İleri test (turuncu eğri, 8.889 yeni ilan):** Genel olarak **`2-6` puan** `y = x` çizgisinin altında kalır (ortalama öngörü **`%79,1`** vs gerçekleşen **`%75,1`**), çünkü model tarihi görmez ve sonraki taramada fiyat seviyesi hafif kaymıştır. Buna rağmen sıralama gücü bozulmaz: en düşük dilimde `%50,7`'den en yüksek dilimde `%94,2`'ye düzgün biçimde yükselir.
+- **İleri test (turuncu eğri, 8.889 yeni ilan):** Genel olarak **`2-6` puan** `y = x` çizgisinin altında kalır (ortalama öngörü **`%79,1`** vs gerçekleşen **`%75,1`**); tek ileri testte eğitim kümesinin kuruluşu, daha az eğitim verisi ve olası fiyat hareketi bir arada görülür. Buna rağmen sıralama gücü bozulmaz: en düşük dilimde `%50,7`'den en yüksek dilimde `%94,2`'ye düzgün biçimde yükselir.
 
 ---
 

@@ -8,6 +8,16 @@ This repository contains the end-to-end analysis, modelling, and verification pi
 
 ---
 
+## Key results
+
+- **Accuracy vs baseline (`29,988` deduplicated BMW/Audi listings, 5-fold OOF):** LightGBM reaches **`₺109,776` MAE / `6.49%` MAPE / `0.9745` R²**, compared with **`₺191,224` MAE / `11.20%` MAPE** for the comparable-median baseline (`43%` lower error, `~₺81K` per car).
+- **Adaptive `90%` interval & confidence score:** The scale model holds **`90.09%`** overall OOF coverage (`89.9%` in `Q1`, `90.3%` with zero comparables), narrows **`62.4%`** of intervals relative to a fixed margin, and pairs with calibrated `±10%` hit probabilities (`N out of 10`, Brier `0.1493`).
+- **Reports & glossary:** [Decision note (EN)](reports/business.en.md) · [Technical report (EN)](reports/technical.en.md) · [Karar notu (TR)](reports/business.tr.md) · [Teknik rapor (TR)](reports/technical.tr.md) · [Technical glossary](docs/glossary.en.md)
+
+![Comparable median vs LightGBM MAE comparison](reports/figures/en-01-base-vs-model.png)
+
+---
+
 ## The chain
 
 ```text
@@ -26,7 +36,7 @@ scraper/ -> data/raw/{audi,bmw}/<date>/details.jsonl
 
 ## How to run
 
-```bash
+```powershell
 # 0) environment (at repo root)
 python -m venv .venv && .\.venv\Scripts\Activate.ps1
 pip install -r requirements-pipeline.txt
@@ -59,7 +69,7 @@ python tools/verify.py --data       # includes real-data (data/) and prose sente
 
 ## Notebooks
 
-Each notebook is authored as a Jupytext `percent`-format Python script (`notebooks/<name>.py`) and executed into `notebooks/<name>.ipynb` with saved outputs. Agents edit `.py` sources; `tools/build_notebooks.py` executes them cleanly and updates `.ipynb`. Notebook prose is in Turkish.
+Each notebook is authored as a Jupytext `percent`-format Python script (`notebooks/<name>.py`) and executed into `notebooks/<name>.ipynb` with saved outputs. Edits are authored in `.py` sources; `tools/build_notebooks.py` executes them cleanly and updates `.ipynb`. Notebook prose is in Turkish.
 
 | # | notebook | scope |
 |---|---|---|
@@ -88,7 +98,7 @@ When a deliberate analysis change moves headline numbers, accept the updated bas
 - [Database notes](docs/database.en.md) ([Türkçe](docs/database.md)): semi-raw `cars.duckdb`, observed-values register, and the `cars_gold.duckdb` API contract
 - [Decisions and limits](docs/decisions.en.md) ([Türkçe](docs/decisions.md)): methodology choices, privacy boundaries, and historical audit log
 - [Notebook weaknesses and open points](docs/notebook-weaknesses.md) (Turkish): known limitations, test coverage, and closed items
-- [Technical glossary](docs/glossary.en.md) ([Türkçe](docs/glossary.md)): plain-language definitions for 28 core metric, modelling, calibration, and SHAP terms used across the reports
+- [Technical glossary](docs/glossary.en.md) ([Türkçe](docs/glossary.md)): plain-language definitions for 27 core metric, modelling, calibration, and SHAP terms used across the reports
 - [Backlog ideas](backlog/ideas.md): future improvements intentionally left outside the current scope
 
 ---

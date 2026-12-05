@@ -225,8 +225,8 @@ sections:
 
         {{tbl_hit_shown}}
 
-        ### 4.3 Tek ileri test ve veri sınırımız (neden PSI/drift yok?)
-        `{{fwd_train_until}}` tarihine kadarki **{{fwd_train_n}}** ilandan eğitilip ilk kez `{{fwd_test_snap}}` taramasında görülen **{{fwd_test_n_fmt}}** yeni ilanda test edildiğinde MAPE **{{fwd_oof_mape}} → {{fwd_mape}}** (`+{{fwd_mape_diff}}` puan, %95 küme bootstrap {{fwd_diff_ci}}), ölçek kapsaması **{{fwd_scale_cov}}** (emsalsizde **{{fwd_scale_nocomp_cov}}**) ve isabet olasılığı öngörü **{{fwd_hit_pred}}** / gerçekleşen **{{fwd_hit_obs}}** ölçülür. Son taramadaki yeni ilanlar zamanı görmeyen modelin tahmininden ortalama **{{fwd_signed_mean}}** (medyan **{{fwd_signed_median}}**) yukarıda kaldığı için hem aralık kapsaması hem ±%10 isabet oranı birkaç puan geriler; ancak güven dilimleri boyunca sıralama korunur. Taramalar düzensiz aralıklarla alınan stok dökümleri olduğu ve ilanların büyük bölümünü paylaştığı için taramalar arası ham dağılım testleri (PSI/KS/EMD) piyasa kaymasını hayatta kalma ve bileşim etkisinden ayıramaz; bu nedenle zaman sınırı yalnızca bu tek ileri test ile dürüstçe raporlanır.
+        ### 4.3 Tek ileri test ve zaman sınırı
+        `{{fwd_train_until}}` tarihine kadarki **{{fwd_train_n}}** ilandan eğitilip ilk kez `{{fwd_test_snap}}` taramasında görülen **{{fwd_test_n_fmt}}** yeni ilanda test edildiğinde MAPE **{{fwd_oof_mape}} → {{fwd_mape}}** (`+{{fwd_mape_diff}}` puan, %95 küme bootstrap {{fwd_diff_ci}}), ölçek kapsaması **{{fwd_scale_cov}}** (emsalsizde **{{fwd_scale_nocomp_cov}}**) ve isabet olasılığı öngörü **{{fwd_hit_pred}}** / gerçekleşen **{{fwd_hit_obs}}** ölçülür. Tek ileri test bu farkın ne kadarının eğitim kümesinin kuruluşu ve boyutundan, ne kadarının taramalar arası fiyat hareketinden geldiğini birbirinden ayırmaz.
     en:
       heading: "4. Errors, Scale Interval, Hit Probability, and Forward Test"
       body: |
@@ -268,8 +268,8 @@ sections:
 
         {{tbl_hit_shown}}
 
-        ### 4.3 Single forward test and time boundary (why PSI/drift is excluded)
-        Trained on **{{fwd_train_n}}** listings seen up to `{{fwd_train_until}}` and tested on **{{fwd_test_n_fmt}}** new listings first appearing in `{{fwd_test_snap}}`, MAPE edges from **{{fwd_oof_mape}}** to **{{fwd_mape}}** (`+{{fwd_mape_diff}}` pts, 95% cluster CI {{fwd_diff_ci}}), scale coverage reaches **{{fwd_scale_cov}}** (**{{fwd_scale_nocomp_cov}}** with zero comparables), and observed ±10% hits read **{{fwd_hit_obs}}** vs **{{fwd_hit_pred}}** predicted. Because new listings in the latest snapshot sit **{{fwd_signed_mean}}** higher on average (median **{{fwd_signed_median}}**) than the time-agnostic model predicts, both interval coverage and the ±10% hit rate slip by a few points, while ranking across confidence deciles holds. Because snapshots are irregular stock dumps sharing overlapping ads, cross-snapshot PSI/KS/EMD mixes market movement with listing survival and composition shift and is therefore excluded in favor of this single clean forward test.
+        ### 4.3 Single forward test and time boundary
+        Trained on **{{fwd_train_n}}** listings seen up to `{{fwd_train_until}}` and tested on **{{fwd_test_n_fmt}}** new listings first appearing in `{{fwd_test_snap}}`, MAPE edges from **{{fwd_oof_mape}}** to **{{fwd_mape}}** (`+{{fwd_mape_diff}}` pts, 95% cluster CI {{fwd_diff_ci}}), scale coverage reaches **{{fwd_scale_cov}}** (**{{fwd_scale_nocomp_cov}}** with zero comparables), and observed ±10% hits read **{{fwd_hit_obs}}** vs **{{fwd_hit_pred}}** predicted. A single forward test cannot separate how much of this gap stems from training-set composition and size versus price movement across snapshots.
 
   - id: shap
     tr:
@@ -298,7 +298,7 @@ sections:
 
         ![Yaş, kilometre ve güç için OOF SHAP bağımlılık eğrileri](figures/{{lang}}-18-shap-dependence.png)
 
-        Yaş ve kilometre birlikte etkileşir: `150-250 bin km` bandında LightGBM 10 yaş altındaki araçlarda kilometreye daha belirgin ceza keser (`{{km_young_med}}` vs `{{km_old_med}}`).
+        `150-250 bin km` bandında LightGBM 10 yaş altındaki araçlarda kilometreye daha belirgin ceza keser (`{{km_young_med}}` vs `{{km_old_med}}`); ancak bu yön ayrımı LightGBM'in pay bölüşümüne özgüdür ve CatBoost aynı bantta işareti ters çevirir.
 
         ![Aynı kilometrede farklı yaş: km'nin SHAP katkısı](figures/{{lang}}-19-shap-km-age.png)
 
@@ -340,7 +340,7 @@ sections:
 
         ![Out-of-fold SHAP dependence curves for age, mileage, and power](figures/{{lang}}-18-shap-dependence.png)
 
-        Age and mileage interact strongly: inside the `150-250k km` band, LightGBM penalizes mileage more steeply for cars under age 10 (`{{km_young_med}}` vs `{{km_old_med}}`).
+        Inside the `150-250k km` band, LightGBM assigns a steeper mileage penalty to cars under age 10 (`{{km_young_med}}` vs `{{km_old_med}}`); however, this directional split is specific to LightGBM's credit allocation and flips sign under CatBoost.
 
         ![Mileage SHAP contribution split by vehicle age](figures/{{lang}}-19-shap-km-age.png)
 

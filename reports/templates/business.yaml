@@ -110,7 +110,7 @@ sections:
         - İlanların **{{scale_narrower_pct}}** kesiminde eski tek paydan daha dar bant verir (medyan aralık genişliği **{{scale_width_med}}**).
         - Yanında sade okunabilen **±%10 isabet olasılığı ("10'da N")** sunar: en yüksek güven puanında (`10'da 9`) gerçekleşen isabet **{{shown_9_obs}}**, orta puanda (`10'da 5`) ise **{{shown_5_obs}}** düzeyindedir.
 
-        Zaman boyutunda tek dürüst sınır ileri testten gelir: tahmin modeli tarihi görmediği için sonradan gelen yeni taramanın ilanlarında ({{fwd_test_n_fmt}} ilan) ortalama hata hafifçe yükselir (**{{fwd_oof_mape}} → {{fwd_mape}}**) ve ölçek aralığı kapsaması **{{fwd_scale_cov}}** seviyesine iner (emsalsiz yeni ilanlarda **{{fwd_scale_nocomp_cov}}**).
+        Zaman boyutunda tek dürüst sınır ileri testten gelir: önceki taramalarla eğitilip sonradan gelen yeni taramanın ilanlarında ({{fwd_test_n_fmt}} ilan) sınandığında ortalama hata hafifçe yükselir (**{{fwd_oof_mape}} → {{fwd_mape}}**) ve ölçek aralığı kapsaması **{{fwd_scale_cov}}** seviyesine iner (emsalsiz yeni ilanlarda **{{fwd_scale_nocomp_cov}}**).
 
         ![90% aralık kapsaması: eski tek pay vs uyarlanabilir ölçek aralığı](figures/{{lang}}-04-interval-coverage.png)
     en:
@@ -123,7 +123,7 @@ sections:
         - Delivers a tighter band than the fixed margin on **{{scale_narrower_pct}}** of listings (median width **{{scale_width_med}}**).
         - Pairs the range with an intuitive **"N out of 10" (±10% hit confidence)**: listings scored `9 out of 10` hit within ±10% **{{shown_9_obs}}** of the time, versus **{{shown_5_obs}}** for `5 out of 10`.
 
-        On unseen later-snapshot listings ({{fwd_test_n_fmt}} cars), because the model does not explicitly track calendar time, error edges up slightly (**{{fwd_oof_mape}} → {{fwd_mape}}**) and interval coverage dips to **{{fwd_scale_cov}}** (**{{fwd_scale_nocomp_cov}}** without comparables).
+        When trained on earlier snapshots and tested on unseen later-snapshot listings ({{fwd_test_n_fmt}} cars), error edges up slightly (**{{fwd_oof_mape}} → {{fwd_mape}}**) and interval coverage dips to **{{fwd_scale_cov}}** (**{{fwd_scale_nocomp_cov}}** without comparables).
 
         ![90% interval coverage: fixed margin vs vehicle-adaptive scale range](figures/{{lang}}-04-interval-coverage.png)
 

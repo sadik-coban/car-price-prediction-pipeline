@@ -53,7 +53,7 @@ The **vehicle-adaptive scale interval** adjusts width to expected uncertainty:
 - Delivers a tighter band than the fixed margin on **62.4%** of listings (median width **24.7%**).
 - Pairs the range with an intuitive **"N out of 10" (±10% hit confidence)**: listings scored `9 out of 10` hit within ±10% **94.2%** of the time, versus **57.1%** for `5 out of 10`.
 
-On unseen later-snapshot listings (8,889 cars), because the model does not explicitly track calendar time, error edges up slightly (**6.60% → 6.78%**) and interval coverage dips to **86.8%** (**88.5%** without comparables).
+When trained on earlier snapshots and tested on unseen later-snapshot listings (8,889 cars), error edges up slightly (**6.60% → 6.78%**) and interval coverage dips to **86.8%** (**88.5%** without comparables).
 
 ![90% interval coverage: fixed margin vs vehicle-adaptive scale range](figures/en-04-interval-coverage.png)
 

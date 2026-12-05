@@ -497,8 +497,6 @@ def format_context(site_data, lang):
         "fwd_scale_nocomp_cov": _pct(fwd["scale_no_comparable_coverage_pct"], 1, lang),
         "fwd_hit_pred": _pct(fwd["hit_mean_predicted_pct"], 1, lang),
         "fwd_hit_obs": _pct(fwd["hit_mean_observed_pct"], 1, lang),
-        "fwd_signed_mean": _spct(fwd["signed_log_mean"], 1, lang),
-        "fwd_signed_median": _spct(fwd["signed_log_median"], 1, lang),
         "shap_n": _int_fmt(sh["n_listings"], lang),
         "shap_additivity": f"{sh['additivity_max_gap']:.1e}",
         "sh_age_pct": _pct(lg["vehicle_age"]["share_pct"], 1, lang),

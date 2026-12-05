@@ -2,7 +2,7 @@
 
 > English: [glossary.en.md](glossary.en.md) · ← [README](../README.md)
 
-[Teknik rapor](../reports/technical.tr.md) ve [Karar notu](../reports/business.tr.md) boyunca geçen **28** istatistik, doğrulama, modelleme ve açıklanabilirlik teriminin kısa açıklamaları. Daha derin algoritma ve kod ayrıntıları için [Yöntem notları](method-notes.md) dosyasına bakabilirsiniz.
+[Teknik rapor](../reports/technical.tr.md) ve [Karar notu](../reports/business.tr.md) boyunca geçen **27** istatistik, doğrulama, modelleme ve açıklanabilirlik teriminin kısa açıklamaları. Daha derin algoritma ve kod ayrıntıları için [Yöntem notları](method-notes.md) dosyasına bakabilirsiniz.
 
 ---
 
@@ -88,7 +88,7 @@ Klasik korelasyon kategorik (metin) sütunlarda çalışmaz; Theil's U bilgi kur
 - **Bu raporda:** `model -> series` yönünde `0,999` iken tersi `0,387`: yani model adı bilindiğinde seri ve marka zaten bellidir.
 
 ### Küme Bootstrap / %95 GA (Cluster Bootstrap & %95 Güven Aralığı)
-Aynı model adı içindeki ilanlar birbirine benzediği için tek tek satır çekmek yerine araç modeli kümeleri yerine koyarak `1.000` kez çekilir. `%95 GA` gerçek değerin `%95` olasılıkla içinde kaldığı bandı verir.
+Aynı model adı içindeki ilanlar birbirine benzediği için tek tek satır çekmek yerine araç modeli kümeleri yerine koyarak `1.000` kez çekilir. Aynı yeniden örnekleme süreci tekrarlandığında üretilen aralıkların uzun vadede `%95`'inin gerçek değeri kapsaması beklenir; burada `1.000` küme bootstrap çekilişinin ortadaki `%95`'lik yayılım bandı örnekleme belirsizliğini özetler.
 
 - **Bu raporda:** İleri testteki `+0,18` puan MAPE artışının `%95` küme bootstrap GA değeri `[0,10, 0,26]` puan.
 
@@ -149,11 +149,6 @@ Sabit marj yerine ikinci bir model, aracın özelliklerine (`x`) bakarak beklene
 Kapsama gerçek fiyatın banda düşme yüzdesidir; ancak çok geniş bantla kolayca yükseltilebilir. Aralık skoru genişliği ve bant dışına düşen taşmaları birlikte cezalandırdığı için keskinlik ve dürüstlük dengesini ölçer (küçük olan iyidir).
 
 - **Bu raporda:** Ölçek modeli `Q1` kapsamayı `%81,0`'dan `%89,9`'a çıkarır ve aralık skorunu `0,4211`'den `0,3657`'ye düşürür.
-
-### `PSI / KS / EMD` (Dağılım Kayması / Drift)
-İki dönem arasındaki özellik dağılımı farkını ölçen istatistiksel testlerdir. Aynı satılmamış ilanların sonraki taramalarda tekrar görünmesi saf piyasa kaymasını hayatta kalma etkisinden ayırmayı engellediğinde yanıltıcı olabilir.
-
-- **Bu raporda:** Düzensiz ve örtüşen stok dökümleri nedeniyle ham `PSI/KS/EMD` yerine temiz tek ileri test tercih edilmiştir.
 
 ### SHAP / TreeSHAP (Arı Kovanı ve Şelale)
 Oyun kuramından gelen Shapley değerlerinin ağaç modelleri için kesin algoritmasıdır. Arı kovanı tüm veri setindeki yön dağılımını, şelale ise tek bir ilanın başlangıçtan final tahmine adım adım yolculuğunu gösterir; nedensellik değil model içi bağımlılığı ölçer.
