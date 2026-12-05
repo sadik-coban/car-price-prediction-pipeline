@@ -11,7 +11,7 @@ Bu depo, ikinci el BMW ve Audi ilan verisinden çift dilli teknik ve karar rapor
 ## Öne çıkan sonuçlar
 
 - **Doğruluk vs taban (`29.988` tekil BMW/Audi ilanı, 5-fold OOF):** LightGBM **`₺109.776` MAE / `%6,49` MAPE / `0,9745` R²** verir; aynı model ve model yılına bakan klasik emsal medyanı ise **`₺191.224` MAE / `%11,20` MAPE** düzeyinde kalır (`%43` daha düşük hata, araç başına `~₺81K` fark).
-- **Uyarlanabilir `%90` aralık ve güven puanı:** Ölçek modeli genel **`%90,09`** OOF kapsama tutturur (`Q1` ucuz çeyrekte `%89,9`, emsalsizde `%90,3`); ilanların **`%62,4`** kesiminde sabit marjdan daha dar bant verir ve kalibreli `±%10` isabet olasılığı (`10'da N`, Brier `0,1493`) üretir.
+- **Uyarlanabilir `%90` aralık ve güven puanı:** Ölçek modeli dönem içi 5-fold OOF'ta genel **`%90,09`** kapsama tutturur (`Q1` ucuz çeyrekte `%89,9`, emsalsizde `%90,3`); ilanların **`%62,4`** kesiminde sabit marjdan daha dar bant verir ve kalibreli `±%10` isabet olasılığı (`10'da N`, Brier `0,1493`) üretir. İleri testte (`8.889` yeni ilan) MAPE `%6,78`, ölçek kapsaması `%86,8` ölçülür.
 - **Raporlar ve sözlük:** [Karar notu (TR)](reports/business.tr.md) · [Teknik rapor (TR)](reports/technical.tr.md) · [Decision note (EN)](reports/business.en.md) · [Technical report (EN)](reports/technical.en.md) · [Teknik sözlük](docs/glossary.md)
 
 ![Emsal medyanı ve LightGBM MAE karşılaştırması](reports/figures/tr-01-base-vs-model.png)
@@ -38,7 +38,8 @@ scraper/ -> data/raw/{audi,bmw}/<tarih>/details.jsonl
 
 ```powershell
 # 0) ortam (repo kökünde)
-python -m venv .venv && .\.venv\Scripts\Activate.ps1
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements-pipeline.txt
 pip install -r requirements-dev.txt
 

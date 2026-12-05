@@ -60,7 +60,7 @@ Test veya doğrulama bilgisinin eğitime karışıp model başarısını yapay b
 ### İleri Test (Forward Test)
 Geçmiş taramalarla eğitilen modeli yalnızca sonraki tarihte ilk kez görülen yeni ilanlarda sınayarak canlı ortamdaki zaman sınırını ölçer. Test kümesindeki ilanlar modele hiç gösterilmemiş taze ilanlardır.
 
-- **Bu raporda:** `2026-03-21` öncesi `21.099` ilanla eğitilip `2026-06-27` taramasındaki `8.889` yeni ilanda MAPE `%6,78` ölçüldü.
+- **Bu raporda:** `2026-03-21` taraması dahil `21.099` ilanla eğitilip `2026-06-27` taramasındaki `8.889` yeni ilanda MAPE `%6,78` ölçüldü.
 
 ### `log1p` Dönüşümü (Doğal Logaritma: `ln(1 + fiyat)`)
 Otomobil fiyatları sağa çarpık olduğu için `₺6M` bir araçtaki `₺300K` hata ile `₺800K` bir araçtaki `₺300K` hata aynı değildir. `log1p` ölçeğinde eğitilen modeller uç pahalı araçların baskısını azaltır ve hataları görece oransal kılar.
@@ -112,9 +112,9 @@ Simetrik (oblivious) karar ağaçları kuran ve kategorik/metin sütunlarını d
 - **Bu raporda:** SVD matrisleriyle CatBoost `%6,44` MAPE / `₺110.085` MAE ile LightGBM ile pratikte berabere kalır.
 
 ### `TF-IDF + SVD` (Metin Vektörleştirme ve Boyut İndirgeme)
-`model` ve `series` adlarındaki serbest donanım ve model kelimelerini (`520i M Sport`, `A4 2.0 TDI S Line` gibi) ağırlıklandırıp (`TF-IDF`) az sayıda yoğun sayısal bileşene (`SVD`) sıkıştırır.
+`model` ve `series` adlarındaki serbest donanım ve model metinlerini (`520i M Sport`, `A4 2.0 TDI S Line` gibi) `3-5` karakterlik parçalara (`char n-gram`) ayırıp ağırlıklandırır (`TF-IDF`) ve az sayıda yoğun sayısal bileşene (`SVD`) sıkıştırır.
 
-- **Bu raporda:** Her CV katında yalnızca eğitim verisiyle sıfırdan kurulur; böylece nadir donanım kelimeleri sızıntı yapmaz.
+- **Bu raporda:** Her CV katında yalnızca eğitim verisiyle sıfırdan kurulur; böylece nadir donanım/model kalıpları sızıntı yapmaz.
 
 ### Emsal Medyanı (Comparable-Median Baseline)
 Klasik galericilik fiyatlamasını taklit ederek makine öğrenmesi yerine aynı model ve model yılındaki ilanların ortanca fiyatını alan basit kıyas tabanıdır (emsal yoksa tüm yıllara, o da yoksa piyasa geneline düşer).
@@ -131,7 +131,7 @@ Bir özellik grubunu (`LOFO`) veya sütunu (`ablasyon`) çıkarıp modeli yenide
 ## 4. Belirsizlik & SHAP
 
 ### Brier Skoru ve İyileşme (Brier Score & Skill Score)
-Tahminin `±%10` içinde kalma olasılığı (`p`, `0-1` arası) ile gerçekleşen ikili sonucun (`y`: fiyat tahmini gerçek fiyatın `±%10` içindeyse `1`, değilse `0`) ortalama kareli hatasıdır (`mean((p - y)²)`), `0` kusursuz tahmindir. Brier iyileşmesi herkese kör ortalama olasılık söyleyen sabit tabana göre hata azalışını verir.
+Tahminin `±%10` log-simetrik bandı içinde kalma olasılığı (`p`, `0-1` arası) ile gerçekleşen ikili sonucun (`y`: `|log1p(gerçek) - log1p(tahmin)| <= log1p(0,10)` ise `1`, değilse `0`) ortalama kareli hatasıdır (`mean((p - y)²)`), `0` kusursuz tahmindir. Bu log-simetrik kural alt tarafta düz `±%10` bandından biraz daha sıkı olduğu için OOF genel isabeti `%80,0` yerine `%78,3` olur; Brier iyileşmesi sabit `%78,3` tabanına göre hata azalışını verir.
 
 - **Bu raporda:** OOF Brier skoru `0,1493`; sabit `%78,3` tahmini veren tabana kıyasla `%12,2` iyileşme sağlar.
 

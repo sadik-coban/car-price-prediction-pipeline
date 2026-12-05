@@ -23,7 +23,7 @@ sections:
       body: |
         Aynı araç modeli ve model yılının ortadaki fiyatına bakan klasik **emsal medyanı** ortalama **{{base_mae_k}}** yanılıyor; tahmin modeli ise **{{lgb_mae_k}}** — **{{better_pct}} daha düşük hata** (araç başına **{{gap_tl}}**, 100 araçlık bir stokta **~{{gap_100_m}}** fark). Yalnızca kendi model ve yılından emsali bulunan ilanlarda ({{same_share_pct}}) karşılaştırıldığında bile emsal medyanı **{{same_base_mae}}**, tahmin modeli **{{same_model_mae}}** yanılıyor (**{{same_better_pct}}** fark, araç başına **{{same_gap_tl}}**).
 
-        Emsal bulunamadığında basit kural hızla dağılıyor: model ve yıl hücresinde ortalama hata **{{tier_key_year_mae}}** iken aynı araç modelinin tüm yıllarına inildiğinde **{{tier_key_mae}}**, tüm piyasa medyanına inildiğinde **{{tier_overall_m}}** seviyesine fırlıyor. Tahmin modeli ise kilometre, yaş ve hasar farklarını da okuyarak bu açığı kapatıyor.
+        Emsal bulunamadığında basit kural hızla dağılıyor: model ve yıl hücresinde ortalama hata **{{tier_key_year_mae}}** iken aynı araç modelinin tüm yıllarına inildiğinde **{{tier_key_mae}}**, tüm piyasa medyanına inildiğinde **{{tier_overall_m}}** seviyesine fırlıyor. Tahmin modeli ise kilometre, yaş ve hasar farklarını da okuyarak bu açığın büyük bölümünü kapatıyor.
 
         ![Emsal medyanı ve tahmin modeli hata karşılaştırması](figures/{{lang}}-01-base-vs-model.png)
     en:
@@ -110,7 +110,7 @@ sections:
         - İlanların **{{scale_narrower_pct}}** kesiminde eski tek paydan daha dar bant verir (medyan aralık genişliği **{{scale_width_med}}**).
         - Yanında sade okunabilen **±%10 isabet olasılığı ("10'da N")** sunar: en yüksek güven puanında (`10'da 9`) gerçekleşen isabet **{{shown_9_obs}}**, orta puanda (`10'da 5`) ise **{{shown_5_obs}}** düzeyindedir.
 
-        Zaman boyutunda tek dürüst sınır ileri testten gelir: önceki taramalarla eğitilip sonradan gelen yeni taramanın ilanlarında ({{fwd_test_n_fmt}} ilan) sınandığında ortalama hata hafifçe yükselir (**{{fwd_oof_mape}} → {{fwd_mape}}**) ve ölçek aralığı kapsaması **{{fwd_scale_cov}}** seviyesine iner (emsalsiz yeni ilanlarda **{{fwd_scale_nocomp_cov}}**).
+        Önceki taramalarla eğitilip sonradan gelen yeni taramanın ilanlarında ({{fwd_test_n_fmt}} ilan) sınandığında ortalama hata hafifçe yükselir (**{{fwd_oof_mape}} → {{fwd_mape}}**) ve ölçek aralığı kapsaması **{{fwd_scale_cov}}** seviyesine iner (emsalsiz yeni ilanlarda **{{fwd_scale_nocomp_cov}}**).
 
         ![90% aralık kapsaması: eski tek pay vs uyarlanabilir ölçek aralığı](figures/{{lang}}-04-interval-coverage.png)
     en:
@@ -134,7 +134,7 @@ sections:
         ### Ne yapmalı
         - **Öncelikli referans olarak kullan:** Tahmin modelini emsal sayısı yüksek (20+), ortalama yaşta BMW ve Audi ilanlarında taban fiyat yerine kullanın.
         - **Aralık ve "10'da N" puanıyla birlikte oku:** Aralığın genişlediği veya puanın `10'da 5` ve altına düştüğü ucuz, {{old_age}}+ yaşlı, F/S segment veya emsalsiz araçları uzman onayına düşürün.
-        - **Yeni tarama geldikçe yeniden eğit:** Model zamanı görmediği için yeni ilan taramaları eklendikçe taze ilanlar üzerinde hata izlenip model yenilenmelidir.
+        - **Yeni tarama geldikçe izle ve gerekirse yenile:** Model zamanı özellik olarak görmez; yeni ilan taramaları eklendikçe taze ilanlardaki hata ve kapsama izlenmeli, sapma belirginleşirse model yenilenmelidir.
 
         ### Bu model neyi vermez
         - **Satış fiyatını:** İlan fiyatını öngörür; gerçek satış pazarlıkla bunun altında gerçekleşebilir.
@@ -148,7 +148,7 @@ sections:
         ### What to do
         - **Use as the primary baseline:** Replace manual comparable lookups with the prediction model on well-covered (20+ comparables) BMW and Audi stock.
         - **Act on the range and "N out of 10" score:** Flag low-price, {{old_age}}+ year, F/S segment, or zero-comparable cars — especially when confidence falls to `5 out of 10` or below — for manual pricing review.
-        - **Retrain as new snapshots arrive:** Because the model is time-agnostic, track error on newly arriving listings and retrain periodically.
+        - **Monitor on new snapshots and retrain as needed:** The model is time-agnostic; as new snapshots arrive, track error and coverage on fresh listings and retrain if degradation widens.
 
         ### What this model does not give
         - **Transaction prices:** It estimates asking prices before negotiation.

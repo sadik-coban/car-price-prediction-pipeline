@@ -11,7 +11,7 @@ This repository contains the end-to-end analysis, modelling, and verification pi
 ## Key results
 
 - **Accuracy vs baseline (`29,988` deduplicated BMW/Audi listings, 5-fold OOF):** LightGBM reaches **`₺109,776` MAE / `6.49%` MAPE / `0.9745` R²**, compared with **`₺191,224` MAE / `11.20%` MAPE** for the comparable-median baseline (`43%` lower error, `~₺81K` per car).
-- **Adaptive `90%` interval & confidence score:** The scale model holds **`90.09%`** overall OOF coverage (`89.9%` in `Q1`, `90.3%` with zero comparables), narrows **`62.4%`** of intervals relative to a fixed margin, and pairs with calibrated `±10%` hit probabilities (`N out of 10`, Brier `0.1493`).
+- **Adaptive `90%` interval & confidence score:** The scale model holds **`90.09%`** in-period 5-fold OOF coverage (`89.9%` in `Q1`, `90.3%` with zero comparables), narrows **`62.4%`** of intervals relative to a fixed margin, and pairs with calibrated `±10%` hit probabilities (`N out of 10`, Brier `0.1493`). On the forward test (`8,889` fresh listings), MAPE reads `6.78%` and coverage `86.8%`.
 - **Reports & glossary:** [Decision note (EN)](reports/business.en.md) · [Technical report (EN)](reports/technical.en.md) · [Karar notu (TR)](reports/business.tr.md) · [Teknik rapor (TR)](reports/technical.tr.md) · [Technical glossary](docs/glossary.en.md)
 
 ![Comparable median vs LightGBM MAE comparison](reports/figures/en-01-base-vs-model.png)
@@ -38,7 +38,8 @@ scraper/ -> data/raw/{audi,bmw}/<date>/details.jsonl
 
 ```powershell
 # 0) environment (at repo root)
-python -m venv .venv && .\.venv\Scripts\Activate.ps1
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements-pipeline.txt
 pip install -r requirements-dev.txt
 

@@ -62,7 +62,7 @@ When trained on earlier snapshots and tested on unseen later-snapshot listings (
 ### What to do
 - **Use as the primary baseline:** Replace manual comparable lookups with the prediction model on well-covered (20+ comparables) BMW and Audi stock.
 - **Act on the range and "N out of 10" score:** Flag low-price, 18+ year, F/S segment, or zero-comparable cars — especially when confidence falls to `5 out of 10` or below — for manual pricing review.
-- **Retrain as new snapshots arrive:** Because the model is time-agnostic, track error on newly arriving listings and retrain periodically.
+- **Monitor on new snapshots and retrain as needed:** The model is time-agnostic; as new snapshots arrive, track error and coverage on fresh listings and retrain if degradation widens.
 
 ### What this model does not give
 - **Transaction prices:** It estimates asking prices before negotiation.

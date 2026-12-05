@@ -10,7 +10,7 @@
 
 Aynı araç modeli ve model yılının ortadaki fiyatına bakan klasik **emsal medyanı** ortalama **₺191K** yanılıyor; tahmin modeli ise **₺110K** — **%43 daha düşük hata** (araç başına **₺81K**, 100 araçlık bir stokta **~₺8M** fark). Yalnızca kendi model ve yılından emsali bulunan ilanlarda (%97,5) karşılaştırıldığında bile emsal medyanı **₺179K**, tahmin modeli **₺106K** yanılıyor (**%41** fark, araç başına **₺73K**).
 
-Emsal bulunamadığında basit kural hızla dağılıyor: model ve yıl hücresinde ortalama hata **₺179K** iken aynı araç modelinin tüm yıllarına inildiğinde **₺559K**, tüm piyasa medyanına inildiğinde **₺1,10M** seviyesine fırlıyor. Tahmin modeli ise kilometre, yaş ve hasar farklarını da okuyarak bu açığı kapatıyor.
+Emsal bulunamadığında basit kural hızla dağılıyor: model ve yıl hücresinde ortalama hata **₺179K** iken aynı araç modelinin tüm yıllarına inildiğinde **₺559K**, tüm piyasa medyanına inildiğinde **₺1,10M** seviyesine fırlıyor. Tahmin modeli ise kilometre, yaş ve hasar farklarını da okuyarak bu açığın büyük bölümünü kapatıyor.
 
 ![Emsal medyanı ve tahmin modeli hata karşılaştırması](figures/tr-01-base-vs-model.png)
 
@@ -53,7 +53,7 @@ Güncel çözüm olan **araca özel ölçek aralığı**, beklenen belirsizliğe
 - İlanların **%62,4** kesiminde eski tek paydan daha dar bant verir (medyan aralık genişliği **%24,7**).
 - Yanında sade okunabilen **±%10 isabet olasılığı ("10'da N")** sunar: en yüksek güven puanında (`10'da 9`) gerçekleşen isabet **%94,2**, orta puanda (`10'da 5`) ise **%57,1** düzeyindedir.
 
-Zaman boyutunda tek dürüst sınır ileri testten gelir: önceki taramalarla eğitilip sonradan gelen yeni taramanın ilanlarında (8.889 ilan) sınandığında ortalama hata hafifçe yükselir (**%6,60 → %6,78**) ve ölçek aralığı kapsaması **%86,8** seviyesine iner (emsalsiz yeni ilanlarda **%88,5**).
+Önceki taramalarla eğitilip sonradan gelen yeni taramanın ilanlarında (8.889 ilan) sınandığında ortalama hata hafifçe yükselir (**%6,60 → %6,78**) ve ölçek aralığı kapsaması **%86,8** seviyesine iner (emsalsiz yeni ilanlarda **%88,5**).
 
 ![90% aralık kapsaması: eski tek pay vs uyarlanabilir ölçek aralığı](figures/tr-04-interval-coverage.png)
 
@@ -62,7 +62,7 @@ Zaman boyutunda tek dürüst sınır ileri testten gelir: önceki taramalarla e�
 ### Ne yapmalı
 - **Öncelikli referans olarak kullan:** Tahmin modelini emsal sayısı yüksek (20+), ortalama yaşta BMW ve Audi ilanlarında taban fiyat yerine kullanın.
 - **Aralık ve "10'da N" puanıyla birlikte oku:** Aralığın genişlediği veya puanın `10'da 5` ve altına düştüğü ucuz, 18+ yaşlı, F/S segment veya emsalsiz araçları uzman onayına düşürün.
-- **Yeni tarama geldikçe yeniden eğit:** Model zamanı görmediği için yeni ilan taramaları eklendikçe taze ilanlar üzerinde hata izlenip model yenilenmelidir.
+- **Yeni tarama geldikçe izle ve gerekirse yenile:** Model zamanı özellik olarak görmez; yeni ilan taramaları eklendikçe taze ilanlardaki hata ve kapsama izlenmeli, sapma belirginleşirse model yenilenmelidir.
 
 ### Bu model neyi vermez
 - **Satış fiyatını:** İlan fiyatını öngörür; gerçek satış pazarlıkla bunun altında gerçekleşebilir.

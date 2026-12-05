@@ -275,7 +275,7 @@ For the automatically chosen median-residual listing **520i Executive (2016, 216
 - **Target definition:** The model estimates **asking prices**, not negotiated transaction prices.
 - **Observational estimates:** Both hedonic coefficients and SHAP decompositions summarize empirical and model-internal associations rather than causal interventions.
 - **Unspecified damage and unobserved attributes:** Seller *"unspecified"* answers in body panels (15.3%) and heavy damage (68.2%) are intentionally encoded as original (`0`); damage severity and unstructured options or aftermarket modifications are unseen.
-- **Time boundary:** The model is time-agnostic; as new snapshots arrive, forward-test error (6.78%) and interval coverage (86.8%) should be monitored and the model retrained periodically.
+- **Time boundary:** The model is time-agnostic; as new snapshots arrive, error (6.78%) and interval coverage (86.8%) on fresh listings should be monitored and the model retrained if degradation widens.
 
 ### 6.2 Summary and source code
 Across 29,988 deduplicated listings, LightGBM point estimation (**₺109,776** MAE, **6.49%** MAPE, R² **0.9745**) substantially outperforms the comparable-median baseline (**₺191,224** MAE, **11.20%** MAPE), while the scale-based 90% interval (**90.09%** coverage) and out-of-fold TreeSHAP breakdown add calibrated uncertainty and interpretability. Full pipeline code, all 5 reproducible notebooks, and verification tests are available on GitHub: [car-price-prediction-pipeline](https://github.com/sadik-coban/car-price-prediction-pipeline).

@@ -301,7 +301,7 @@ final_model = lgb.LGBMRegressor(
 final_model.fit(X_all, np.log1p(table["price"]), categorical_feature=cat_all)
 
 # === ADIM 4: Canlı Tahmin (ikinci model yok, doğrudan sabit ±q uygulanır) ===
-log_pred = float(np.clip(final_model.predict(X_new)[0], 0, np.log1p(6_500_000)))
+log_pred = float(np.clip(final_model.predict(X_new)[0], 0, np.log1p(15_000_000)))  # errors.PRICE_CAP = 1.5e7 (veri tavanı 6,5M, servis kırpma sınırı 15M)
 pred_price = np.expm1(log_pred)
 low, high = np.expm1(log_pred - q), np.expm1(log_pred + q)  # her araçta -%13,2 / +%15,2
 ```
@@ -488,3 +488,51 @@ brier = float(np.mean((p_hit - hit) ** 2))
 constant = float(np.mean((hit.mean() - hit) ** 2))
 skill_pct = 100 * (1 - brier / constant)
 ```
+
+---
+
+## 12. %95 Küme Bootstrap (`[0,10, 0,26]`) Nasıl Hesaplanır?
+
+İleri testte `2026-06-27` taramasında ilk kez görülen **aynı `8.889` yeni ilan** üzerinde iki modelin MAPE farkı (`6,78 - 6,60 = +0,181` puan) ölçülür. Bu farkın örnekleme belirsizliğini hesaplamak için tek tek ilanlar değil, test kümesindeki **`568` araç modeli kümesi (`test["model"]`)** yerine koyarak yeniden örneklenir ([`notebooks/lib/forward.py`](../notebooks/lib/forward.py#L83-L94), [`notebooks/4_errors_and_interval.py`](../notebooks/4_errors_and_interval.py#L831-L855)).
+
+### Adım Adım Hesap ve `0,10` ile `0,26`'nın Kaynağı
+
+1. **Eşli iki hata dizisi kurulur (`n = 8.889` ilan):**
+   - `fwd_ape`: `2026-03-21` taraması dahil önceki taramalarla eğitilmiş ileri test modelinin yüzde hatası (ortalama `%6,78`).
+   - `oof_same_ape`: Tüm 4 taramayla kurulmuş OOF modelinin **aynı `8.889` ilandaki** yüzde hatası (ortalama `%6,60`).
+2. **Araç modeli kümesine göre gruplanır (`568` küme):** Aynı modeldeki ilanlar birbirinden bağımsız olmadığı için her araç modelinin ilan sayısı (`per_group`) ile iki dizinin toplam hataları çıkarılır.
+3. **`1.000` kez küme çekilişi yapılır (`seed = 42`):** Her çekilişte `568` araç modeli arasından **yerine koyarak** `568` küme seçilir (`multinomial` dağılımı; bazı modeller `0` kez, bazıları `1, 2, 3...` kez ağırlık alır). Aynı küme ağırlıklarıyla her iki modelin ağırlıklı MAPE'si hesaplanıp fark alınır (`diff_b = fwd_b - oof_b`). İlk 5 gerçek çekiliş:
+   - `b = 1`: `7,058 - 6,838 = +0,2202` puan
+   - `b = 2`: `6,793 - 6,549 = +0,2436` puan
+   - `b = 3`: `7,140 - 6,913 = +0,2266` puan
+   - `b = 4`: `6,948 - 6,718 = +0,2298` puan
+   - `b = 5`: `6,713 - 6,543 = +0,1703` puan
+4. **Sıralama ve alt/üst `%2,5` kesimi (`[0,10, 0,26]`):** `1.000` çekilişten çıkan farklar küçükten büyüğe dizilir:
+   - En küçük çekiliş: **`0,0625`**
+   - Alttan 25 çekiliş (`%2,5`) atılır -> `2,5.` yüzdelik = **`0,1013`** -> yuvarlanınca **`0,10`**
+   - Ortanca (medyan): **`0,1794`**
+   - Üstten 25 çekiliş (`%2,5`) atılır -> `97,5.` yüzdelik = **`0,2584`** -> yuvarlanınca **`0,26`**
+   - En büyük çekiliş: **`0,3164`**
+
+Sonuçta `1.000` küme çekilişinin ortadaki `%95`'lik yayılım bandı **`[0,10, 0,26]`** puan olur.
+
+### Kod ([`notebooks/lib/forward.py`](../notebooks/lib/forward.py) & [`tools/build_site_data.py`](../tools/build_site_data.py))
+
+```python
+def cluster_bootstrap(groups, values, n_boot, seed):
+    _, inverse = np.unique(np.asarray(groups, dtype=str), return_inverse=True)
+    n_groups = inverse.max() + 1
+    per_group = np.bincount(inverse).astype(float)
+    sums = [np.bincount(inverse, weights=np.asarray(v, dtype=float)) for v in values]
+    weights = np.random.default_rng(seed).multinomial(
+        n_groups, np.full(n_groups, 1 / n_groups), size=n_boot
+    )
+    return np.column_stack([(weights @ total) / (weights @ per_group) for total in sums])
+
+# Çağrılışı:
+draws = forward.cluster_bootstrap(test["model"], [fwd_ape, oof_same_ape], n_boot=1000, seed=42)
+diff_draws = draws[:, 0] - draws[:, 1]
+ci = [np.percentile(diff_draws, 2.5), np.percentile(diff_draws, 97.5)]  # [0.1013, 0.2584] -> [0.10, 0.26]
+```
+
+**Sınır notu:** Bu aralık yalnızca test kümesindeki araç modeli kümelerinin örneklenmesinden doğan belirsizliği ölçer; modeli `1.000` kez yeniden eğitmenin oynaklığını içermez. Aynı yöntem tekrarlandığında kurulan aralıkların uzun vadede `%95`'inin gerçek farkı kapsaması beklenir.

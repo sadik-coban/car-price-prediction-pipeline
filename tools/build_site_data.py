@@ -1305,7 +1305,8 @@ def generate_figures(fig_dir, site_data, listings, raw_ctx, err_ctx, shap_ctx):
         fig, ax = plt.subplots(figsize=(6.8, 3.6))
         ax.barh([lbls[r["key"]] for r in grps], [r["share_pct"] for r in grps], color=ACCENT)
         for i, r in enumerate(grps):
-            ax.text(r["share_pct"] + 0.5, i, f"%{r['share_pct']:.1f}" if tr else f"{r['share_pct']:.1f}%", va="center", fontsize=8)
+            lbl_val = f"%{r['share_pct']:.1f}".replace(".", ",") if tr else f"{r['share_pct']:.1f}%"
+            ax.text(r["share_pct"] + 0.5, i, lbl_val, va="center", fontsize=8)
         ax.invert_yaxis()
         ax.set_xlim(0, max(r["share_pct"] for r in grps) * 1.16)
         ax.set_xlabel("Ortalama |SHAP| payı (%)" if tr else "Mean |SHAP| share (%)")

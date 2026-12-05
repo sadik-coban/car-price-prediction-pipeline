@@ -112,7 +112,7 @@ An alternative gradient-boosted tree family strong on categoricals and text, use
 - **In this report:** CatBoost (`SVD`) scores `6.44%` MAPE / `₺110,085` MAE, effectively tied with LightGBM.
 
 ### `TF-IDF + SVD` (Text Vectorization & Dimensionality Reduction)
-Converts `model` and `series` text strings into weighted word features (`TF-IDF`) compressed into dense numeric components (`SVD`), always fit strictly inside each training fold.
+Converts `model` and `series` text strings into weighted `3-5` character n-grams (`TF-IDF`) compressed into dense numeric components (`SVD`), always fit strictly inside each training fold.
 
 - **In this report:** Captures trim and package cues (`520i M Sport`, `2.0 TDI S Line`) from `model` and `series` with zero leakage.
 
@@ -131,7 +131,7 @@ Drops one feature group (`LOFO`) or column (`ablation`) and retrains to measure 
 ## 4. Uncertainty & SHAP
 
 ### Brier Score & Skill
-Mean squared error (`mean((p - y)²)`) between the model's predicted `±10%` hit probability (`p`, `0-1`) and the realized outcome after comparing the price prediction with the actual asking price (`y = 1` if within `±10%`, `0` otherwise); `0` is perfect. Brier skill measures percentage improvement over always predicting the constant base rate.
+Mean squared error (`mean((p - y)²)`) between the model's predicted `±10%` hit probability (`p`, `0-1`) and the realized outcome under the log-symmetric hit threshold (`y = 1` if `|log1p(actual) - log1p(pred)| <= log1p(0.10)`, `0` otherwise); `0` is perfect. Because this log-symmetric bound is slightly tighter on the lower tail than the `±10%` flat percentage band (`80.0%`), the overall OOF hit rate is `78.3%`. Brier skill measures percentage improvement over always predicting the constant `78.3%` base rate.
 
 - **In this report:** OOF Brier score is `0.1493`, delivering `12.2%` skill over a constant `78.3%` baseline.
 
