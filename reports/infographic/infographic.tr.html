@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>İkinci El Araç Fiyat Tahmini ve Güven Aralığı Sistemi</title>
+<style>
+  :root {
+    --paper: #fdfcf9;
+    --card: #ffffff;
+    --subtle: #f5f4ef;
+    --ink: #18181b;
+    --muted: #57534e;
+    --line: #e4e2dd;
+    --green: #059669;
+    --green-dark: #047857;
+    --green-soft: #ecfdf5;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --blue: #2563eb;
+    --sans: 'Segoe UI Variable', 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+    --mono: 'Segoe UI Variable', 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body {
+    background: #e7e5df;
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.38;
+  }
+  .toolbar {
+    position: fixed;
+    top: 14px;
+    right: 18px;
+    z-index: 20;
+    display: flex;
+    gap: 8px;
+  }
+  .toolbar button {
+    border: 1px solid var(--green-dark);
+    background: var(--green);
+    color: #fff;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  }
+  .sheet {
+    width: 794px;
+    height: 1123px;
+    margin: 18px auto;
+    padding: 24px 28px 18px;
+    background: var(--paper);
+    box-shadow: 0 10px 34px rgba(24, 24, 27, 0.14);
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    overflow: hidden;
+  }
+  @media print {
+    html, body { background: var(--paper); }
+    .toolbar { display: none !important; }
+    .sheet { margin: 0; box-shadow: none; page-break-after: avoid; }
+  }
+  body.export-mode { background: var(--paper); }
+  body.export-mode .toolbar { display: none !important; }
+  body.export-mode .sheet { margin: 0; box-shadow: none; }
+
+  /* Header */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--green);
+  }
+  h1 {
+    font-size: 20.5px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+  .subtitle {
+    margin-top: 4px;
+    font-size: 9.7px;
+    color: var(--muted);
+  }
+  .meta-box {
+    text-align: right;
+    flex-shrink: 0;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    background: var(--subtle);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 10px;
+    line-height: 1.5;
+  }
+  .meta-box strong { color: var(--ink); }
+
+  /* KPI Grid */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 11px;
+  }
+  .kpi-primary {
+    background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 78%);
+    border-color: #6ee7b7;
+  }
+  .kpi-lbl {
+    font-family: var(--mono);
+    font-size: 7.9px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .kpi-primary .kpi-lbl { color: var(--green-dark); }
+  .kpi-val {
+    font-family: var(--sans);
+    font-size: 15.2px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-primary .kpi-val { color: var(--green-dark); }
+  .kpi-sub {
+    margin-top: 3px;
+    font-size: 8.5px;
+    color: var(--muted);
+    line-height: 1.32;
+  }
+
+  /* Sections & Cards */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .pipeline-wrap {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 8px 11px 6px;
+  }
+  .grid-2a {
+    display: grid;
+    grid-template-columns: 0.94fr 1.06fr;
+    gap: 11px;
+  }
+  .grid-2b {
+    display: grid;
+    grid-template-columns: 1.12fr 0.88fr;
+    gap: 11px;
+  }
+  .grid-2c {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 11px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 7px;
+  }
+  .card-head h2 {
+    font-size: 12.2px;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .card-head p {
+    font-size: 8.7px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+  .note {
+    font-size: 8.7px;
+    color: #44403c;
+    background: var(--subtle);
+    border-radius: 6px;
+    padding: 6.5px 8.5px;
+    line-height: 1.4;
+  }
+  .note strong { color: var(--ink); }
+  .fwd-box {
+    background: var(--amber-soft);
+    border: 1px solid #fcd34d;
+    border-radius: 7px;
+    padding: 7px 9px;
+    font-size: 8.4px;
+    color: #44403c;
+    line-height: 1.42;
+  }
+  .fwd-title {
+    font-family: var(--mono);
+    font-size: 8.1px;
+    font-weight: 700;
+    color: #b45309;
+    margin-bottom: 2px;
+    white-space: nowrap;
+  }
+  .fwd-box strong { color: var(--ink); font-family: var(--mono); }
+
+  /* Bullets */
+  .bullets {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6.5px;
+  }
+  .bullets li {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 8.8px;
+    color: #3f3f46;
+    line-height: 1.4;
+  }
+  .bullets strong { color: var(--ink); }
+  .bullets code {
+    font-family: var(--sans);
+    font-size: 8.3px;
+    font-weight: 700;
+    background: var(--subtle);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0 4px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-top: 4px;
+    flex-shrink: 0;
+  }
+  .b-ok .dot { background: var(--green); }
+  .b-warn .dot { background: var(--amber); }
+  .b-info .dot { background: var(--blue); }
+
+  /* Footer */
+  .footer {
+    margin-top: auto;
+    padding-top: 7px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 8.2px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+  <script>if (location.search.includes('export=1')) document.body.classList.add('export-mode');</script>
+  <div class="toolbar">
+    <button onclick="window.print()">PDF / Yazdır (A4)</button>
+  </div>
+  <main class="sheet">
+    <header class="header">
+      <div>
+        <h1>İkinci El Araç Fiyat Tahmini ve Güven Aralığı Sistemi</h1>
+        <p class="subtitle">Ocak - Haziran 2026 (4 tarama) | 29.988 tekil TR plakalı BMW ve Audi ilanı | Fiyat tahmini, güven bandı ve açıklanabilirlik</p>
+      </div>
+      <div class="meta-box">
+        <div><strong>BMW 17.896 | Audi 12.092</strong></div>
+        <div>Ortanca ₺1,54M | Üst sınır ₺6,5M</div>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="kpi kpi-primary"><div class="kpi-lbl">ORTALAMA TAHMİN HATASI</div><div class="kpi-val">₺110K (%6,5)</div><div class="kpi-sub">Tipik hata %4,7, fiyat farklarının %97,4&#x27;ünü açıklar (R²)</div></div><div class="kpi"><div class="kpi-lbl">EMSAL ORTANCASINA FARK</div><div class="kpi-val">-%42,6 hata</div><div class="kpi-sub">Araç başı ~₺81K kazanç (₺191K → ₺110K)</div></div><div class="kpi"><div class="kpi-lbl">ARACA ÖZEL FİYAT BANDI</div><div class="kpi-val">%90,1 bant isabeti</div><div class="kpi-sub">Her fiyat grubunda ~%90, %62,4 ilanda daha dar</div></div><div class="kpi"><div class="kpi-lbl">EN YÜKSEK GÜVEN PUANI</div><div class="kpi-val">9/10 → %94,2</div><div class="kpi-sub">9/10 puan alan araçların %94,2&#x27;si ±%10 içinde</div></div>
+    </section>
+
+    <section class="pipeline-wrap">
+      <div class="section-label">SİSTEM NASIL ÇALIŞIYOR?</div>
+      <svg viewBox="0 0 738 66" width="100%" height="66" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="0" y="2" width="134" height="62" rx="7" fill="#f3f2ed" stroke="#d6d3c9" stroke-width="1"/><text x="9" y="17" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#57534e">01</text><text x="25" y="17" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9.4" font-weight="700" fill="#18181b">Veri Toplama</text><text x="9" y="36" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="11.4" font-weight="700" fill="#18181b">45.159 kayıt</text><text x="9" y="52" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" fill="#57534e">4 canlı tarama, TR plaka</text><line x1="137" y1="33.0" x2="144" y2="33.0" stroke="#a8a29e" stroke-width="1.4"/><polygon points="147,33.0 142,29.8 142,36.2" fill="#a8a29e"/><rect x="151" y="2" width="134" height="62" rx="7" fill="#f3f2ed" stroke="#d6d3c9" stroke-width="1"/><text x="160" y="17" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#57534e">02</text><text x="176" y="17" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9.4" font-weight="700" fill="#18181b">Temizlik</text><text x="160" y="36" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="11.4" font-weight="700" fill="#18181b">29.988 ilan</text><text x="160" y="52" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" fill="#57534e">25 özellik, tekil ilanlar</text><line x1="288" y1="33.0" x2="295" y2="33.0" stroke="#a8a29e" stroke-width="1.4"/><polygon points="298,33.0 293,29.8 293,36.2" fill="#a8a29e"/><rect x="302" y="2" width="134" height="62" rx="7" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/><text x="311" y="17" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#047857">03</text><text x="327" y="17" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9.4" font-weight="700" fill="#18181b">Fiyat Modeli</text><text x="311" y="36" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="11.4" font-weight="700" fill="#18181b">LightGBM</text><text x="311" y="52" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" fill="#57534e">Fiyat tahmini (5 katlı test)</text><line x1="439" y1="33.0" x2="446" y2="33.0" stroke="#a8a29e" stroke-width="1.4"/><polygon points="449,33.0 444,29.8 444,36.2" fill="#a8a29e"/><rect x="453" y="2" width="134" height="62" rx="7" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/><text x="462" y="17" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#047857">04</text><text x="478" y="17" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9.4" font-weight="700" fill="#18181b">Güven Bandı</text><text x="462" y="36" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="11.4" font-weight="700" fill="#18181b">%90 Fiyat Bandı</text><text x="462" y="52" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" fill="#57534e">Alt/üst fiyat + 10&#x27;da N puan</text><line x1="590" y1="33.0" x2="597" y2="33.0" stroke="#a8a29e" stroke-width="1.4"/><polygon points="600,33.0 595,29.8 595,36.2" fill="#a8a29e"/><rect x="604" y="2" width="134" height="62" rx="7" fill="#fffbeb" stroke="#fcd34d" stroke-width="1"/><text x="613" y="17" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#b45309">05</text><text x="629" y="17" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9.4" font-weight="700" fill="#18181b">Açıklama &amp; Test</text><text x="613" y="36" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="11.4" font-weight="700" fill="#18181b">SHAP + Yeni Veri</text><text x="613" y="52" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" fill="#57534e">8.889 yeni ilanda sınama</text></svg>
+    </section>
+
+    <section class="grid-2a">
+      <article class="card">
+        <div class="card-head">
+          <h2>Model, Emsal Ortancasından Ne Kadar İyi?</h2>
+          <p>Daha önce görmediği ilanlarda ortalama TL ve yüzde hatası</p>
+        </div>
+        <svg viewBox="0 0 326 152" width="100%" height="152" xmlns="http://www.w3.org/2000/svg"><text x="0" y="23" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9.2" font-weight="500" fill="#44403c">Seri + yıl ortancası</text><rect x="126" y="11" width="120" height="17" rx="4" fill="#f3f2ed"/><rect x="126" y="11" width="120.0" height="17" rx="4" fill="#a8a29e"/><text x="252" y="23" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.8" font-weight="500" fill="#44403c">₺204K (%11,6)</text><text x="0" y="58" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9.2" font-weight="500" fill="#44403c">Emsal ortancası (model+yıl)</text><rect x="126" y="46" width="120" height="17" rx="4" fill="#f3f2ed"/><rect x="126" y="46" width="112.7" height="17" rx="4" fill="#78716c"/><text x="252" y="58" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.8" font-weight="500" fill="#44403c">₺191K (%11,2)</text><text x="0" y="93" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9.2" font-weight="500" fill="#44403c">CatBoost (alternatif)</text><rect x="126" y="81" width="120" height="17" rx="4" fill="#f3f2ed"/><rect x="126" y="81" width="64.9" height="17" rx="4" fill="#2563eb"/><text x="252" y="93" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.8" font-weight="500" fill="#44403c">₺110K (%6,4)</text><text x="0" y="128" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9.2" font-weight="700" fill="#18181b">LightGBM (canlı model)</text><rect x="126" y="116" width="120" height="17" rx="4" fill="#f3f2ed"/><rect x="126" y="116" width="64.7" height="17" rx="4" fill="#059669"/><text x="185.7" y="127.5" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.2" font-weight="700" fill="#ffffff">-%43</text><text x="252" y="128" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.8" font-weight="700" fill="#18181b">₺110K (%6,5)</text></svg>
+        <div class="note"><strong>100 araçlık stokta ~₺8,1M</strong> daha az toplam hata. Aynı model ve yıldan emsali bulunan ilanlarda (%97,5) bile model <strong>%40,8 daha isabetli</strong> (₺179K → ₺106K).</div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Fiyatı En Çok Ne Belirliyor?</h2>
+          <p>Modelin karar ağırlığı (SHAP) ve araç fiyatını tipik oynatma oranı</p>
+        </div>
+        <svg viewBox="0 0 368 160" width="100%" height="160" xmlns="http://www.w3.org/2000/svg"><text x="122" y="11" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.2" font-weight="700" fill="#57534e">Karar Ağırlığı</text><text x="318" y="11" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.4" font-weight="700" fill="#047857">Tipik Fiyat Etkisi</text><line x1="266" y1="3" x2="266" y2="156" stroke="#e4e2dd" stroke-width="1"/><text x="0" y="31" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9" font-weight="700" fill="#292524">Araç yaşı</text><rect x="122" y="20" width="134" height="15" rx="4" fill="#f3f2ed"/><rect x="122" y="20" width="127.8" height="15" rx="4" fill="#059669" fill-opacity="0.9"/><text x="244.8" y="30.5" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="700" fill="#ffffff">%43,9</text><rect x="289.0" y="19" width="58" height="17" rx="8.5" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/><text x="318" y="30.7" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.8" font-weight="700" fill="#047857">±%23,5</text><text x="0" y="55" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9" font-weight="500" fill="#292524">Motor (güç ve hacim)</text><rect x="122" y="44" width="134" height="15" rx="4" fill="#f3f2ed"/><rect x="122" y="44" width="60.0" height="15" rx="4" fill="#0d9488" fill-opacity="0.9"/><text x="177.0" y="54.5" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="700" fill="#ffffff">%20,6</text><rect x="289.0" y="43" width="58" height="17" rx="8.5" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/><text x="318" y="54.7" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.8" font-weight="700" fill="#0f766e">±%12,3</text><text x="0" y="79" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9" font-weight="500" fill="#292524">Kilometre</text><rect x="122" y="68" width="134" height="15" rx="4" fill="#f3f2ed"/><rect x="122" y="68" width="37.5" height="15" rx="4" fill="#d97706" fill-opacity="0.9"/><text x="154.5" y="78.5" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="700" fill="#ffffff">%12,9</text><rect x="289.0" y="67" width="58" height="17" rx="8.5" fill="#f5f4ef" stroke="#d6d3c9" stroke-width="1"/><text x="318" y="78.7" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.8" font-weight="700" fill="#18181b">±%7,7</text><text x="0" y="103" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9" font-weight="500" fill="#292524">Model ve seri adı</text><rect x="122" y="92" width="134" height="15" rx="4" fill="#f3f2ed"/><rect x="122" y="92" width="29.7" height="15" rx="4" fill="#2563eb" fill-opacity="0.9"/><text x="156.2" y="102.5" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="700" fill="#44403c">%10,2</text><rect x="289.0" y="91" width="58" height="17" rx="8.5" fill="#f5f4ef" stroke="#d6d3c9" stroke-width="1"/><text x="318" y="102.7" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.8" font-weight="700" fill="#18181b">±%5,5</text><text x="0" y="127" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9" font-weight="500" fill="#292524">Hasar ve boya (13 alan)</text><rect x="122" y="116" width="134" height="15" rx="4" fill="#f3f2ed"/><rect x="122" y="116" width="18.3" height="15" rx="4" fill="#dc2626" fill-opacity="0.9"/><text x="144.8" y="126.5" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="700" fill="#44403c">%6,3</text><rect x="289.0" y="115" width="58" height="17" rx="8.5" fill="#f5f4ef" stroke="#d6d3c9" stroke-width="1"/><text x="318" y="126.7" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.8" font-weight="700" fill="#18181b">±%3,9</text><text x="0" y="151" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="9" font-weight="500" fill="#292524">Segment, kasa, diğer</text><rect x="122" y="140" width="134" height="15" rx="4" fill="#f3f2ed"/><rect x="122" y="140" width="18.1" height="15" rx="4" fill="#a8a29e" fill-opacity="0.9"/><text x="144.6" y="150.5" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="700" fill="#44403c">%6,2</text><text x="318" y="150.7" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="500" fill="#78716c">marka ~%0</text></svg>
+        <div class="note"><strong>Aynı araç modelinde ortalama fark:</strong> +1 yıl yaş <strong>-%5,8</strong> | +100 bin km <strong>-%14,8</strong> | ağır hasar <strong>-%12,5</strong> | değişen parça <strong>-%3,1</strong> | boyalı parça <strong>-%1,0</strong>.</div>
+      </article>
+    </section>
+
+    <section class="grid-2b">
+      <article class="card">
+        <div class="card-head">
+          <h2>Neden Tek Fiyat Yerine Araca Özel Bant?</h2>
+          <p>Fiyatın verilen bandın içinde kalma oranı (hedef: 10 araçtan 9&#x27;u, yani %90)</p>
+        </div>
+        <svg viewBox="0 0 382 146" width="100%" height="146" xmlns="http://www.w3.org/2000/svg"><line x1="28" y1="120.0" x2="374" y2="120.0" stroke="#e7e5e0" stroke-width="0.8"/><text x="24" y="123.0" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.8" fill="#78716c">%60</text><line x1="28" y1="94.0" x2="374" y2="94.0" stroke="#e7e5e0" stroke-width="0.8"/><text x="24" y="97.0" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.8" fill="#78716c">%70</text><line x1="28" y1="68.0" x2="374" y2="68.0" stroke="#e7e5e0" stroke-width="0.8"/><text x="24" y="71.0" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.8" fill="#78716c">%80</text><line x1="28" y1="42.0" x2="374" y2="42.0" stroke="#18181b" stroke-width="1.2" stroke-dasharray="3.5 2.5"/><text x="24" y="45.0" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.8" fill="#78716c">%90</text><line x1="28" y1="16.0" x2="374" y2="16.0" stroke="#e7e5e0" stroke-width="0.8"/><text x="24" y="19.0" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.8" fill="#78716c">%100</text><rect x="39.3" y="65.4" width="16" height="54.6" rx="2.5" fill="#b8b5ad"/><rect x="58.3" y="42.1" width="16" height="77.9" rx="2.5" fill="#059669"/><text x="47.3" y="62.4" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.5" font-weight="600" fill="#57534e" paint-order="stroke" stroke="#ffffff" stroke-width="3">81</text><text x="66.3" y="38.6" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.8" font-weight="700" fill="#047857" paint-order="stroke" stroke="#ffffff" stroke-width="3">89,9</text><text x="56.8" y="136" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.2" fill="#44403c">En ucuz</text><rect x="97.0" y="39.4" width="16" height="80.6" rx="2.5" fill="#b8b5ad"/><rect x="116.0" y="41.6" width="16" height="78.4" rx="2.5" fill="#059669"/><text x="114.5" y="136" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.2" fill="#44403c">Orta-alt</text><rect x="154.7" y="33.5" width="16" height="86.5" rx="2.5" fill="#b8b5ad"/><rect x="173.7" y="43.2" width="16" height="76.8" rx="2.5" fill="#059669"/><text x="172.2" y="136" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.2" fill="#44403c">Orta-üst</text><rect x="212.3" y="29.7" width="16" height="90.3" rx="2.5" fill="#b8b5ad"/><rect x="231.3" y="40.1" width="16" height="79.9" rx="2.5" fill="#059669"/><text x="229.8" y="136" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.2" fill="#44403c">En pahalı</text><rect x="270.0" y="92.1" width="16" height="27.9" rx="2.5" fill="#b8b5ad"/><rect x="289.0" y="41.2" width="16" height="78.8" rx="2.5" fill="#059669"/><text x="278.0" y="89.1" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.5" font-weight="600" fill="#57534e" paint-order="stroke" stroke="#ffffff" stroke-width="3">71</text><text x="297.0" y="37.7" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.8" font-weight="700" fill="#047857" paint-order="stroke" stroke="#ffffff" stroke-width="3">90,3</text><text x="287.5" y="136" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.2" fill="#44403c">Emsalsiz</text><rect x="327.7" y="48.8" width="16" height="71.2" rx="2.5" fill="#b8b5ad"/><rect x="346.7" y="50.3" width="16" height="69.7" rx="2.5" fill="#059669"/><text x="335.7" y="59.3" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.3" font-weight="700" fill="#ffffff">87</text><text x="354.7" y="60.8" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.3" font-weight="700" fill="#ffffff">86,8</text><text x="345.2" y="136" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.2" fill="#44403c">Yeni veri</text><rect x="148" y="1" width="8" height="8" rx="2" fill="#b8b5ad"/><text x="159" y="8" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8" fill="#57534e">Sabit bant (eski)</text><rect x="234" y="1" width="8" height="8" rx="2" fill="#059669"/><text x="245" y="8" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8" font-weight="600" fill="#18181b">Araca özel (yeni)</text><line x1="322" y1="5" x2="334" y2="5" stroke="#18181b" stroke-width="1.2" stroke-dasharray="3 2"/><text x="338" y="8" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8" font-weight="600" fill="#18181b">Hedef %90</text></svg>
+        <div class="note">Sabit bant ucuz araçlarda <strong>%81,0</strong>, emsalsizde <strong>%70,7</strong> seviyesine düşer. Araca özel bant kolay araçta daralır (<strong>%62,4</strong> ilanda daha dar, medyan %24,7), zor araçta genişleyerek her fiyat grubunda ~%90'ı korur.</div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Model Ne Zaman Emin? (&quot;10&#x27;da N&quot; Puanı)</h2>
+          <p>Verilen güven puanı yükseldikçe tahminin ±%10 içinde tutma oranı</p>
+        </div>
+        <svg viewBox="0 0 316 118" width="100%" height="118" xmlns="http://www.w3.org/2000/svg"><line x1="26" y1="94.0" x2="308" y2="94.0" stroke="#e7e5e0" stroke-width="0.8"/><text x="22" y="97.0" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.6" fill="#78716c">%0</text><line x1="26" y1="73.5" x2="308" y2="73.5" stroke="#e7e5e0" stroke-width="0.8"/><line x1="26" y1="53.0" x2="308" y2="53.0" stroke="#e7e5e0" stroke-width="0.8"/><text x="22" y="56.0" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.6" fill="#78716c">%50</text><line x1="26" y1="32.5" x2="308" y2="32.5" stroke="#e7e5e0" stroke-width="0.8"/><line x1="26" y1="12.0" x2="308" y2="12.0" stroke="#e7e5e0" stroke-width="0.8"/><text x="22" y="15.0" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.6" fill="#78716c">%100</text><rect x="35.1" y="60.9" width="22" height="33.1" rx="3" fill="#d97706" fill-opacity="0.88"/><text x="46.1" y="57.4" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" font-weight="700" fill="#18181b">%40</text><text x="46.1" y="109" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="600" fill="#44403c">3/10</text><rect x="75.4" y="53.9" width="22" height="40.1" rx="3" fill="#d97706" fill-opacity="0.88"/><text x="86.4" y="50.4" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" font-weight="700" fill="#18181b">%49</text><text x="86.4" y="109" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="600" fill="#44403c">4/10</text><rect x="115.7" y="47.2" width="22" height="46.8" rx="3" fill="#d97706" fill-opacity="0.88"/><text x="126.7" y="43.7" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" font-weight="700" fill="#18181b">%57</text><text x="126.7" y="109" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="600" fill="#44403c">5/10</text><rect x="156.0" y="41.2" width="22" height="52.8" rx="3" fill="#0d9488" fill-opacity="0.88"/><text x="167.0" y="37.7" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" font-weight="700" fill="#18181b">%64</text><text x="167.0" y="109" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="600" fill="#44403c">6/10</text><rect x="196.3" y="32.8" width="22" height="61.2" rx="3" fill="#0d9488" fill-opacity="0.88"/><text x="207.3" y="29.3" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" font-weight="700" fill="#18181b">%75</text><text x="207.3" y="109" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="600" fill="#44403c">7/10</text><rect x="236.6" y="24.4" width="22" height="69.6" rx="3" fill="#059669" fill-opacity="0.88"/><text x="247.6" y="20.9" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" font-weight="700" fill="#18181b">%85</text><text x="247.6" y="109" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="600" fill="#44403c">8/10</text><rect x="276.9" y="16.8" width="22" height="77.2" rx="3" fill="#059669" fill-opacity="0.88"/><text x="287.9" y="13.3" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="7.9" font-weight="700" fill="#18181b">%94</text><text x="287.9" y="109" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="8.1" font-weight="600" fill="#44403c">9/10</text><polyline points="46.1,65.3 86.4,57.1 126.7,48.9 167.0,40.7 207.3,32.5 247.6,24.3 287.9,16.1" fill="none" stroke="#18181b" stroke-width="1.2" stroke-dasharray="3 2.5" opacity="0.55"/></svg>
+        <div class="fwd-box">
+          <div class="fwd-title">Yeni Zaman Testi (21.099 eski → 8.889 yeni ilan)</div>
+          <div>Daha önce görmediği <strong>2026-06-27</strong> ilanlarında hata yalnız <strong>%6,60 → %6,78</strong> (+0,18 puan) oynadı.<br>Fiyat bandı %90 hedefe karşı <strong>%86,8</strong>'e indi (emsalsizde <strong>%88,6</strong>) | Fiyatların <strong>%75,1</strong>'i ±%10 içinde kaldı.</div>
+        </div>
+      </article>
+    </section>
+
+    <section class="grid-2c">
+      <article class="card">
+        <div class="card-head">
+          <h2>İş Kararı: Ne Zaman Otomatik, Ne Zaman Uzman?</h2>
+        </div>
+        <ul class="bullets"><li class="b-ok"><span class="dot"></span><div><strong>Birincil fiyat referansı olarak kullan:</strong> Piyasada 20+ benzeri bulunan BMW ve Audi araçlar ile güven puanı <code>8/10</code> veya <code>9/10</code> çıkan ilanlar.</div></li><li class="b-warn"><span class="dot"></span><div><strong>Uzman onayına yönlendir:</strong> En ucuz %25 dilimi (&lt; ₺1,15M, tipik sapma %6,9), 18 yaş üstü, üst/spor (F ve S) sınıf, emsalsiz araçlar veya <code>5/10</code> ve altı puan.</div></li><li class="b-info"><span class="dot"></span><div><strong>Lira riski pahalı araçta yoğunlaşır:</strong> En pahalı %25 diliminde yüzde hata en düşük (%3,5) ama toplam TL hatasının <strong>%38,9</strong>'u (araç başı ortalama ₺171K) buradan gelir.</div></li></ul>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Mühendislik ve Sistem Tasarımı</h2>
+        </div>
+        <ul class="bullets"><li class="b-ok"><span class="dot"></span><div><strong>Uçtan uca canlı sistem:</strong> Otomatik veri temizliği, tek merkezden beslenen iki dilli etkileşimli web raporları ve canlı fiyat tahmin arayüzü.</div></li><li class="b-ok"><span class="dot"></span><div><strong>Model ve özellik doğrulaması:</strong> CatBoost ile aynı doğrulukta çalışan LightGBM seçildi; marka adı çıkarıldığında hata değişmediği ablasyonla doğrulandı.</div></li><li class="b-info"><span class="dot"></span><div><strong>Açıklanabilir karar yapısı:</strong> Her tahminin hangi özellikten ne kadar etkilendiği SHAP ile ayrıştırılır ve yeni taramalar geldikçe performans izlenebilir.</div></li></ul>
+      </article>
+    </section>
+
+    <footer class="footer">
+      <span>Sadık Çoban | İkinci El Araç Fiyat Tahmini Portföy Özeti</span>
+      <span>github.com/sadik-coban/car-price-prediction-pipeline</span>
+    </footer>
+  </main>
+</body>
+</html>

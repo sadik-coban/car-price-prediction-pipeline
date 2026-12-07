@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Used Car Price Prediction &amp; Confidence Range System</title>
+<style>
+  :root {
+    --paper: #fdfcf9;
+    --card: #ffffff;
+    --subtle: #f5f4ef;
+    --ink: #18181b;
+    --muted: #57534e;
+    --line: #e4e2dd;
+    --green: #059669;
+    --green-dark: #047857;
+    --green-soft: #ecfdf5;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --blue: #2563eb;
+    --sans: 'Segoe UI Variable', 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  @page {
+    size: 1200px 900px;
+    margin: 0;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body {
+    background: #dcdad3;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.38;
+  }
+  .slide {
+    width: 1200px;
+    height: 900px;
+    margin: 20px auto;
+    padding: 36px 44px 28px;
+    background: var(--paper);
+    box-shadow: 0 14px 40px rgba(24, 24, 27, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+  }
+  .slide:last-of-type {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  @media print {
+    html, body { background: var(--paper); }
+    .slide { margin: 0; box-shadow: none; }
+  }
+  body.single-mode { background: var(--paper); }
+  body.single-mode .slide { display: none; margin: 0; box-shadow: none; }
+  body.single-mode .slide.active { display: flex; }
+
+  /* Header */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding-bottom: 16px;
+    border-bottom: 3px solid var(--green);
+  }
+  h1 {
+    font-size: 31px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+  .subtitle {
+    margin-top: 6px;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .slide-badge {
+    flex-shrink: 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--green-dark);
+    background: var(--green-soft);
+    border: 1.5px solid #6ee7b7;
+    border-radius: 999px;
+    padding: 7px 16px;
+  }
+
+  /* KPI Row */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1.2px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .kpi-primary {
+    background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 78%);
+    border-color: #6ee7b7;
+  }
+  .kpi-lbl {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .kpi-primary .kpi-lbl { color: var(--green-dark); }
+  .kpi-val {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .kpi-primary .kpi-val { color: var(--green-dark); }
+  .kpi-sub {
+    margin-top: 6px;
+    font-size: 12.8px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  /* Grids & Cards */
+  .grid-s1 {
+    display: grid;
+    grid-template-columns: 0.86fr 1.14fr;
+    gap: 18px;
+    flex: 1;
+  }
+  .grid-s3-top {
+    display: grid;
+    grid-template-columns: 1.14fr 0.86fr;
+    gap: 18px;
+  }
+  .grid-s3-bot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    flex: 1;
+  }
+  .card {
+    background: var(--card);
+    border: 1.2px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 14px;
+  }
+  .card h2 {
+    font-size: 18.5px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .card .csub {
+    font-size: 13.2px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .note {
+    margin-top: auto;
+    font-size: 13.4px;
+    color: #44403c;
+    background: var(--subtle);
+    border-radius: 9px;
+    padding: 11px 14px;
+    line-height: 1.44;
+  }
+  .note strong { color: var(--ink); }
+
+  /* Pipeline vertical list on Slide 1 */
+  .plist {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex: 1;
+    gap: 10px;
+    margin-top: 2px;
+  }
+  .pstep {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    border-radius: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    background: var(--subtle);
+  }
+  .pstep-green { background: var(--green-soft); border-color: #a7f3d0; }
+  .pstep-amber { background: var(--amber-soft); border-color: #fde68a; }
+  .pnum {
+    font-size: 13px;
+    font-weight: 800;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+  .pstep-green .pnum { color: var(--green-dark); border-color: #6ee7b7; }
+  .pstep-amber .pnum { color: #b45309; border-color: #fcd34d; }
+  .ptitle { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .pdesc { font-size: 12.6px; color: var(--muted); }
+
+  /* Hedonic 5-tile strip on Slide 2 */
+  .hed-card {
+    background: var(--card);
+    border: 1.2px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .hed-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+  }
+  .htile {
+    background: var(--subtle);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    text-align: center;
+  }
+  .hval {
+    font-size: 23px;
+    font-weight: 800;
+    color: var(--green-dark);
+    letter-spacing: -0.02em;
+  }
+  .hlbl {
+    margin-top: 4px;
+    font-size: 12.6px;
+    font-weight: 600;
+    color: #44403c;
+  }
+  .hfoot {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .hfoot strong { color: var(--ink); }
+
+  /* Forward test callout on Slide 3 */
+  .fwd-box {
+    margin-top: auto;
+    background: var(--amber-soft);
+    border: 1.3px solid #fcd34d;
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-size: 13px;
+    color: #44403c;
+    line-height: 1.45;
+  }
+  .fwd-title {
+    font-size: 12.6px;
+    font-weight: 800;
+    color: #b45309;
+    margin-bottom: 3px;
+  }
+  .fwd-box strong { color: var(--ink); }
+
+  /* Bullets on Slide 3 */
+  .bullets {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bullets li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13.4px;
+    color: #3f3f46;
+    line-height: 1.42;
+  }
+  .bullets strong { color: var(--ink); }
+  .bullets code {
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 700;
+    background: var(--subtle);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 0 5px;
+    color: var(--ink);
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-top: 6px;
+    flex-shrink: 0;
+  }
+  .b-ok .dot { background: var(--green); }
+  .b-warn .dot { background: var(--amber); }
+  .b-info .dot { background: var(--blue); }
+
+  /* Footer */
+  .footer {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12.2px;
+    color: var(--muted);
+  }
+  .f-right { font-weight: 600; color: #44403c; }
+</style>
+</head>
+<body>
+  <!-- SLIDE 1 -->
+  <section class="slide" data-slide="1">
+    <header class="header">
+      <div>
+        <h1>Used Car Price Prediction &amp; Confidence Range System</h1>
+        <p class="subtitle">Jan - Jun 2026 (4 live scrapes) | 29,988 unique BMW &amp; Audi listings | Median ₺1.54M</p>
+      </div>
+      <div class="slide-badge">1 / 3</div>
+    </header>
+
+    <div class="kpis"><div class="kpi kpi-primary"><div class="kpi-lbl">AVERAGE PREDICTION ERROR</div><div class="kpi-val">₺110K (6.5%)</div><div class="kpi-sub">Typical error 4.7%, explains 97.4% of variance (R²)</div></div><div class="kpi"><div class="kpi-lbl">GAIN VS COMPARABLE MEDIAN</div><div class="kpi-val">-42.6% error</div><div class="kpi-sub">~₺81K closer/car (₺191K → ₺110K)</div></div><div class="kpi"><div class="kpi-lbl">ADAPTIVE 90% PRICE BAND</div><div class="kpi-val">90.1% inside band</div><div class="kpi-sub">~90% across all tiers, tighter on 62.4% of ads</div></div><div class="kpi"><div class="kpi-lbl">TOP CONFIDENCE SCORE</div><div class="kpi-val">9/10 → 94.2%</div><div class="kpi-sub">94.2% of 9/10 cars land within ±10%</div></div></div>
+
+    <div class="grid-s1">
+      <article class="card">
+        <div>
+          <h2>How the System Works</h2>
+          <p class="csub">5 stages from raw scrape to price band &amp; explanation</p>
+        </div>
+        <div class="plist"><div class="pstep pstep-neutral"><span class="pnum">01</span><div><div class="ptitle">Data Collection</div><div class="pdesc">45,159 records (4 live scrapes, TR plates)</div></div></div><div class="pstep pstep-neutral"><span class="pnum">02</span><div><div class="ptitle">Data Cleaning</div><div class="pdesc">29,988 unique listings, 25 features</div></div></div><div class="pstep pstep-green"><span class="pnum">03</span><div><div class="ptitle">Price Model</div><div class="pdesc">LightGBM + model-name encoding (5-fold CV)</div></div></div><div class="pstep pstep-green"><span class="pnum">04</span><div><div class="ptitle">Uncertainty Layer</div><div class="pdesc">90% adaptive price band + N/10 confidence score</div></div></div><div class="pstep pstep-amber"><span class="pnum">05</span><div><div class="ptitle">Explain &amp; Validate</div><div class="pdesc">Exact SHAP attribution + 8,889 fresh-listing test</div></div></div></div>
+      </article>
+
+      <article class="card">
+        <div>
+          <h2>How Much Does ML Beat Comparable Median?</h2>
+          <p class="csub">Average currency and percentage error on unseen listings</p>
+        </div>
+        <svg viewBox="0 0 560 224" width="100%" height="224" xmlns="http://www.w3.org/2000/svg"><text x="0" y="33" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="14" font-weight="500" fill="#44403c">Series + year median</text><rect x="198" y="14" width="224" height="28" rx="6" fill="#f3f2ed"/><rect x="198" y="14" width="224.0" height="28" rx="6" fill="#a8a29e"/><text x="434" y="33" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="13.8" font-weight="500" fill="#44403c">₺204K (11.6%)</text><text x="0" y="87" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="14" font-weight="500" fill="#44403c">Comparable median</text><rect x="198" y="68" width="224" height="28" rx="6" fill="#f3f2ed"/><rect x="198" y="68" width="210.4" height="28" rx="6" fill="#78716c"/><text x="434" y="87" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="13.8" font-weight="500" fill="#44403c">₺191K (11.2%)</text><text x="0" y="141" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="14" font-weight="500" fill="#44403c">CatBoost (benchmark)</text><rect x="198" y="122" width="224" height="28" rx="6" fill="#f3f2ed"/><rect x="198" y="122" width="121.1" height="28" rx="6" fill="#2563eb"/><text x="434" y="141" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="13.8" font-weight="500" fill="#44403c">₺110K (6.4%)</text><text x="0" y="195" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="14" font-weight="700" fill="#18181b">LightGBM (served model)</text><rect x="198" y="176" width="224" height="28" rx="6" fill="#f3f2ed"/><rect x="198" y="176" width="120.8" height="28" rx="6" fill="#059669"/><text x="309.8" y="194.5" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#ffffff">-43%</text><text x="434" y="195" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="13.8" font-weight="700" fill="#18181b">₺110K (6.5%)</text></svg>
+        <div class="note"><strong>~₺8.1M lower total error</strong> per 100-car inventory. Even where exact model+year comparables exist (97.5%), LightGBM cuts error by <strong>40.8%</strong> (₺179K → ₺106K).</div>
+      </article>
+    </div>
+
+    <footer class="footer"><span>Sadık Çoban | Used Car Price Prediction &amp; Confidence Range System</span><span class="f-right">sadikcoban.com/projects/car-price | github.com/sadik-coban/car-price-prediction-pipeline</span></footer>
+  </section>
+
+  <!-- SLIDE 2 -->
+  <section class="slide" data-slide="2">
+    <header class="header">
+      <div>
+        <h1>What Drives Asking Prices Most?</h1>
+        <p class="subtitle">Each feature group&#x27;s share in model decisions (SHAP) and typical asking-price shift per car</p>
+      </div>
+      <div class="slide-badge">2 / 3</div>
+    </header>
+
+    <article class="card" style="padding: 20px 26px;">
+      <svg viewBox="0 0 1044 344" width="100%" height="344" xmlns="http://www.w3.org/2000/svg"><text x="0" y="22" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="13" font-weight="700" fill="#57534e">FEATURE GROUP</text><text x="240" y="22" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="13" font-weight="700" fill="#57534e">DECISION SHARE (SHAP)</text><text x="924" y="22" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="13.5" font-weight="800" fill="#047857">TYPICAL PRICE SHIFT</text><line x1="0" y1="33" x2="1044" y2="33" stroke="#e4e2dd" stroke-width="1.2"/><line x1="804" y1="6" x2="804" y2="338" stroke="#e4e2dd" stroke-width="1.2"/><text x="0" y="69" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="15.5" font-weight="700" fill="#18181b">Vehicle age</text><rect x="240" y="49" width="520" height="30" rx="7" fill="#f3f2ed"/><rect x="240" y="49" width="495.8" height="30" rx="7" fill="#059669" fill-opacity="0.92"/><text x="723.8" y="69" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="14.5" font-weight="800" fill="#ffffff">43.9%</text><rect x="860.0" y="47" width="128" height="34" rx="17" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.3"/><text x="924" y="69.5" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="15.5" font-weight="800" fill="#047857">±23.5%</text><text x="0" y="119" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="15.5" font-weight="600" fill="#18181b">Engine (power &amp; cc)</text><rect x="240" y="99" width="520" height="30" rx="7" fill="#f3f2ed"/><rect x="240" y="99" width="232.7" height="30" rx="7" fill="#0d9488" fill-opacity="0.92"/><text x="460.7" y="119" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="14.5" font-weight="800" fill="#ffffff">20.6%</text><rect x="860.0" y="97" width="128" height="34" rx="17" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.3"/><text x="924" y="119.5" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="15.5" font-weight="800" fill="#0f766e">±12.3%</text><text x="0" y="169" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="15.5" font-weight="600" fill="#18181b">Mileage</text><rect x="240" y="149" width="520" height="30" rx="7" fill="#f3f2ed"/><rect x="240" y="149" width="145.5" height="30" rx="7" fill="#d97706" fill-opacity="0.92"/><text x="373.5" y="169" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="14.5" font-weight="800" fill="#ffffff">12.9%</text><rect x="860.0" y="147" width="128" height="34" rx="17" fill="#f5f4ef" stroke="#d6d3c9" stroke-width="1.3"/><text x="924" y="169.5" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="15.5" font-weight="800" fill="#18181b">±7.7%</text><text x="0" y="219" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="15.5" font-weight="600" fill="#18181b">Model &amp; series name</text><rect x="240" y="199" width="520" height="30" rx="7" fill="#f3f2ed"/><rect x="240" y="199" width="115.1" height="30" rx="7" fill="#2563eb" fill-opacity="0.92"/><text x="343.1" y="219" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="14.5" font-weight="800" fill="#ffffff">10.2%</text><rect x="860.0" y="197" width="128" height="34" rx="17" fill="#f5f4ef" stroke="#d6d3c9" stroke-width="1.3"/><text x="924" y="219.5" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="15.5" font-weight="800" fill="#18181b">±5.5%</text><text x="0" y="269" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="15.5" font-weight="600" fill="#18181b">Damage &amp; paint (13 cols)</text><rect x="240" y="249" width="520" height="30" rx="7" fill="#f3f2ed"/><rect x="240" y="249" width="71.2" height="30" rx="7" fill="#dc2626" fill-opacity="0.92"/><text x="321.2" y="269" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="14.5" font-weight="700" fill="#292524">6.3%</text><rect x="860.0" y="247" width="128" height="34" rx="17" fill="#f5f4ef" stroke="#d6d3c9" stroke-width="1.3"/><text x="924" y="269.5" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="15.5" font-weight="800" fill="#18181b">±3.9%</text><text x="0" y="319" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="15.5" font-weight="600" fill="#18181b">Segment, body, other</text><rect x="240" y="299" width="520" height="30" rx="7" fill="#f3f2ed"/><rect x="240" y="299" width="70.1" height="30" rx="7" fill="#a8a29e" fill-opacity="0.92"/><text x="320.1" y="319" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="14.5" font-weight="700" fill="#292524">6.2%</text><text x="924" y="319" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#78716c">brand ~0%</text></svg>
+    </article>
+
+    <article class="hed-card">
+      <div>
+        <h2>Average Same-Model Price Impact (29,554 listings)</h2>
+      </div>
+      <div class="hed-grid"><div class="htile"><div class="hval">-14.8%</div><div class="hlbl">Mileage (+100k km)</div></div><div class="htile"><div class="hval">-12.5%</div><div class="hlbl">Heavy damage record</div></div><div class="htile"><div class="hval">-5.8%</div><div class="hlbl">Vehicle age (+1 year)</div></div><div class="htile"><div class="hval">-3.1%</div><div class="hlbl">Replaced panel (each)</div></div><div class="htile"><div class="hval">-1.0%</div><div class="hlbl">Painted panel (each)</div></div></div>
+      <div class="hfoot">Controlled associations holding other recorded specs fixed. LightGBM and CatBoost split age/mileage differently yet align at <strong>0.997</strong> on their combined impact.</div>
+    </article>
+
+    <footer class="footer"><span>Sadık Çoban | Used Car Price Prediction &amp; Confidence Range System</span><span class="f-right">sadikcoban.com/projects/car-price | github.com/sadik-coban/car-price-prediction-pipeline</span></footer>
+  </section>
+
+  <!-- SLIDE 3 -->
+  <section class="slide" data-slide="3">
+    <header class="header">
+      <div>
+        <h1>Adaptive Price Band, Time Test &amp; Business Playbook</h1>
+        <p class="subtitle">Vehicle-adaptive 90% confidence intervals, hit probability scores, and validation on fresh listings</p>
+      </div>
+      <div class="slide-badge">3 / 3</div>
+    </header>
+
+    <div class="grid-s3-top">
+      <article class="card">
+        <div>
+          <h2>Fixed Band vs Adaptive Band (90% Goal)</h2>
+          <p class="csub">Share of actual prices staying inside the predicted band</p>
+        </div>
+        <svg viewBox="0 0 580 236" width="100%" height="236" xmlns="http://www.w3.org/2000/svg"><line x1="44" y1="198.0" x2="568" y2="198.0" stroke="#e7e5e0" stroke-width="1"/><text x="36" y="202.5" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12" fill="#78716c">60%</text><line x1="44" y1="155.5" x2="568" y2="155.5" stroke="#e7e5e0" stroke-width="1"/><text x="36" y="160.0" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12" fill="#78716c">70%</text><line x1="44" y1="113.0" x2="568" y2="113.0" stroke="#e7e5e0" stroke-width="1"/><text x="36" y="117.5" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12" fill="#78716c">80%</text><line x1="44" y1="70.5" x2="568" y2="70.5" stroke="#18181b" stroke-width="1.7" stroke-dasharray="5 3.5"/><text x="36" y="75.0" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12" fill="#78716c">90%</text><line x1="44" y1="28.0" x2="568" y2="28.0" stroke="#e7e5e0" stroke-width="1"/><text x="36" y="32.5" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12" fill="#78716c">100%</text><rect x="60.2" y="108.8" width="25" height="89.2" rx="4" fill="#b8b5ad"/><rect x="90.2" y="70.7" width="25" height="127.3" rx="4" fill="#059669"/><text x="72.7" y="103.8" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#57534e" paint-order="stroke" stroke="#ffffff" stroke-width="4">81</text><text x="102.7" y="64.7" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.2" font-weight="800" fill="#047857" paint-order="stroke" stroke="#ffffff" stroke-width="4">89.9</text><text x="87.7" y="222" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#44403c">Cheapest</text><rect x="147.5" y="66.3" width="25" height="131.7" rx="4" fill="#b8b5ad"/><rect x="177.5" y="69.8" width="25" height="128.2" rx="4" fill="#059669"/><text x="175.0" y="222" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#44403c">Mid-low</text><rect x="234.8" y="56.7" width="25" height="141.3" rx="4" fill="#b8b5ad"/><rect x="264.8" y="72.4" width="25" height="125.6" rx="4" fill="#059669"/><text x="262.3" y="222" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#44403c">Mid-high</text><rect x="322.2" y="50.4" width="25" height="147.6" rx="4" fill="#b8b5ad"/><rect x="352.2" y="67.5" width="25" height="130.5" rx="4" fill="#059669"/><text x="349.7" y="222" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#44403c">Costliest</text><rect x="409.5" y="152.3" width="25" height="45.7" rx="4" fill="#b8b5ad"/><rect x="439.5" y="69.3" width="25" height="128.7" rx="4" fill="#059669"/><text x="422.0" y="147.3" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#57534e" paint-order="stroke" stroke="#ffffff" stroke-width="4">71</text><text x="452.0" y="63.3" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.2" font-weight="800" fill="#047857" paint-order="stroke" stroke="#ffffff" stroke-width="4">90.3</text><text x="437.0" y="222" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#44403c">No match</text><rect x="496.8" y="81.5" width="25" height="116.5" rx="4" fill="#b8b5ad"/><rect x="526.8" y="84.0" width="25" height="114.0" rx="4" fill="#059669"/><text x="509.3" y="97.5" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">87</text><text x="539.3" y="100.0" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="11" font-weight="800" fill="#ffffff">86.8</text><text x="524.3" y="222" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#44403c">Fresh ads</text><rect x="200" y="3" width="12" height="12" rx="3" fill="#b8b5ad"/><text x="217" y="13" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.2" fill="#57534e">Fixed band (old)</text><rect x="336" y="3" width="12" height="12" rx="3" fill="#059669"/><text x="353" y="13" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.2" font-weight="700" fill="#18181b">Adaptive (new)</text><line x1="478" y1="9" x2="498" y2="9" stroke="#18181b" stroke-width="1.8" stroke-dasharray="4 3"/><text x="504" y="13" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#18181b">Goal 90%</text></svg>
+        <div class="note">Fixed margins drop to <strong>81.0%</strong> on cheap cars and <strong>70.7%</strong> on zero-comparable cars. Adaptive bands are narrower on <strong>62.4%</strong> of cars while holding ~90% across price tiers.</div>
+      </article>
+
+      <article class="card">
+        <div>
+          <h2>When to Trust It (&quot;N of 10&quot; Score)</h2>
+          <p class="csub">Observed share landing within ±10% by score</p>
+        </div>
+        <svg viewBox="0 0 470 198" width="100%" height="198" xmlns="http://www.w3.org/2000/svg"><line x1="40" y1="164.0" x2="458" y2="164.0" stroke="#e7e5e0" stroke-width="1"/><text x="33" y="168.5" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="11.8" fill="#78716c">0%</text><line x1="40" y1="128.0" x2="458" y2="128.0" stroke="#e7e5e0" stroke-width="1"/><line x1="40" y1="92.0" x2="458" y2="92.0" stroke="#e7e5e0" stroke-width="1"/><text x="33" y="96.5" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="11.8" fill="#78716c">50%</text><line x1="40" y1="56.0" x2="458" y2="56.0" stroke="#e7e5e0" stroke-width="1"/><line x1="40" y1="20.0" x2="458" y2="20.0" stroke="#e7e5e0" stroke-width="1"/><text x="33" y="24.5" text-anchor="end" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="11.8" fill="#78716c">100%</text><rect x="52.9" y="105.9" width="34" height="58.1" rx="5" fill="#d97706" fill-opacity="0.9"/><text x="69.9" y="99.9" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.2" font-weight="800" fill="#18181b">40%</text><text x="69.9" y="186" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#44403c">3/10</text><rect x="112.6" y="93.7" width="34" height="70.3" rx="5" fill="#d97706" fill-opacity="0.9"/><text x="129.6" y="87.7" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.2" font-weight="800" fill="#18181b">49%</text><text x="129.6" y="186" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#44403c">4/10</text><rect x="172.3" y="81.8" width="34" height="82.2" rx="5" fill="#d97706" fill-opacity="0.9"/><text x="189.3" y="75.8" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.2" font-weight="800" fill="#18181b">57%</text><text x="189.3" y="186" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#44403c">5/10</text><rect x="232.0" y="71.2" width="34" height="92.8" rx="5" fill="#0d9488" fill-opacity="0.9"/><text x="249.0" y="65.2" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.2" font-weight="800" fill="#18181b">64%</text><text x="249.0" y="186" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#44403c">6/10</text><rect x="291.7" y="56.5" width="34" height="107.5" rx="5" fill="#0d9488" fill-opacity="0.9"/><text x="308.7" y="50.5" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.2" font-weight="800" fill="#18181b">75%</text><text x="308.7" y="186" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#44403c">7/10</text><rect x="351.4" y="41.8" width="34" height="122.2" rx="5" fill="#059669" fill-opacity="0.9"/><text x="368.4" y="35.8" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.2" font-weight="800" fill="#18181b">85%</text><text x="368.4" y="186" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#44403c">8/10</text><rect x="411.1" y="28.4" width="34" height="135.6" rx="5" fill="#059669" fill-opacity="0.9"/><text x="428.1" y="22.4" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.2" font-weight="800" fill="#18181b">94%</text><text x="428.1" y="186" text-anchor="middle" font-family="Segoe UI Variable, Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#44403c">9/10</text><polyline points="69.9,113.6 129.6,99.2 189.3,84.8 249.0,70.4 308.7,56.0 368.4,41.6 428.1,27.2" fill="none" stroke="#18181b" stroke-width="1.8" stroke-dasharray="4.5 3.5" opacity="0.55"/></svg>
+        <div class="fwd-box">
+          <div class="fwd-title">Fresh Time Test (21,099 earlier → 8,889 fresh ads, 2026-06-27)</div>
+          <div>Error: <strong>6.60% → 6.78%</strong> (+0.18 pts) | Band: <strong>86.8%</strong> (90% goal, no match <strong>88.6%</strong>) | Within ±10%: <strong>75.1%</strong></div>
+        </div>
+      </article>
+    </div>
+
+    <div class="grid-s3-bot">
+      <article class="card">
+        <h2>Business Playbook: Automate vs Human Review</h2>
+        <ul class="bullets"><li class="b-ok"><span class="dot"></span><div><strong>Primary reference:</strong> Well-covered BMW & Audi cars (20+ comparables) and listings scoring <code>8/10</code> or <code>9/10</code>.</div></li><li class="b-warn"><span class="dot"></span><div><strong>Route to specialist:</strong> Cheapest 25% (&lt; ₺1.15M), 18+ yrs, luxury/sports (F/S), no match, or <code>≤ 5/10</code>.</div></li><li class="b-info"><span class="dot"></span><div><strong>Currency risk at top:</strong> Costliest 25% has the lowest % error (3.5%) yet carries <strong>38.9%</strong> of total lira error.</div></li></ul>
+      </article>
+
+      <article class="card">
+        <h2>Engineering &amp; System Design</h2>
+        <ul class="bullets"><li class="b-ok"><span class="dot"></span><div><strong>End-to-end live system:</strong> Automated data pipeline, bilingual interactive web reports, and a live price predictor UI.</div></li><li class="b-ok"><span class="dot"></span><div><strong>Model validation:</strong> LightGBM matched CatBoost accuracy in a simpler pipeline; ablation confirmed brand adds virtually zero gain.</div></li><li class="b-info"><span class="dot"></span><div><strong>Explainable design:</strong> Every estimate is decomposed via SHAP and can be tracked on fresh snapshots over time.</div></li></ul>
+      </article>
+    </div>
+
+    <footer class="footer"><span>Sadık Çoban | Used Car Price Prediction &amp; Confidence Range System</span><span class="f-right">sadikcoban.com/projects/car-price | github.com/sadik-coban/car-price-prediction-pipeline</span></footer>
+  </section>
+
+  <script>
+    const p = new URLSearchParams(location.search);
+    const s = p.get('slide');
+    if (s) {
+      document.body.classList.add('single-mode');
+      const el = document.querySelector(`.slide[data-slide="${s}"]`);
+      if (el) el.classList.add('active');
+    }
+  </script>
+</body>
+</html>
