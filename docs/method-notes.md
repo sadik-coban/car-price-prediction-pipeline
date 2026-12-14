@@ -536,3 +536,54 @@ ci = [np.percentile(diff_draws, 2.5), np.percentile(diff_draws, 97.5)]  # [0.101
 ```
 
 **Sınır notu:** Bu aralık yalnızca test kümesindeki araç modeli kümelerinin örneklenmesinden doğan belirsizliği ölçer; modeli `1.000` kez yeniden eğitmenin oynaklığını içermez. Aynı yöntem tekrarlandığında kurulan aralıkların uzun vadede `%95`'inin gerçek farkı kapsaması beklenir.
+
+---
+
+## 13. İsabet Olasılığı (`%79,1`), `k = 2,0874` Çarpanı ve İç İçe CV: Sezgisel ve Mülakat Özeti
+
+Bu bölüm, §2'deki formüllerin normal (TL) ölçekteki sezgisel karşılığını, `s_i` / `s_j` ayrımını, `k = 2,0874` hesabını ve iç içe CV akışını düz Türkçe ile özetler ([`notebooks/lib/interval.py`](../notebooks/lib/interval.py), [`notebooks/4_errors_and_interval.py`](../notebooks/4_errors_and_interval.py)).
+
+### A) `s_i` ile `s_j` farkı ve normal (TL) ölçekte `cut_i` mantığı
+
+- **`s_j` ve `s_i` aynı ölçek modelinin çıktısıdır:** `j` geçmişte gerçek fiyatını bildiğimiz kalibrasyon araçlarını (`29.988` araç), `i` ise yeni gelen ve puanladığımız aracı gösterir.
+- **Geçmiş oran listesi (`sorted_scores`):** Geçmişteki her `j` aracı için `skor_j = |gerçek_j - tahmin_j| / s_j` (*"gerçek hata, beklenen hatanın kaç katı çıktı?"*) hesaplanıp küçükten büyüğe dizilir.
+- **Yeni aracın ±%10 barajı (`cut_i`):**
+  - **Normal (TL) ölçeğinde olsaydı:** `s_i` beklenen TL hata, ±%10 tolerans `0,10 * tahmin_i` olurdu; dolayısıyla `cut_i = (0,10 * tahmin_i) / s_i`. Örneğin `1.500.000 TL` tahminli bir araçta ±%10 tolerans `150.000 TL`'dir. Emsali bol araçta `s_i = 75.000 TL` ise `cut_i = 150.000 / 75.000 = 2,0`; nadir/eski araçta `s_i = 180.000 TL` ise `cut_i = 150.000 / 180.000 = 0,83` çıkar.
+  - **Projedeki gerçek (log) ölçekte:** `s_i` zaten oransal hata gibi davrandığı için `tahmin_i` pay ve paydadan sadeleşir ve `cut_i = log1p(0,10) / s_i` (yaklaşık `0,0953 / s_i`) olur.
+  - **Tek cümlelik anlam:** *"Bize tanınan ±%10 tolerans, bu araç için beklediğimiz tipik hatanın kaç katı?"*
+
+### B) `cut_i` sayısından olasılığa (`p_i`), `"10'da N"` puanına ve `%79,1` ortalamasına geçiş
+
+Hiçbir normal dağılım / çan eğrisi varsayımı yapılmaz; geçmişteki sıralı `sorted_scores` listesinde `cut_i` değerinden küçük veya eşit kaç araç olduğuna bakılıp toplam araç sayısına bölünür (`np.searchsorted(sorted_scores, cut_i, side="right") / N`).
+
+10 araçlık oyuncak liste örneği: `[0.20, 0.35, 0.50, 0.70, 0.80, 0.95, 1.20, 1.55, 1.90, 2.40]`
+
+- `cut_i = 2,0` olan temiz araç listede **9** aracı geçer -> `p_i = 9 / 10 = %90`.
+- `cut_i = 0,83` olan nadir araç listede **5** aracı geçer -> `p_i = 5 / 10 = %50`.
+- **`"10'da N"` gösterimi:** `N = min(floor(10 * p_i), 9)` (örneğin `%88` -> `10'da 8`, `%96` -> `10'da 9`; `%100` çıksa bile `10'da 9` ile tavanlanır).
+- **İleri testteki `%79,1` (`mean_predicted`):** `2026-06-27` taramasındaki `8.889` yeni ilanın her biri için hesaplanan bu `p_i` olasılıklarının ortalaması `%79,1`'dir; aynı `8.889` ilanda gerçekte log-simetrik ±%10 içine düşenlerin oranı (`mean_observed`) ise `%75,1`'dir (model yeni taramada ortalama 4 puan iyimser kalır).
+
+### C) `k = 2,0874` (~2,09) çarpanı nedir ve nasıl hesaplanır?
+
+`k = 2,0874`, `"10'da N"` ile **aynı sıralı listeden** (`sorted_scores`) gelir; sadece soru ters yönden sorulur:
+
+- **`"10'da N"` sorusu:** *"Barajım `cut_i`, geçmiş ilanların yüzde kaçı bunun altında?"* -> sonuç bir yüzde (`p_i`).
+- **`k = 2,09` sorusu:** *"Geçmiş ilanların **%90'ını** içine almak için beklenen hatanın (`s_i`) kaç katını almam lazım?"* -> sonuç **`k = 2,0874`**.
+
+`29.988` sıralı skor içinde sonlu örneklem conformal sırası `ceil((29.988 + 1) * 0,90) = 26.991`'inci sıradaki değer **`2,0874`**'tür. Yani geçmiş araçların %90'ında gerçek hata, ölçek modelinin beklediği hatanın en fazla `2,09` katı olmuştur. Yeni ilanda %90 aralık yarı genişliği `r_i = 2,0874 * s_i` olarak kurulur (`expm1(log1p(tahmin) ± r_i)`).
+
+### D) İç içe CV'de dış CV ve iç CV neyi hesaplar? Sonunda ortalama mı alınır?
+
+5 katlı (`1, 2, 3, 4, 5`) çapraz kalibrasyonda örneğin **Kat 1** puanlanırken Kat 1 tamamen kilitlenir:
+
+- **Dış CV (`nested_scale`):** Kat 1'i ayırır; kalan **Kat 2, 3, 4, 5** ile bir ölçek modeli eğitip **Kat 1'in kendi `s_i` tahminlerini** üretir.
+- **İç CV (`cross_scale`):** Kat 1'e verilecek `k` çarpanı ve `sorted_scores` listesini bulmak için **Kat 2, 3, 4, 5** kendi içinde **4'lü iç CV** yapar (`3,4,5 -> 2`, `2,4,5 -> 3`, `2,3,5 -> 4`, `2,3,4 -> 5`; toplam `5 x 4 = 20` küçük model). Böylece hiçbir kat kendi eğitim hatasını kendi ölçek modeline bölerek ezberlemez. Bu 4 parçadan gelen temiz skorların 90. yüzdeliği Kat 1'in `k` çarpanı, tamamı da Kat 1'in `p_i` listesi olur.
+- **Sonunda 5 katın `k` ortalaması mı alınır? Hayır:**
+  - **Rapor metriklerinde (`%90,1` kapsama, `%78,3` isabet):** Her kat kendi iç CV'sinden çıkan `k` ve `p_i` ile puanlanır; 5 kat alt alta birleştirilip `29.988` ilanın tamamı üzerinden tek seferde ölçülür.
+  - **Canlı sitede kullanılan `k = 2,0874` ve `sorted_scores`:** 5 ayrı `k`'nın ortalaması değil, dış CV'den her ilan için kendi katını görmeden üretilmiş **`29.988` temiz `gerçek hata / s` skorunun** tek havuzda birleştirilip sıralanmasından elde edilen doğrudan **90. yüzdeliktir** (`conformal_quantile(scale["scores"])`). Canlıdaki ölçek modeli (`fit_scale_all`) ise yeni araçlara `s_i` üretmek için tüm `29.988` ilanın OOF hatalarıyla eğitilir.
+
+### E) Mülakat için 30 saniyelik 3 cümlelik özet
+
+1. **Ölçek modeli:** *"Tek bir fiyat vermek yerine ikinci bir küçük model kurup her araç için beklenen hatayı tahmin ettim; emsali bol araçta düşük, eski ve nadir araçta yüksek çıkıyor."*
+2. **`k = 2,09` ve `"10'da N"`:** *"Geçmiş araçlarda `gerçek hata / beklenen hata` oranlarını sıraladım. Geçmişin %90'ını içine alan sınır 2,09 çıktı; yeni aracın beklenen hatasını 2,09 ile çarpıp araca özel %90 fiyat aralığı kurdum. Aynı listede ±%10 toleransın beklenen hataya oranının geçmişte kaç ilanı geçtiğini de '10'da N' güven puanı yaptım; yani normal dağılım varsayımı yok."*
+3. **Sızıntı sorulursa:** *"İç içe çapraz doğrulama kullandım: değerlendirmede bir ilanı puanlarken ne fiyat modeli, ne hata ölçek modeli, ne de 2,09 kalibrasyonu o ilanın bulunduğu katı gördü."*

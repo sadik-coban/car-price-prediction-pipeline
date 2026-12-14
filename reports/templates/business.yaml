@@ -1,19 +1,19 @@
 title:
-  tr: "İkinci El Araç Piyasası Analizi — Karar Notu"
-  en: "Used Car Market Analysis — Decision Note"
+  tr: "İkinci el araç piyasası analizi: karar notu"
+  en: "Used car market analysis: decision note"
 
 sections:
   - id: summary
     tr:
-      heading: "1. Özet ve Karar"
+      heading: "1. Özet ve karar"
       body: |
         **Kime:** fiyatlama ekibi ve galeri. **Karar:** tahmin modeli, fiyat önerisi aracında birincil referans olarak kullanılabilir; ancak tahmini {{q1_bound_m}} altındaki ucuz araçlarda, emsali hiç olmayan ilanlarda, yaşlı araçlarda ({{old_age}} yaş ve üstü) ve üst/spor sınıfta tek başına bırakılmamalıdır. **Kazanç:** aynı model ve yıla bakan emsal medyanına kıyasla araç başına **~{{gap_tl}}** daha az hata. **Sınır:** tahmin edilen **ilan fiyatıdır**, pazarlık sonrası satış fiyatı değil.
 
         > Bu nottaki ölçüler {{date_start}} – {{date_end}} arasındaki {{n_snapshots}} taramada toplanan **{{n_listings}}** tekil BMW ve Audi otomobil ilanına dayanır (medyan ilan fiyatı **{{price_median_m}}**).
     en:
-      heading: "1. Summary and Decision"
+      heading: "1. Summary and decision"
       body: |
-        **For:** the pricing team and the dealership. **Decision:** the prediction model can serve as the primary reference in a pricing tool, provided it is not used unassisted on cheap cars (estimated below {{q1_bound_m}}), cars without comparables, older cars ({{old_age}}+ years) or luxury/sports tiers. **Gain:** **~{{gap_tl}}** less error per car than a comparable-median rule. **Limit:** it estimates the **asking price**, not the negotiated sale price.
+        **For:** the pricing team and the dealership. **Decision:** the prediction model can be the primary reference in a pricing tool, provided it is not used unassisted on cheap cars (estimated below {{q1_bound_m}}), cars without comparables, older cars ({{old_age}}+ years) or luxury/sports tiers. **Gain:** **~{{gap_tl}}** less error per car than the comparable median for the same model and year. **Limit:** it estimates the **asking price**, not the negotiated sale price.
 
         > Figures in this note cover **{{n_listings}}** unique BMW and Audi car listings collected across {{n_snapshots}} snapshots between {{date_start}} and {{date_end}} (median asking price **{{price_median_m}}**).
 
@@ -21,15 +21,15 @@ sections:
     tr:
       heading: "2. Tahmin modeli ne kadar kazandırıyor?"
       body: |
-        Aynı araç modeli ve model yılının ortadaki fiyatına bakan klasik **emsal medyanı** ortalama **{{base_mae_k}}** yanılıyor; tahmin modeli ise **{{lgb_mae_k}}** — **{{better_pct}} daha düşük hata** (araç başına **{{gap_tl}}**, 100 araçlık bir stokta **~{{gap_100_m}}** fark). Yalnızca eğitim katlarında kendi model ve yılından emsali bulunan ilanlarda ({{same_share_pct}}) karşılaştırıldığında bile emsal medyanı **{{same_base_mae}}**, tahmin modeli **{{same_model_mae}}** yanılıyor (**{{same_better_pct}}** fark, araç başına **{{same_gap_tl}}**).
+        Aynı araç modeli ve model yılının ortadaki fiyatına bakan klasik **emsal medyanı** ortalama **{{base_mae_k}}** yanılıyor; tahmin modeli ise **{{lgb_mae_k}}**, yani **{{better_pct}} daha düşük hata** (araç başına **{{gap_tl}}**, 100 araçlık bir stokta **~{{gap_100_m}}** fark). Yalnızca eğitim katlarında kendi model ve yılından emsali bulunan ilanlarda ({{same_share_pct}}) karşılaştırıldığında bile emsal medyanı **{{same_base_mae}}**, tahmin modeli **{{same_model_mae}}** yanılıyor (**{{same_better_pct}}** fark, araç başına **{{same_gap_tl}}**).
 
         Emsal bulunamadığında basit kural hızla dağılıyor: model ve yıl hücresinde ortalama hata **{{tier_key_year_mae}}** iken aynı araç modelinin tüm yıllarına inildiğinde **{{tier_key_mae}}**, tüm piyasa medyanına inildiğinde **{{tier_overall_m}}** seviyesine fırlıyor. Tahmin modeli ise kilometre, yaş ve hasar farklarını da okuyarak bu açığın büyük bölümünü kapatıyor.
 
         ![Emsal medyanı ve tahmin modeli hata karşılaştırması](figures/{{lang}}-01-base-vs-model.png)
     en:
-      heading: "2. How Much Value Does the Model Add?"
+      heading: "2. How much value does the model add?"
       body: |
-        A dealer-style **comparable median** looking up the same car model and year misses by **{{base_mae_k}}** on average, whereas the prediction model misses by **{{lgb_mae_k}}** — **{{better_pct}} lower error** (**{{gap_tl}}** per car, or **~{{gap_100_m}}** across a 100-car inventory). Even when restricted to listings that have comparables in their exact model-year cell within the training folds ({{same_share_pct}}), the comparable median misses by **{{same_base_mae}}** versus **{{same_model_mae}}** for the model (**{{same_better_pct}}** less error, **{{same_gap_tl}}** per car).
+        A dealer-style **comparable median** looking up the same car model and year misses by **{{base_mae_k}}** on average, whereas the prediction model misses by **{{lgb_mae_k}}**, a **{{better_pct}} lower error** (**{{gap_tl}}** per car, or **~{{gap_100_m}}** across a 100-car inventory). Even when restricted to listings that have comparables in their exact model-year cell within the training folds ({{same_share_pct}}), the comparable median misses by **{{same_base_mae}}** versus **{{same_model_mae}}** for the model (**{{same_better_pct}}** less error, **{{same_gap_tl}}** per car).
 
         When no comparable exists, the simple rule breaks down sharply: average error jumps from **{{tier_key_year_mae}}** in the model-year cell to **{{tier_key_mae}}** on all years of the car model, and **{{tier_overall_m}}** on the whole market. The prediction model closes much of that gap by reading mileage, age, and damage alongside vehicle identity.
 
@@ -39,7 +39,7 @@ sections:
     tr:
       heading: "3. Aynı araç modelinde fiyatı ne ayırıyor?"
       body: |
-        **Aynı araç modeli içinde** (eksiksiz motor bilgisi olan {{hedonic_n}} ilanda, diğer özellikler sabitken ve tipik araç — {{center_age}} yaş, {{center_km}} km — merkezinde) ilan fiyatındaki kontrollü farklar:
+        Motor bilgisi eksiksiz {{hedonic_n}} ilanda, **aynı araç modeli içinde** ve kayıtlı diğer öznitelikler sabit tutulduğunda ilan fiyatındaki kontrollü farklar aşağıdaki gibidir (yaş ve kilometre farkları, {{center_age}} yaşında ve {{center_km}} km'deki tipik araç için hesaplanmıştır):
 
         | kalem | fiyat farkı |
         |---|---:|
@@ -49,27 +49,27 @@ sections:
         | değişen parça (her biri) | {{hed_changed_pct}} |
         | boyalı parça (her biri) | {{hed_painted_pct}} |
 
-        Bunlar nedensel bir etki değil, piyasadaki **kontrollü ilişkilerdir**: aynı araç modelinin daha eski, daha çok km yapmış ya da hasarlı ilanları benzerlerinden bu oranlarda daha düşük istenmektedir. Boyalı parça sayısı arttıkça ilk boyalı parça fiyatı görece en çok aşağı çeker ({{painted_1_pct}}; {{painted_5_pct}} düzeyinde beş ve daha fazla boyalı parçada parça başına ek düşüş yavaşlar), değişen parça farkı ise her parçada yaklaşık doğrusal kalır.
+        Bunlar nedensel bir etki değil, piyasadaki **kontrollü ilişkilerdir**: aynı araç modelinin daha eski, daha çok km yapmış ya da hasarlı ilanları benzerlerinden bu oranlarda daha düşük istenmektedir. Boyalı parçada en büyük düşüşü ilk parça getirir ({{painted_1_pct}}); sonraki parçalar daha az ekler ve beş ya da daha fazla boyalı parçada toplam fark {{painted_5_pct}} olur. Değişen parçada fark, parça sayısıyla yaklaşık doğrusal büyür.
 
-        Marka tek başına ek bir fiyat sinyali taşımaz: serisi ve araç modeli adı bilindiğinde markanın ayrıca eklediği hata farkı neredeyse sıfırdır ({{brand_diff_tl}}), çünkü marka zaten model adının içindedir.
+        Seri ve araç modeli adı bilindiğinde marka yeni bir bilgi eklemez: markayı eklemek ortalama hatayı yalnızca {{brand_diff_tl}} değiştirir, çünkü marka zaten model adının içindedir.
 
         ![Segment kontrolü ve araç modeli kontrolü altında hedonik fiyat farkları](figures/{{lang}}-02-hedonic-effects.png)
     en:
-      heading: "3. What Separates Asking Prices Within a Car Model?"
+      heading: "3. What separates asking prices within a car model?"
       body: |
-        **Within the same car model** (across {{hedonic_n}} complete-engine listings, holding other recorded features fixed, evaluated at the typical car of {{center_age}} years and {{center_km}} km), controlled asking-price differences are:
+        **Within the same car model**, across {{hedonic_n}} listings with complete engine data and with other recorded features held fixed, controlled asking-price differences are as follows (for age and mileage, at the typical car of {{center_age}} years and {{center_km}} km):
 
         | feature | price difference |
         |---|---:|
         | age (+1 year, at typical car) | {{hed_age_pct}} |
         | mileage (+100k km, at typical car) | {{hed_km_pct}} |
         | heavy damage record | {{hed_heavy_pct}} |
-        | replaced panel (per panel) | {{hed_changed_pct}} |
+        | changed panel (per panel) | {{hed_changed_pct}} |
         | painted panel (per panel) | {{hed_painted_pct}} |
 
-        These figures measure **controlled associations**, not causal effects: listings of the same car model with higher age, mileage, or recorded damage are listed below comparable cars by these amounts. For painted panels, the first painted part accounts for the largest drop ({{painted_1_pct}}, tapering to {{painted_5_pct}} for 5+ panels), whereas replaced panels scale nearly linearly.
+        These figures measure **controlled associations**, not causal effects: listings of the same car model with higher age, mileage, or recorded damage are listed below similar cars by these amounts. For painted panels, the first panel brings the largest drop ({{painted_1_pct}}); later panels add less, and the total difference reaches {{painted_5_pct}} at five or more painted panels. For changed panels, the difference grows roughly linearly with the number of panels.
 
-        Brand itself adds virtually no independent pricing signal once series and car model are known ({{brand_diff_tl}} difference), because the brand name is already embedded in the model identity.
+        Once series and car model name are known, brand adds no new information: adding it moves the average error by only {{brand_diff_tl}}, because the brand is already part of the model name.
 
         ![Controlled hedonic price differences under segment and car-model controls](figures/{{lang}}-02-hedonic-effects.png)
 
@@ -77,82 +77,82 @@ sections:
     tr:
       heading: "4. Tahmine nerede tek başına güvenilmez?"
       body: |
-        İlanların **{{within_10_pct}}** bölümünde tahmin gerçek fiyatın **{{abs_median_pct}}** medyan hata payıyla ±%10 bandında kalıyor; ancak risk aracın fiyat bandına ve emsal yoğunluğuna göre keskin biçimde değişiyor:
+        Tüm ilanlarda medyan hata **{{abs_median_pct}}**; ilanların **{{within_10_pct}}** bölümünde tahmin, ilan fiyatının ±%10 yakınında kalıyor. Risk ise aracın fiyat bandına ve emsal yoğunluğuna göre keskin biçimde değişiyor:
 
-        - **Yüzde hata ucuz araçta büyük:** Tahmini en ucuz çeyrekte ({{q1_bound_m}} altı) ortanca hata **{{q1_med_pct}}**, en pahalı çeyrekte ({{q3_bound_m}} üstü) ise **{{q4_med_pct}}**.
-        - **Lira hatası pahalı araçta büyük:** Toplam ₺ hatasının **{{q4_tl_share}}** payı en pahalı çeyrekte toplanır (ortalama hata **{{q4_mae_k}}**, en ucuzda **{{q1_mae_k}}**).
+        - **Yüzde hata ucuz araçta büyük:** Tahmini en ucuz çeyrekte ({{q1_bound_m}} altı) medyan hata **{{q1_med_pct}}**, en pahalı çeyrekte ({{q3_bound_m}} üstü) ise **{{q4_med_pct}}**.
+        - **TL hatası pahalı araçta büyük:** Toplam TL hatasının **{{q4_tl_share}}** payı en pahalı çeyrekte toplanır (ortalama hata **{{q4_mae_k}}**, en ucuzda **{{q1_mae_k}}**).
         - **Emsal azaldıkça ±%20 üstü sapma sıçrar:** Genel büyük sapma oranı **{{large_pct}}** iken tüm veride tek ilanlı (emsalsiz) hücrelerde **{{large_comp1_pct}}**, {{old_age}} yaş ve üstü araçlarda **{{large_age18_pct}}**, üst/spor (F ve S) sınıflarda **{{large_fs_pct}}** düzeyine çıkar; 100+ emsali olan araçlarda ise **{{large_comp100_pct}}** seviyesine iner.
 
-        ![Tahmin çeyreklerine göre yüzde ve lira hata profilleri](figures/{{lang}}-03-quartile-error.png)
+        ![Tahmin çeyreklerine göre yüzde hata ve TL hatası profilleri](figures/{{lang}}-03-quartile-error.png)
 
-        ![Emsali az olan modelde hata büyük — model başına medyan hata](figures/{{lang}}-17-n-vs-error.png)
+        ![Emsali az olan modelde hata büyük: model başına medyan hata](figures/{{lang}}-17-n-vs-error.png)
     en:
-      heading: "4. Where Not to Rely on a Point Estimate Alone"
+      heading: "4. Where not to rely on a point estimate alone"
       body: |
-        Across all listings, median error is **{{abs_median_pct}}** and **{{within_10_pct}}** fall within ±10% of the asking price, yet error profiles shift sharply across price tiers and comparable density:
+        Across all listings, median error is **{{abs_median_pct}}** and **{{within_10_pct}}** of listings fall within ±10% of the asking price, yet risk shifts sharply across price tiers and comparable density:
 
-        - **Percentage error is largest on cheap cars:** median absolute error is **{{q1_med_pct}}** in the cheapest quartile (below {{q1_bound_m}}) compared to **{{q4_med_pct}}** in the costliest quartile (above {{q3_bound_m}}).
-        - **Currency error is largest on expensive cars:** **{{q4_tl_share}}** of total ₺ error sits in the top quartile (average error **{{q4_mae_k}}** vs **{{q1_mae_k}}** in the bottom quartile).
-        - **Large error rates (±20%+) spike in sparse niches:** compared to **{{large_pct}}** overall, large error rates rise to **{{large_comp1_pct}}** in single-listing model-year cells, **{{large_age18_pct}}** for {{old_age}}+ year cars, and **{{large_fs_pct}}** for luxury/sports (F/S) cars, while falling to **{{large_comp100_pct}}** when 100+ comparables exist.
+        - **Percentage error is largest on cheap cars:** median error is **{{q1_med_pct}}** in the cheapest quartile (below {{q1_bound_m}}) and **{{q4_med_pct}}** in the costliest quartile (above {{q3_bound_m}}).
+        - **Lira error is largest on expensive cars:** **{{q4_tl_share}}** of total lira error sits in the top quartile (average error **{{q4_mae_k}}** vs **{{q1_mae_k}}** in the bottom quartile).
+        - **Large errors (beyond ±20%) spike as comparables thin out:** against **{{large_pct}}** overall, the large-error rate rises to **{{large_comp1_pct}}** in single-listing (no-comparable) model-year cells, **{{large_age18_pct}}** for {{old_age}}+ year cars, and **{{large_fs_pct}}** for luxury/sports (F/S) cars, while falling to **{{large_comp100_pct}}** when 100+ comparables exist.
 
         ![Percentage and lira error by predicted price quartile](figures/{{lang}}-03-quartile-error.png)
 
-        ![Fewer comparables, larger error — median error per car model](figures/{{lang}}-17-n-vs-error.png)
+        ![Fewer comparables, larger error: median error per car model](figures/{{lang}}-17-n-vs-error.png)
 
   - id: interval
     tr:
-      heading: "5. Tek sayı yerine uyarlanabilir aralık ve güven puanı"
+      heading: "5. Tek sayı yerine ölçek aralığı ve güven puanı"
       body: |
-        Araç değerlemede iki yönlü hata da maliyetlidir: yüksek tahmin fazla ödemeye, düşük tahmin aracın ucuza elden çıkmasına yol açar. Eski **tek pay** yaklaşımı tüm piyasaya sabit bir bant ({{single_lower_pct}} / {{single_upper_pct}}) veriyordu; bu nedenle genel kapsaması %90 görünse de en ucuz çeyrekte **{{single_q1_cov}}**, eğitim katlarında emsali olmayan araçlarda **{{single_no_comp_cov}}** düzeyine düşüyordu.
+        Araç değerlemede iki yönlü hata da maliyetlidir: yüksek tahmin fazla ödemeye, düşük tahmin aracın ucuza elden çıkmasına yol açar. **Sabit tek pay** tüm piyasaya aynı bandı ({{single_lower_pct}} / {{single_upper_pct}}) uygular. Genel kapsamada %90'a ancak en pahalı fiyat çeyreğinde gereğinden geniş kalarak ulaşır; en ucuz çeyrekte kapsama **{{single_q1_cov}}**, eğitim katlarında emsali olmayan araçlarda **{{single_no_comp_cov}}** düzeyine düşer.
 
-        Güncel çözüm olan **araca özel ölçek aralığı**, beklenen belirsizliğe göre bandı otomatik daraltır veya genişletir:
-        - Aynı dönemde tüm çeyreklerde **~%90** kapsamayı korur (en ucuz çeyrekte **{{scale_q1_cov}}**, eğitim katlarında emsalsiz ilanlarda **{{scale_no_comp_cov}}**).
-        - İlanların **{{scale_narrower_pct}}** kesiminde eski tek paydan daha dar bant verir (medyan aralık genişliği **{{scale_width_med}}**).
-        - Yanında dönem içi OOF'ta kalibreli, sade okunabilen **±%10 isabet olasılığı ("10'da N")** sunar: en yüksek güven puanında (`10'da 9`) gerçekleşen isabet **{{shown_9_obs}}**, orta puanda (`10'da 5`) ise **{{shown_5_obs}}** düzeyindedir.
+        **Araca özel ölçek aralığı** bandı beklenen belirsizliğe göre daraltır veya genişletir:
+        - Aynı dönemde her fiyat çeyreğinde kapsamayı **~%90** düzeyinde tutar (en ucuz çeyrekte **{{scale_q1_cov}}**, eğitim katlarında emsali olmayan ilanlarda **{{scale_no_comp_cov}}**).
+        - İlanların **{{scale_narrower_pct}}** bölümünde sabit tek paydan daha dar bant verir (medyan aralık genişliği **{{scale_width_med}}**).
+        - Yanında, dönem içi kat dışı (OOF) tahminlerde kalibre edilmiş bir **±%10 isabet olasılığı** verir ve bunu **"10'da N"** biçiminde bir güven puanı olarak gösterir (N, olasılık 10 ile çarpılıp aşağı yuvarlanarak bulunur; en çok 9 olur). Model her aracın ±%10 toleransını beklenen hatasıyla kıyaslar; geçmişte bu oranın altında kalan ilanların payı isabet olasılığını verir. `10'da 9` alan ilanlarda gerçekleşen isabet **{{shown_9_obs}}**, `10'da 5` alanlarda **{{shown_5_obs}}** düzeyindedir.
 
-        Önceki taramalarla eğitilip sonradan gelen yeni taramanın ilanlarında ({{fwd_test_n_fmt}} ilan) sınandığında ortalama hata hafifçe yükselir (aynı ilanların OOF hatası **{{fwd_oof_mape}}** → ileri testte **{{fwd_mape}}**) ve ölçek aralığı kapsaması **{{fwd_scale_cov}}** seviyesine iner (eğitim kümesinde emsali olmayan yeni ilanlarda **{{fwd_scale_nocomp_cov}}**).
+        Model önceki taramalarla eğitilip sonraki taramada ilk kez görünen ilanlarda ({{fwd_test_n_fmt}} ilan) sınandığında, bu ilanlardaki ortalama yüzde hata hafifçe yükselir (OOF'ta **{{fwd_oof_mape}}**, ileri testte **{{fwd_mape}}**) ve ölçek aralığı kapsaması **{{fwd_scale_cov}}** düzeyine iner (eğitim kümesinde emsali olmayan yeni ilanlarda **{{fwd_scale_nocomp_cov}}**). Bu yeni ilanlarda güven puanı da gerçekte olduğundan biraz iyimser kalır: modelin her araç için hesapladığı ±%10 isabet tahminlerinin ortalaması **{{fwd_hit_pred}}** iken, gerçekte ±%10 içinde kalanların oranı **{{fwd_hit_obs}}** olur. Bu yüzden yeni ilanlarda "10'da N" puanını bir miktar ihtiyatla okuyun.
 
-        ![%90 aralık kapsaması: eski tek pay vs uyarlanabilir ölçek aralığı](figures/{{lang}}-04-interval-coverage.png)
+        ![%90 aralık kapsaması: sabit tek pay ve araca özel ölçek aralığı](figures/{{lang}}-04-interval-coverage.png)
     en:
-      heading: "5. Why We Pair an Adaptive Range with a Confidence Score"
+      heading: "5. A scale interval and a confidence score instead of a single number"
       body: |
-        Pricing mistakes hurt in both directions: over-estimating risks overpaying, while under-estimating leaves money on the table. A legacy **fixed margin** ({{single_lower_pct}} / {{single_upper_pct}}) hit 90% overall only by being too wide in the top price quartile and dropping to **{{single_q1_cov}}** in the cheapest quartile and **{{single_no_comp_cov}}** on cars with zero training-fold comparables.
+        Pricing mistakes hurt in both directions: over-estimating risks overpaying, while under-estimating leaves money on the table. The **fixed margin** applies the same band to the whole market ({{single_lower_pct}} / {{single_upper_pct}}). It reaches 90% coverage overall, but only by being too wide in the top price quartile; coverage drops to **{{single_q1_cov}}** in the cheapest quartile and **{{single_no_comp_cov}}** on cars with no training-fold comparables.
 
-        The **vehicle-adaptive scale interval** adjusts width to expected uncertainty:
-        - Holds **~90%** coverage consistently across price quartiles (**{{scale_q1_cov}}** in Q1, **{{scale_no_comp_cov}}** with zero training-fold comparables in-period).
-        - Delivers a tighter band than the fixed margin on **{{scale_narrower_pct}}** of listings (median width **{{scale_width_med}}**).
-        - Pairs the range with an intuitive, in-period calibrated **"N out of 10" (±10% hit confidence)**: listings scored `9 out of 10` hit within ±10% **{{shown_9_obs}}** of the time, versus **{{shown_5_obs}}** for `5 out of 10`.
+        The **vehicle-adaptive scale interval** narrows or widens the band according to expected uncertainty:
+        - Holds coverage at **~90%** in every price quartile in-period (**{{scale_q1_cov}}** in the cheapest quartile, **{{scale_no_comp_cov}}** on listings with no training-fold comparables).
+        - Gives a narrower band than the fixed margin on **{{scale_narrower_pct}}** of listings (median width **{{scale_width_med}}**).
+        - Comes with a **±10% hit probability**, calibrated on in-period out-of-fold (OOF) predictions and shown as an **"N out of 10"** confidence score (N is the probability times 10, rounded down, at most 9). For each car, the model compares the ±10% tolerance with its expected error; the share of past listings that stayed below that ratio gives the hit probability. Listings scored `9 out of 10` land within ±10% **{{shown_9_obs}}** of the time, against **{{shown_5_obs}}** for `5 out of 10`.
 
-        When trained on earlier snapshots and tested on unseen later-snapshot listings ({{fwd_test_n_fmt}} cars), error edges up slightly (same-listing OOF **{{fwd_oof_mape}}** → forward **{{fwd_mape}}**) and interval coverage dips to **{{fwd_scale_cov}}** (**{{fwd_scale_nocomp_cov}}** on new listings with zero training-set comparables).
+        Trained on earlier snapshots and tested on listings that first appear in a later snapshot ({{fwd_test_n_fmt}} cars), the model's mean percentage error on those listings edges up slightly, from **{{fwd_oof_mape}}** (OOF) to **{{fwd_mape}}** (forward test), and scale interval coverage dips to **{{fwd_scale_cov}}** (**{{fwd_scale_nocomp_cov}}** on new listings with no comparables in the training set). On these fresh listings, the confidence score also runs slightly optimistic: the model's per-car ±10% hit estimates average **{{fwd_hit_pred}}**, while **{{fwd_hit_obs}}** of the listings actually land within ±10%. Read the "N out of 10" score on fresh listings with a small margin of caution.
 
-        ![90% interval coverage: fixed margin vs vehicle-adaptive scale range](figures/{{lang}}-04-interval-coverage.png)
+        ![90% interval coverage: fixed margin vs vehicle-adaptive scale interval](figures/{{lang}}-04-interval-coverage.png)
 
   - id: actions
     tr:
       heading: "6. Ne yapmalı ve bu model neyi vermez?"
       body: |
         ### Ne yapmalı
-        - **Öncelikli referans olarak kullan:** Tahmin modelini emsal sayısı yüksek (20+), ortalama yaşta BMW ve Audi ilanlarında taban fiyat yerine kullanın.
-        - **Aralık ve "10'da N" puanıyla birlikte oku:** Ucuz, {{old_age}}+ yaşlı, F/S segment veya emsalsiz araçları, özellikle aralık genişlediğinde ya da puan `10'da 5` ve altına düştüğünde uzman onayına düşürün.
-        - **Yeni tarama geldikçe izle ve gerekirse yenile:** Model zamanı özellik olarak görmez; yeni ilan taramaları eklendikçe taze ilanlardaki hata ve kapsama izlenmeli, sapma belirginleşirse model yenilenmelidir.
+        - **Başlangıç fiyatı olarak kullanın:** Emsali bol (20+ emsal) BMW ve Audi stokunda elle emsal aramak yerine tahmin modelinin fiyatını esas alın.
+        - **Aralık ve "10'da N" puanıyla birlikte okuyun:** Ucuz, {{old_age}}+ yaşlı, F/S segment veya emsalsiz araçları, özellikle aralık genişlediğinde ya da puan `10'da 5` ve altına düştüğünde uzman onayına gönderin.
+        - **Yeni taramalarda izleyin, gerekirse yeniden eğitin:** Model zamanı öznitelik olarak görmez; yeni taramalar geldikçe taze ilanlardaki hatayı ve kapsamayı izleyin, sapma büyürse modeli yeniden eğitin.
 
         ### Bu model neyi vermez
         - **Satış fiyatını:** İlan fiyatını öngörür; gerçek satış pazarlıkla bunun altında gerçekleşebilir.
         - **Nedenselliği:** Tablodaki katsayılar kontrollü fiyat farklarıdır; *"boya yaptır, değer şu kadar düşer"* reçetesi değildir.
-        - **Hasarın şiddetini ve belirtilmeyen hasarı:** Sistem parça durumunu görür ama çizik ile ağır göçüğü ayırt etmez; boş veya belirtilmemiş kalan paneller ({{panel_unspec_pct}}) modele orijinal gibi görünür.
+        - **Hasarın şiddetini ve belirtilmeyen hasarı:** İlan formu her parça için yalnızca durumu (orijinal, lokal boyalı, boyalı, değişen) kaydeder; o parçadaki hasarın büyüklüğü formda yer almaz. Boş veya belirtilmemiş parça yanıtları ({{panel_unspec_pct}}) modelde orijinal sayılır. Ağır hasar alanı ilanların {{heavy_unspec_pct}} bölümünde boş ya da belirtilmemiştir ve bu ilanlar "ağır hasar yok" diye işlenir; bu yüzden tablodaki ağır hasar farkı, alanı dolduran ilanlara dayanır.
         - **Paketin dışındaki donanımı ve modifiyeyi:** Model adındaki paket (M Sport, S Line vb.) okunur, serbest metindeki opsiyon veya sonradan yapılan değişiklikler forma yansımadığı sürece görülmez.
-        - **BMW ve Audi dışındaki markaları:** Kapsam yalnızca bu iki markadır ({{n_raw}} ham taramadan türetilen {{n_listings}} ilan, azami {{price_cap_m}} tavanıyla).
+        - **BMW ve Audi dışındaki markaları:** Kapsam yalnızca TR plakalı BMW ve Audi ilanlarıdır ({{n_raw}} ham tarama satırından türetilen {{n_listings}} tekil ilan; fiyat tavanı {{price_cap_m}}).
     en:
-      heading: "6. What to Do and What This Model Does Not Give"
+      heading: "6. What to do and what this model does not give"
       body: |
         ### What to do
-        - **Use as the primary baseline:** Replace manual comparable lookups with the prediction model on well-covered (20+ comparables) BMW and Audi stock.
-        - **Act on the range and "N out of 10" score:** Flag low-price, {{old_age}}+ year, F/S segment, or zero-comparable cars, especially when the interval widens or confidence falls to `5 out of 10` or below, for manual pricing review.
-        - **Monitor on new snapshots and retrain as needed:** The model is time-agnostic; as new snapshots arrive, track error and coverage on fresh listings and retrain if degradation widens.
+        - **Use as the starting price:** On well-covered BMW and Audi stock (20+ comparables), use the prediction model instead of manual comparable lookups.
+        - **Read it with the interval and the "N out of 10" score:** Send low-price, {{old_age}}+ year, F/S segment, or zero-comparable cars to manual pricing review, especially when the interval widens or the score falls to `5 out of 10` or below.
+        - **Monitor new snapshots and retrain as needed:** The model does not use time as a feature; as new snapshots arrive, track error and coverage on fresh listings and retrain if the drift grows.
 
         ### What this model does not give
-        - **Transaction prices:** It estimates asking prices before negotiation.
+        - **Transaction prices:** It estimates asking prices; the actual sale may close lower after negotiation.
         - **Causal prescriptions:** Controlled associations reflect listing differences, not causal interventions.
-        - **Damage severity or undisclosed panels:** Panel flags treat all paint depths alike and treat blank or unspecified panels ({{panel_unspec_pct}} of answers) as original.
-        - **Unlisted trims, options, or modifications:** Trim cues in the model name are captured, while free-text-only options or aftermarket changes are unseen unless reflected in structured fields.
-        - **Brands beyond BMW and Audi:** Scope covers {{n_listings}} deduplicated TR-plated BMW/Audi listings (from {{n_raw}} rows, capped at {{price_cap_m}}).
+        - **Damage severity or undisclosed damage:** The listing form records only a state for each panel (original, locally painted, painted, changed); it has no field for how large the damage on that panel was. Blank or unspecified panel answers ({{panel_unspec_pct}}) count as original. The heavy-damage field is blank or unspecified on {{heavy_unspec_pct}} of listings, and those listings are treated as "no heavy damage", so the heavy-damage difference in the table rests on the listings that fill the field.
+        - **Unlisted trims, options, or modifications:** Trim cues in the model name (M Sport, S Line, etc.) are captured; options mentioned only in free text and aftermarket changes stay unseen unless the structured form records them.
+        - **Brands beyond BMW and Audi:** Scope covers {{n_listings}} deduplicated TR-plated BMW and Audi listings (from {{n_raw}} raw snapshot rows; price cap {{price_cap_m}}).
