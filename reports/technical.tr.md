@@ -4,10 +4,10 @@
 
 > Bu rapor 2026-01-18 – 2026-06-27 arasındaki 4 canlı taramadan elde edilen **29.988** tekil BMW ve Audi ilanını tek bir doğrulanmış analiz hattıyla inceler. Kat dışı değerlendirmede LightGBM (**₺109.776** MAE, **%6,49** MAPE) aynı model ve yıla bakan emsal medyanını (**₺191.224** MAE, **%11,20** MAPE) belirgin biçimde geçer; araca özel ölçek aralığı dönem içinde **%90,09** kapsama verir.
 
-### 1.1 Kapsam, tekilleştirme ve tekrar kontrolü
+### 1.1 Kapsam ve tekrar eden kayıtların temizlenmesi
 Ham veri **45.159** TR plakalı tarama satırından oluşur (plakasız veya mavi plakalı **76** ilan vergi rejimi farkı nedeniyle dışarıdadır). Her ilanın ilan numarasına göre son görüntüsü alınarak **29.988** tekil ilana inilir (**17.896** BMW, **12.092** Audi; medyan fiyat **₺1,54M**, ortalama **₺1,87M**).
 
-Beş katlı çapraz doğrulama (`5-fold CV`) tekilleştirilmiş tablo üzerinde kurulduğu için birden çok taramada görülen **10.831** ilanın aynı ilan numarasına ait kopyaları farklı katlara düşemez (farklı ilan numarasıyla yeniden yayımlanan araçlar ayıklanmamıştır). Toplama filtreleri üst fiyatı **₺6,5M** düzeyinde (`10` ilan tam tavanda) ve yaşı en fazla **21** yılda keser; elektrikli araçlar ve SUV'lar kapsam dışındadır.
+Beş katlı çapraz doğrulama (`5-fold CV`) tekrar eden kayıtlardan arındırılmış tablo üzerinde kurulduğu için birden çok taramada görülen **10.831** ilanın aynı ilan numarasına ait kopyaları farklı katlara düşemez (farklı ilan numarasıyla yeniden yayımlanan araçlar ayıklanmamıştır). Toplama filtreleri üst fiyatı **₺6,5M** düzeyinde (`10` ilan tam tavanda) ve yaşı en fazla **21** yılda keser; elektrikli araçlar ve SUV'lar kapsam dışındadır.
 
 ### 1.2 Motor aralığı kuralı ve belirtilmemiş paneller
 İlanların yaklaşık dörtte birinde motor hacmi (`7.865` ilan) ve gücü (`7.797` ilan) aralık olarak verilir. Kesin değerli aynı araç modelleri referans alındığında, hacim üst sınıra daha yakındır (üst sınır medyan sapması **5,0 cc**, orta nokta **95,5 cc**); güç ise orta noktaya yakındır (**7,0 hp** vs üst sınır **14,0 hp**). Hacimde üst sınır, güçte orta nokta kuralı bu referanslarla uyumludur.

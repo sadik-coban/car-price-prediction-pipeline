@@ -9,10 +9,10 @@ sections:
       body: |
         > Bu rapor {{date_start}} – {{date_end}} arasındaki {{n_snapshots}} canlı taramadan elde edilen **{{n_listings}}** tekil BMW ve Audi ilanını tek bir doğrulanmış analiz hattıyla inceler. Kat dışı değerlendirmede LightGBM (**{{lgb_mae}}** MAE, **{{lgb_mape}}** MAPE) aynı model ve yıla bakan emsal medyanını (**{{base_mae}}** MAE, **{{base_mape}}** MAPE) belirgin biçimde geçer; araca özel ölçek aralığı dönem içinde **{{scale_cov}}** kapsama verir.
 
-        ### 1.1 Kapsam, tekilleştirme ve tekrar kontrolü
+        ### 1.1 Kapsam ve tekrar eden kayıtların temizlenmesi
         Ham veri **{{n_raw}}** TR plakalı tarama satırından oluşur (plakasız veya mavi plakalı **{{plate_dropped}}** ilan vergi rejimi farkı nedeniyle dışarıdadır). Her ilanın ilan numarasına göre son görüntüsü alınarak **{{n_listings}}** tekil ilana inilir (**{{bmw_n}}** BMW, **{{audi_n}}** Audi; medyan fiyat **{{price_median_m}}**, ortalama **{{price_mean_m}}**).
 
-        Beş katlı çapraz doğrulama (`5-fold CV`) tekilleştirilmiş tablo üzerinde kurulduğu için birden çok taramada görülen **{{seen_again_n}}** ilanın aynı ilan numarasına ait kopyaları farklı katlara düşemez (farklı ilan numarasıyla yeniden yayımlanan araçlar ayıklanmamıştır). Toplama filtreleri üst fiyatı **{{price_cap_m}}** düzeyinde (`{{price_at_cap}}` ilan tam tavanda) ve yaşı en fazla **{{max_age}}** yılda keser; elektrikli araçlar ve SUV'lar kapsam dışındadır.
+        Beş katlı çapraz doğrulama (`5-fold CV`) tekrar eden kayıtlardan arındırılmış tablo üzerinde kurulduğu için birden çok taramada görülen **{{seen_again_n}}** ilanın aynı ilan numarasına ait kopyaları farklı katlara düşemez (farklı ilan numarasıyla yeniden yayımlanan araçlar ayıklanmamıştır). Toplama filtreleri üst fiyatı **{{price_cap_m}}** düzeyinde (`{{price_at_cap}}` ilan tam tavanda) ve yaşı en fazla **{{max_age}}** yılda keser; elektrikli araçlar ve SUV'lar kapsam dışındadır.
 
         ### 1.2 Motor aralığı kuralı ve belirtilmemiş paneller
         İlanların yaklaşık dörtte birinde motor hacmi (`{{cc_ranged_n}}` ilan) ve gücü (`{{hp_ranged_n}}` ilan) aralık olarak verilir. Kesin değerli aynı araç modelleri referans alındığında, hacim üst sınıra daha yakındır (üst sınır medyan sapması **{{cc_gap_upper}} cc**, orta nokta **{{cc_gap_mid}} cc**); güç ise orta noktaya yakındır (**{{hp_gap_mid}} hp** vs üst sınır **{{hp_gap_upper}} hp**). Hacimde üst sınır, güçte orta nokta kuralı bu referanslarla uyumludur.
